@@ -581,6 +581,12 @@ const PROJECT_DOC_BODY = {
     title: { type: 'string' },
     refImages: { type: 'array', items: { $ref: '#/$defs/RefImage' } },
     artboards: { type: 'array', minItems: 1, items: { $ref: '#/$defs/Artboard' } },
+    customColors: {
+      type: 'array',
+      maxItems: 24,
+      items: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
+      description: 'Custom colours the user added, lower-case #rrggbb, oldest first.',
+    },
   },
 }
 

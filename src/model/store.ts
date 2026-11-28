@@ -19,6 +19,10 @@ type DocState = {
   beginDrag: () => void
   endDrag: () => void
   setTitle: (title: string) => void
+  /** Add a colour to the project palette (lower case, no duplicate, oldest dropped past 24). */
+  addCustomColor: (hex: string) => void
+  /** Remove a colour from the project palette. Items that use it keep it. */
+  removeCustomColor: (hex: string) => void
   addArtboard: () => string
   duplicateArtboard: (artboardId: string) => string | null
   deleteArtboard: (artboardId: string) => void
@@ -29,6 +33,11 @@ type DocState = {
   redo: () => void
 }
 
+/** A colour of the project palette: `#rrggbb`. */
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+/** Most custom colours that the project palette keeps. */
+const MAX_CUSTOM_COLORS = 24
+
 /**
  * Fast copy of a doc. Reference images are shallow-copied (their `src` strings are immutable and
  * can be many MB, so they are shared); artboards, rooms, openings and furniture are deep-copied.
@@ -38,6 +47,7 @@ export function cloneDoc(doc: ProjectDoc): ProjectDoc {
     ...doc,
     refImages: doc.refImages.map((i) => ({ ...i })),
     artboards: doc.artboards.map(cloneArtboardDeep),
+    customColors: doc.customColors ? [...doc.customColors] : undefined,
   }
 }
 
@@ -144,6 +154,21 @@ export const useDoc = create<DocState>()(
         t.setState((s) => ({ pastStates: [...s.pastStates, { doc: before }].slice(-100), futureStates: [] }))
       },
       setTitle: (title) => get().update((d) => { d.title = title }),
+      addCustomColor: (hex) => {
+        const color = hex.toLowerCase()
+        if (!HEX_COLOR.test(color)) return
+        if ((get().doc.customColors ?? []).includes(color)) return
+        get().update((d) => {
+          // Keep the newest 24 colours: the oldest one drops out.
+          d.customColors = [...(d.customColors ?? []), color].slice(-MAX_CUSTOM_COLORS)
+        })
+      },
+      removeCustomColor: (hex) => {
+        const color = hex.toLowerCase()
+        if (!(get().doc.customColors ?? []).includes(color)) return
+        // Items that use the colour keep it: only the palette changes.
+        get().update((d) => { d.customColors = (d.customColors ?? []).filter((c) => c !== color) })
+      },
       addArtboard: () => {
         const id = newId()
         get().update((d) => {

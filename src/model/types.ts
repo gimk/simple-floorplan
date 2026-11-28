@@ -195,6 +195,11 @@ export type ProjectDoc = {
   title: string
   refImages: RefImage[]
   artboards: Artboard[]
+  /**
+   * Custom colours that the user added, lower-case `#rrggbb`, oldest first. Shared by every colour
+   * row of the project.
+   */
+  customColors?: string[]
 }
 
 /**

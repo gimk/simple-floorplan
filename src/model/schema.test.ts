@@ -250,3 +250,23 @@ describe('FurnitureItem.elevationCm', () => {
     expect(withElevation(Number.POSITIVE_INFINITY).ok).toBe(false)
   })
 })
+
+describe('customColors', () => {
+  it('keeps the project palette after parse', () => {
+    const r = parseProjectDoc({ ...createDefaultProject(), customColors: ['#123456', '#abcdef'] })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.doc.customColors).toEqual(['#123456', '#abcdef'])
+  })
+
+  it('rejects a colour that is not #rrggbb', () => {
+    expect(parseProjectDoc({ ...createDefaultProject(), customColors: ['#12345'] }).ok).toBe(false)
+    expect(parseProjectDoc({ ...createDefaultProject(), customColors: ['red'] }).ok).toBe(false)
+    expect(parseProjectDoc({ ...createDefaultProject(), customColors: ['#123456', 7] }).ok).toBe(false)
+  })
+
+  it('parses a doc without the field', () => {
+    const r = parseProjectDoc(createDefaultProject())
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.doc.customColors).toBeUndefined()
+  })
+})

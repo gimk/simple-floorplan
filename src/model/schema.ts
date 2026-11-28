@@ -107,6 +107,8 @@ export const projectDocSchema = z.object({
   title: z.string(),
   refImages: z.array(refImageSchema),
   artboards: z.array(artboardSchema).min(1),
+  // The project palette. The field must be listed here: a Zod object strips unknown keys.
+  customColors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(24).optional(),
 })
 
 export const newId = (): string =>

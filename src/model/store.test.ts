@@ -199,3 +199,45 @@ describe('JSON round trip', () => {
     expect(parseProjectJson('{"schemaVersion":3}').ok).toBe(false)
   })
 })
+
+describe('project palette', () => {
+  it('adds a colour in lower case, once', () => {
+    s().addCustomColor('#ABCDEF')
+    expect(s().doc.customColors).toEqual(['#abcdef'])
+    s().addCustomColor('#abcdef')
+    expect(s().doc.customColors).toEqual(['#abcdef'])
+  })
+
+  it('ignores a colour that is not #rrggbb', () => {
+    s().addCustomColor('riche')
+    s().addCustomColor('#abc')
+    s().addCustomColor('#12345g')
+    s().addCustomColor('')
+    expect(s().doc.customColors).toBeUndefined()
+  })
+
+  it('keeps the oldest first and drops the oldest past 24', () => {
+    for (let i = 0; i < 26; i++) s().addCustomColor(`#0000${i.toString(16).padStart(2, '0')}`)
+    const list = s().doc.customColors ?? []
+    expect(list).toHaveLength(24)
+    expect(list[0]).toBe('#000002')
+    expect(list[23]).toBe('#000019')
+  })
+
+  it('removes one colour and keeps the others', () => {
+    s().addCustomColor('#123456')
+    s().addCustomColor('#654321')
+    s().removeCustomColor('#123456')
+    expect(s().doc.customColors).toEqual(['#654321'])
+    s().removeCustomColor('#123456')
+    expect(s().doc.customColors).toEqual(['#654321'])
+  })
+
+  it('is one undo step per change', () => {
+    s().addCustomColor('#123456')
+    s().undo()
+    expect(s().doc.customColors).toBeUndefined()
+    s().redo()
+    expect(s().doc.customColors).toEqual(['#123456'])
+  })
+})
