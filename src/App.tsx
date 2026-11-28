@@ -60,6 +60,7 @@ import type { View3DHandle } from './features/view3d/cameraPresets'
 import { copyView3DPng } from './features/view3d/exportPng'
 import { SceneSettingsInspect } from './features/view3d/SceneSettingsInspect'
 import { ViewsPanel } from './features/view3d/ViewsPanel'
+import { WalkHud } from './features/view3d/WalkHud'
 import { toast, undoShortcut } from './features/toast'
 import { ToastHost } from './features/toast/ToastHost'
 import { selectRoom } from './features/artboards/selection'
@@ -158,6 +159,7 @@ const View3D = lazy(() => import('./features/view3d/View3D'))
  * read-only 3D surface: it keeps no 2D tool, selection or pinned measurement at all. Plan mode drops
  * a Design-mode furniture selection, because nothing in Plan mode can edit a furniture item (the
  * Inspect panel would keep an empty column and Delete would hit furniture from a locked plan).
+ * Only Views mode has a walk camera: leaving it always stops the walk and releases the pointer.
  */
 const modeUiPatch = (mode: Mode, selection: Selection) => {
   if (mode === 'views') {
@@ -177,6 +179,8 @@ const modeUiPatch = (mode: Mode, selection: Selection) => {
       selection: { kind: 'none' } as Selection,
       placingOpeningKind: null,
       calibratingImageId: null,
+      walkMode: false,
+      walkPointerLocked: false,
     }
   }
   return {
@@ -184,6 +188,8 @@ const modeUiPatch = (mode: Mode, selection: Selection) => {
     ...(selection.kind === 'furniture' || selection.kind === 'furnitureMulti'
       ? { selection: { kind: 'none' } as Selection }
       : {}),
+    walkMode: false,
+    walkPointerLocked: false,
   }
 }
 
@@ -279,6 +285,12 @@ export default function App() {
       if (isEditable(e.target)) return
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey
       const key = e.key.toLowerCase()
+      // Walk mode owns the keyboard of the 3D view (WASD, Shift, Esc, click and drag to look):
+      // W (wall cycle), R (fit), F, +, - and 0 must not steal the walk keys.
+      const walking = () => {
+        const ui = useUi.getState()
+        return ui.mode === 'views' && ui.walkMode
+      }
       // Escape closes the cheat sheet first, then an open panel drawer / bottom sheet.
       if (e.key === 'Escape') {
         const ui = useUi.getState()
@@ -296,6 +308,13 @@ export default function App() {
         if (ui.uiHidden) {
           e.preventDefault()
           ui.set({ uiHidden: false })
+          return
+        }
+        // Walk mode without the pointer captured: Esc leaves the walk. When the pointer IS captured,
+        // the browser uses Esc to release it and the next Esc leaves the walk.
+        if (ui.mode === 'views' && ui.walkMode && !document.pointerLockElement) {
+          e.preventDefault()
+          ui.set({ walkMode: false, walkPointerLocked: false })
           return
         }
         if (ui.mode === 'design' && ui.selection.kind === 'furniture') {
@@ -333,10 +352,10 @@ export default function App() {
         return
       }
       // Zoom: + / = in, - out, 0 = 100%, F or Shift+1 = fit all.
-      if (plain && (e.key === '+' || e.key === '=')) { e.preventDefault(); zoomIn(); return }
-      if (plain && (e.key === '-' || e.key === '_')) { e.preventDefault(); zoomOut(); return }
-      if (plain && e.key === '0') { e.preventDefault(); zoomReset(); return }
-      if (plain && (key0(e) === 'f' || (e.shiftKey && e.code === 'Digit1'))) { e.preventDefault(); fitAll(); return }
+      if (plain && (e.key === '+' || e.key === '=') && !walking()) { e.preventDefault(); zoomIn(); return }
+      if (plain && (e.key === '-' || e.key === '_') && !walking()) { e.preventDefault(); zoomOut(); return }
+      if (plain && e.key === '0' && !walking()) { e.preventDefault(); zoomReset(); return }
+      if (plain && !walking() && (key0(e) === 'f' || (e.shiftKey && e.code === 'Digit1'))) { e.preventDefault(); fitAll(); return }
       // Undo: Cmd/Ctrl+Z. Redo: Cmd/Ctrl+Shift+Z, or Ctrl+Y on Windows/Linux.
       if ((e.metaKey || e.ctrlKey) && !e.altKey && (key === 'z' || key === 'y')) {
         e.preventDefault()
@@ -357,7 +376,7 @@ export default function App() {
         return
       }
       // W cycles the wall display of the 3D view: off -> back only (cutaway) -> on -> off.
-      if (plain && !e.shiftKey && key === 'w' && useUi.getState().mode === 'views') {
+      if (plain && !e.shiftKey && key === 'w' && useUi.getState().mode === 'views' && !walking()) {
         e.preventDefault()
         const ui = useUi.getState()
         ui.set({ wallViewMode: ui.wallViewMode === 'off' ? 'cutaway' : ui.wallViewMode === 'cutaway' ? 'on' : 'off' })
@@ -365,7 +384,7 @@ export default function App() {
       }
       // R flies the 3D camera back to the fit view. Shift+Cmd/Ctrl+C copies the current 3D view as a PNG.
       if (useUi.getState().mode === 'views') {
-        if (plain && !e.shiftKey && key === 'r') {
+        if (plain && !e.shiftKey && key === 'r' && !walking()) {
           e.preventDefault()
           view3dRef.current?.applyPreset('fit')
           return
@@ -1131,6 +1150,8 @@ export default function App() {
                 <PlanToolbar />
               </>
             )}
+            {/* Walk mode HUD: reticle, keycaps, eye height / FOV and Exit. Renders nothing when walk is off. */}
+            {mode === 'views' && <WalkHud />}
             </>
           )}
           {emptyPlan && !uiHidden && (

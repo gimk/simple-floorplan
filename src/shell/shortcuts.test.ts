@@ -127,10 +127,11 @@ describe('catalog', () => {
     expect(all.filter((x) => /png/i.test(x.label))).toHaveLength(2)
   })
 
-  it('has a single Esc back-out row for all modes, plus one tool Esc row', () => {
+  it('has a single Esc back-out row for all modes, plus one tool Esc row and one Walk Esc row', () => {
     const esc = all.filter((x) => x.keys.some((c) => c.join() === 'Esc'))
-    expect(esc.map((x) => x.id).sort()).toEqual(['back-out', 'tool-cancel'])
+    expect(esc.map((x) => x.id).sort()).toEqual(['back-out', 'tool-cancel', 'walk-exit'])
     expect(modeTag(byId('back-out'))).toBe('all')
+    expect(modeTag(byId('walk-exit'))).toEqual(['views'])
   })
 
   it('has the real shortcuts the old sheet missed', () => {
@@ -150,6 +151,23 @@ describe('catalog', () => {
   it('uses the Mac distribute chord Ctrl+Option and the other Shift+Alt', () => {
     expect(chordText('distribute-h', true)).toEqual(['⌃ ⌥ H'])
     expect(chordText('distribute-h', false)).toEqual(['Shift Alt H'])
+  })
+
+  it('lists the Walk shortcuts in the Views group only', () => {
+    expect(chordText('walk-move', false)).toEqual(['W A S D'])
+    expect(chordText('walk-run', false)).toEqual(['Shift'])
+    expect(chordText('walk-exit', false)).toEqual(['Esc'])
+    expect(byId('walk-move').note).toBe('or Arrow keys, while in walk mode')
+    expect(byId('walk-run').note).toBe('hold while moving in walk mode')
+    expect(byId('walk-exit').note).toBe('while in walk mode')
+    for (const id of ['walk-move', 'walk-run', 'walk-exit']) expect(modeTag(byId(id))).toEqual(['views'])
+    const views = filterShortcutGroups(SHORTCUT_GROUPS, 'views', '', false).flatMap((g) => g.shortcuts.map((x) => x.id))
+    expect(views).toContain('walk-move')
+    expect(filterShortcutGroups(SHORTCUT_GROUPS, 'all', 'walk', false).flatMap((g) => g.shortcuts).map((x) => x.id)).toEqual([
+      'walk-move',
+      'walk-run',
+      'walk-exit',
+    ])
   })
 })
 

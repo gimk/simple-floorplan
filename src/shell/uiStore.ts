@@ -56,6 +56,14 @@ type UiData = {
   viewShadows: boolean
   /** 3D Views mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
   viewSimpleFurniture: boolean
+  /** 3D Views mode: walk through the scene in first person (WASD + mouse look) instead of orbiting. */
+  walkMode: boolean
+  /** Walk mode: eye height of the camera above the floor, in cm. */
+  walkEyeHeightCm: number
+  /** Walk mode: vertical field of view of the first-person camera, in degrees. */
+  walkFovDeg: number
+  /** Walk mode: the pointer is captured, so the mouse only looks around and keys move. */
+  walkPointerLocked: boolean
 }
 
 type UiState = UiData & {
@@ -84,6 +92,10 @@ export const useUi = create<UiState>((set) => ({
   viewBackdrop: 'light',
   viewShadows: true,
   viewSimpleFurniture: false,
+  walkMode: false,
+  walkEyeHeightCm: 165,
+  walkFovDeg: 65,
+  walkPointerLocked: false,
   set: (patch) => set(patch),
 }))
 

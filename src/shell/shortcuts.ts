@@ -112,6 +112,11 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       s('walls', 'Walls: off, back only, on', VIEWS, [['W']]),
       s('fit-3d', 'Fit the 3D camera', VIEWS, [['R']]),
       s('copy-3d-png', 'Copy the 3D view as PNG', VIEWS, [['Mod', 'Shift', 'C']]),
+      s('walk-move', 'Walk: move', VIEWS, [['W', 'A', 'S', 'D']], {
+        note: 'or Arrow keys, while in walk mode',
+      }),
+      s('walk-run', 'Walk: move faster', VIEWS, [['Shift']], { note: 'hold while moving in walk mode' }),
+      s('walk-exit', 'Walk: exit walk mode', VIEWS, [['Esc']], { note: 'while in walk mode' }),
     ],
   },
   {

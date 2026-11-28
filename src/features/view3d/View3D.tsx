@@ -5,6 +5,7 @@ import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { useDoc } from '../../model/store'
+import { DEFAULT_CEILING_HEIGHT_CM } from '../../model/defaults'
 import type { Selection, ViewProjection } from '../../model/types'
 import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
@@ -18,6 +19,8 @@ import { backdropCssColor, resolveBackdrop } from './backdropStudio'
 import type { BackdropController } from './backdrops'
 import { FLOOR_TILE_CM, floorBaseColor, disposeAll, getFloorTexture } from './floorTextures'
 import { selectionKeys } from './selectionTargets'
+import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDirection, stepWalkPose } from './walkMode'
+import type { WalkPose } from './walkMode'
 
 const FOV = PRESET_FOV
 const FLY_MS = 450
@@ -49,6 +52,9 @@ type Api = {
   setBackdrop: (b: ViewBackdrop) => void
   setShadows: (on: boolean) => void
   setSelection: (s: Selection) => void
+  setWalkMode: (active: boolean) => void
+  setWalkEyeHeight: (heightCm: number) => void
+  setWalkFov: (fovDeg: number) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
@@ -548,6 +554,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const viewShadows = useUi((s) => s.viewShadows)
   const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const selection = useUi((s) => s.selection)
+  const walkMode = useUi((s) => s.walkMode)
+  const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
+  const walkFovDeg = useUi((s) => s.walkFovDeg)
+  const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
 
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
@@ -564,6 +574,9 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const shadowsRef = useRef(viewShadows)
   const selectionRef = useRef(selection)
   const savedCamera = useRef<SavedCamera | null>(null)
+  const walkEyeHeightRef = useRef(walkEyeHeightCm)
+  const walkFovRef = useRef(walkFovDeg)
+  const ceilingHeightRef = useRef(ceilingHeightCm)
 
   useEffect(() => { wallModeRef.current = wallViewMode }, [wallViewMode])
   useEffect(() => {
@@ -580,6 +593,19 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     selectionRef.current = selection
     apiRef.current?.setSelection(selection)
   }, [selection])
+
+  useEffect(() => { ceilingHeightRef.current = ceilingHeightCm }, [ceilingHeightCm])
+  useEffect(() => {
+    apiRef.current?.setWalkMode(walkMode)
+  }, [walkMode])
+  useEffect(() => {
+    walkEyeHeightRef.current = walkEyeHeightCm
+    apiRef.current?.setWalkEyeHeight(walkEyeHeightCm)
+  }, [walkEyeHeightCm])
+  useEffect(() => {
+    walkFovRef.current = walkFovDeg
+    apiRef.current?.setWalkFov(walkFovDeg)
+  }, [walkFovDeg])
 
   // Shadows toggle live: no renderer rebuild, only the shadow flags and a material recompile.
   useEffect(() => {
@@ -691,7 +717,30 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     controls.addEventListener('start', stopIntro)
     controls.addEventListener('start', stopFlight)
 
+    // ----- Walk mode state (first person) -----
+    let walkActive = false
+    let walkPose: WalkPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }
+    let savedOrbit: { pos: THREE.Vector3; target: THREE.Vector3; projection: 'perspective' | 'ortho'; orthoHalfH: number; zoom: number } | null = null
+    const pressedCodes = new Set<string>()
+    let isDraggingLook = false
+    let lastPointerX = 0
+    let lastPointerY = 0
+    let dragDistance = 0
+    let suppressNextClick = false
+    const walkTarget = new THREE.Vector3()
+    /** Point 100 cm ahead of the walk eye, used as the look-at target. */
+    const updateWalkTarget = () => {
+      const d = forwardDirection(walkPose.yaw, walkPose.pitch)
+      walkTarget.set(walkPose.x + d.x * 100, walkPose.y + d.y * 100, walkPose.z + d.z * 100)
+      return walkTarget
+    }
+    const applyWalkPose = () => {
+      persp.position.set(walkPose.x, walkPose.y, walkPose.z)
+      persp.rotation.set(walkPose.pitch, walkPose.yaw, 0)
+    }
+
     const setProjection = (p: ViewProjection) => {
+      if (walkActive) return // walk mode stays perspective
       const next = p === 'ortho' ? ortho : persp
       if (next === camera) return
       const half = Math.tan((FOV * Math.PI) / 360)
@@ -740,9 +789,135 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         for (const p of f.painted) p.mesh.material = hit ? built.selFurnMat : p.mat
       }
     }
-    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection }
-    setSelection(selectionRef.current)
     const half = Math.tan((FOV * Math.PI) / 360)
+
+    const setWalkMode = (active: boolean) => {
+      if (active) {
+        if (walkActive) return
+        intro = false
+        flight = null
+        savedOrbit = {
+          pos: camera.position.clone(),
+          target: controls.target.clone(),
+          projection: camera === ortho ? 'ortho' : 'perspective',
+          orthoHalfH,
+          zoom: ortho.zoom,
+        }
+        walkActive = true
+        camera = persp
+        controls.object = persp
+        controls.enabled = false
+        const eye = clampEyeHeight(walkEyeHeightRef.current, ceilingHeightRef.current)
+        const fov = clampFov(walkFovRef.current)
+        persp.fov = fov
+        persp.updateProjectionMatrix()
+        walkPose = computeWalkSpawn(scene, eye)
+        persp.rotation.order = 'YXZ'
+        persp.position.set(walkPose.x, walkPose.y, walkPose.z)
+        persp.rotation.set(walkPose.pitch, walkPose.yaw, 0)
+        return
+      }
+      if (!walkActive) return
+      walkActive = false
+      pressedCodes.clear()
+      isDraggingLook = false
+      if (document.pointerLockElement === canvas) document.exitPointerLock()
+      useUi.getState().set({ walkPointerLocked: false })
+      persp.fov = FOV
+      persp.updateProjectionMatrix()
+      persp.rotation.order = 'XYZ'
+      controls.enabled = true
+      const so = savedOrbit
+      savedOrbit = null
+      if (so) {
+        persp.position.copy(so.pos)
+        controls.target.copy(so.target)
+        persp.lookAt(so.target)
+        setProjection(so.projection)
+        orthoHalfH = so.orthoHalfH
+        ortho.zoom = so.zoom
+        if (camera === ortho) {
+          ortho.position.copy(so.pos)
+          ortho.lookAt(so.target)
+        }
+        updateOrtho()
+        controls.update()
+      }
+    }
+    const setWalkEyeHeight = (heightCm: number) => {
+      if (!walkActive) return
+      walkPose = { ...walkPose, y: clampEyeHeight(heightCm, ceilingHeightRef.current) }
+      persp.position.y = walkPose.y
+    }
+    const setWalkFov = (fovDeg: number) => {
+      if (!walkActive) return
+      persp.fov = clampFov(fovDeg)
+      persp.updateProjectionMatrix()
+    }
+    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov }
+    setSelection(selectionRef.current)
+
+    // ----- Walk mode input: pointer lock look, drag fallback, keyboard -----
+    const lookBy = (dx: number, dy: number) => {
+      const next = applyLookDelta(walkPose.yaw, walkPose.pitch, dx, dy)
+      walkPose = { ...walkPose, yaw: next.yaw, pitch: next.pitch }
+      persp.rotation.set(walkPose.pitch, walkPose.yaw, 0)
+    }
+    const onCanvasClick = () => {
+      if (!walkActive) return
+      if (suppressNextClick) { suppressNextClick = false; return }
+      if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()
+    }
+    const onPointerLockChange = () => {
+      useUi.getState().set({ walkPointerLocked: document.pointerLockElement === canvas })
+    }
+    const onDocMouseMove = (e: MouseEvent) => {
+      if (walkActive && document.pointerLockElement === canvas) lookBy(e.movementX, e.movementY)
+    }
+    const onCanvasPointerDown = (e: PointerEvent) => {
+      if (!walkActive || document.pointerLockElement === canvas || e.button !== 0) return
+      isDraggingLook = true
+      lastPointerX = e.clientX
+      lastPointerY = e.clientY
+      dragDistance = 0
+    }
+    const onWinPointerMove = (e: PointerEvent) => {
+      if (!isDraggingLook) return
+      const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY
+      lastPointerX = e.clientX
+      lastPointerY = e.clientY
+      dragDistance += Math.hypot(dx, dy)
+      lookBy(dx, dy)
+    }
+    const onWinPointerUp = () => {
+      if (!isDraggingLook) return
+      suppressNextClick = dragDistance > 4
+      isDraggingLook = false
+    }
+    const WALK_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!walkActive) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (document.querySelector('[role="dialog"]')) return
+      if (!WALK_CODES.has(e.code)) return
+      pressedCodes.add(e.code)
+      if (e.code.startsWith('Arrow')) e.preventDefault()
+    }
+    const onKeyUp = (e: KeyboardEvent) => { pressedCodes.delete(e.code) }
+    const clearInput = () => { pressedCodes.clear(); isDraggingLook = false }
+    canvas.addEventListener('click', onCanvasClick)
+    canvas.addEventListener('pointerdown', onCanvasPointerDown)
+    document.addEventListener('pointerlockchange', onPointerLockChange)
+    document.addEventListener('mousemove', onDocMouseMove)
+    document.addEventListener('visibilitychange', clearInput)
+    window.addEventListener('pointermove', onWinPointerMove)
+    window.addEventListener('pointerup', onWinPointerUp)
+    window.addEventListener('pointercancel', onWinPointerUp)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', clearInput)
 
     /** Set the height of every wall (and the corner posts that follow them) from a ratio per wall. */
     const setWalls = (ratioOf: (w: WallEntry) => number) => {
@@ -760,6 +935,18 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
 
     // ----- Handle: snapshot, fly-to, presets, PNG capture -----
     const getSnapshot = (): CameraSnapshot => {
+      if (walkActive) {
+        const p = persp.position
+        const t = updateWalkTarget()
+        const rr = (n: number) => Math.round(n * 100) / 100
+        return {
+          position: [rr(p.x), rr(p.y), rr(p.z)],
+          target: [rr(t.x), rr(t.y), rr(t.z)],
+          fov: persp.fov,
+          projection: 'perspective',
+          wallMode: 'on',
+        }
+      }
       const pos = camera.position.clone()
       const t = controls.target
       if (camera === ortho) {
@@ -788,6 +975,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
 
     const flyTo: View3DHandle['flyTo'] = (view) => {
+      if (walkActive) {
+        setWalkMode(false)
+        useUi.getState().set({ walkMode: false, walkPointerLocked: false })
+      }
       const ui = useUi.getState()
       if (ui.wallViewMode !== view.wallMode) ui.set({ wallViewMode: view.wallMode })
       wallModeRef.current = view.wallMode
@@ -813,6 +1004,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
 
     const applyPreset: View3DHandle['applyPreset'] = (preset) => {
+      if (walkActive) {
+        setWalkMode(false)
+        useUi.getState().set({ walkMode: false, walkPointerLocked: false })
+      }
       const pose = computePresetPose(scene.bounds, preset)
       flyTo({ position: pose.position, target: pose.target, wallMode: wallModeRef.current, projection: camera === ortho ? 'ortho' : 'perspective' })
     }
@@ -892,6 +1087,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const ro = new ResizeObserver(resize)
     ro.observe(container)
 
+    if (useUi.getState().walkMode) setWalkMode(true)
+
     const start = performance.now()
     let last = start
     let raf = 0
@@ -927,9 +1124,22 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         applyFlight(flight, k)
         if (k >= 1) flight = null
       }
-      controls.update()
+      let wallMode = wallModeRef.current
+      let lookAt: THREE.Vector3 = controls.target
+      if (walkActive) {
+        walkPose = stepWalkPose(walkPose, {
+          forward: pressedCodes.has('KeyW') || pressedCodes.has('ArrowUp'),
+          back: pressedCodes.has('KeyS') || pressedCodes.has('ArrowDown'),
+          left: pressedCodes.has('KeyA') || pressedCodes.has('ArrowLeft'),
+          right: pressedCodes.has('KeyD') || pressedCodes.has('ArrowRight'),
+          sprint: pressedCodes.has('ShiftLeft') || pressedCodes.has('ShiftRight'),
+        }, dt)
+        applyWalkPose()
+        lookAt = updateWalkTarget()
+        wallMode = 'on'
+      } else controls.update()
 
-      const targets = computeWallTargetHeights(scene.walls, camera.position, controls.target, wallModeRef.current)
+      const targets = computeWallTargetHeights(scene.walls, camera.position, lookAt, wallMode)
       const k = snap || intro || reducedMotion ? 1 : 1 - Math.exp(-dt * 10)
       setWalls((w) => {
         const want = Math.max(MIN_SCALE, ((targets.get(w.data.id) ?? w.data.heightCm) / w.data.heightCm) * wallK)
@@ -969,7 +1179,22 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       canvas.removeEventListener('webglcontextrestored', onContextRestored)
       cancelAnimationFrame(raf)
       ro.disconnect()
-      savedCamera.current = { artboardId: artboardId ?? '', pos: camera.position.clone(), target: controls.target.clone(), orthoHalfH, zoom: ortho.zoom }
+      canvas.removeEventListener('click', onCanvasClick)
+      canvas.removeEventListener('pointerdown', onCanvasPointerDown)
+      document.removeEventListener('pointerlockchange', onPointerLockChange)
+      document.removeEventListener('mousemove', onDocMouseMove)
+      document.removeEventListener('visibilitychange', clearInput)
+      window.removeEventListener('pointermove', onWinPointerMove)
+      window.removeEventListener('pointerup', onWinPointerUp)
+      window.removeEventListener('pointercancel', onWinPointerUp)
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', clearInput)
+      if (document.pointerLockElement === canvas) document.exitPointerLock()
+      useUi.getState().set({ walkPointerLocked: false })
+      savedCamera.current = savedOrbit
+        ? { artboardId: artboardId ?? '', pos: savedOrbit.pos.clone(), target: savedOrbit.target.clone(), orthoHalfH: savedOrbit.orthoHalfH, zoom: savedOrbit.zoom }
+        : { artboardId: artboardId ?? '', pos: camera.position.clone(), target: controls.target.clone(), orthoHalfH, zoom: ortho.zoom }
       apiRef.current = null
       if (handleRef && handleRef.current === handle) handleRef.current = null
       controls.removeEventListener('start', stopIntro)
