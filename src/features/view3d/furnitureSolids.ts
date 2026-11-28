@@ -87,6 +87,9 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
+  'man-idle': 'personStand', 'man-walk': 'personWalk', 'man-sit': 'personSit',
+  'woman-idle': 'personStand', 'woman-walk': 'personWalk', 'woman-sit': 'personSit',
+  'child-idle': 'personStand', 'child-walk': 'personWalk', 'child-sit': 'personSitFloor',
 }
 
 /** True when v is one of the 3D model kinds. */
@@ -152,11 +155,24 @@ const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
 
 /** Add a part. cx/cz are in unflipped item-local cm, y0 is the bottom above the item floor. Mirrors, then clamps inside the box. */
 function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra: Extra = {}) {
-  const lying = !!extra.rotationX && Math.abs(Math.sin(extra.rotationX)) > 0.5
-  // Extents along the item axes (a lying cylinder swaps its y and z sizes).
+  const rx = extra.rotationX ?? 0
+  // Extents along the item axes (a rotated part on X mixes sy and sz).
   let ex = Math.min(c.W, Math.max(MIN_SIZE, sx))
-  const ey = Math.min(c.H, Math.max(MIN_SIZE, lying ? sz : sy))
-  let ez = Math.min(c.D, Math.max(MIN_SIZE, lying ? sy : sz))
+  let sy0 = Math.max(MIN_SIZE, sy)
+  let sz0 = Math.max(MIN_SIZE, sz)
+  let ey: number
+  let ez: number
+  if (rx) {
+    const csx = Math.abs(Math.cos(rx)), snx = Math.abs(Math.sin(rx))
+    ey = csx * sy0 + snx * sz0
+    ez = snx * sy0 + csx * sz0
+    const k = Math.min(1, ey > 0 ? c.H / ey : 1, ez > 0 ? c.D / ez : 1)
+    sy0 *= k; sz0 *= k; ey *= k; ez *= k
+  } else {
+    ey = Math.min(c.H, sy0)
+    ez = Math.min(c.D, sz0)
+    sy0 = ey; sz0 = ez
+  }
   // A turn about y: one mirror reverses it, and the turned footprint must fit inside the box.
   const yaw = extra.rotationY ? (c.flipX !== c.flipY ? -extra.rotationY : extra.rotationY) : 0
   let fx = ex, fz = ez
@@ -170,10 +186,10 @@ function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number
   const hw = c.W / 2, hd = c.D / 2
   const px = clamp(c.flipX ? -cx : cx, -hw + fx / 2, hw - fx / 2)
   const pz = clamp(c.flipY ? -cz : cz, -hd + fz / 2, hd - fz / 2)
-  const by = clamp(y0, 0, c.H - ey)
+  const by = clamp(y0, 0, Math.max(0, c.H - ey))
   const part: FurniturePartData = {
     kind, cx: px, cy: c.lift + by + ey / 2, cz: pz,
-    sx: ex, sy: lying ? ez : ey, sz: lying ? ey : ez, color,
+    sx: ex, sy: sy0, sz: sz0, color,
   }
   if (extra.radii) {
     const max = Math.min(ex, ez) / 2
@@ -266,8 +282,8 @@ function chair(c: Ctx, s: Shades) {
 
 /** Size along x and z of a part seen from above (a turned part covers more). */
 export function partFootprint(p: Pick<FurniturePartData, 'sx' | 'sy' | 'sz' | 'rotationX' | 'rotationY'>): { x: number; z: number } {
-  const lying = !!p.rotationX && Math.abs(Math.sin(p.rotationX)) > 0.5
-  const ez = lying ? p.sy : p.sz
+  const rx = p.rotationX ?? 0
+  const ez = rx ? Math.abs(Math.sin(rx)) * p.sy + Math.abs(Math.cos(rx)) * p.sz : p.sz
   if (!p.rotationY) return { x: p.sx, z: ez }
   const cs = Math.abs(Math.cos(p.rotationY)), sn = Math.abs(Math.sin(p.rotationY))
   return { x: cs * p.sx + sn * ez, z: sn * p.sx + cs * ez }
@@ -531,6 +547,142 @@ function basin(c: Ctx, s: Shades) {
   }
 }
 
+type PersonMetrics = {
+  headH: number; neckH: number; torsoH: number; pelvisH: number; legH: number
+  headW: number; headD: number; neckW: number; neckD: number
+  torsoW: number; torsoD: number; pelvisW: number; pelvisD: number
+  armW: number; armX: number; upperArmH: number; forearmH: number
+  legW: number; legX: number; footH: number; footL: number; footW: number
+}
+
+/** Body segment sizes from stature S; S < 130 uses child proportions (larger head, shorter legs). */
+function personMetrics(c: Ctx, S: number): PersonMetrics {
+  const { W, D } = c
+  const child = S < 130
+  const headH = S / (child ? 5.5 : 7.5)
+  const neckH = S * 0.025
+  const torsoH = S * (child ? 0.27 : 0.28)
+  const pelvisH = S * (child ? 0.075 : 0.08)
+  const legH = Math.max(0, S - headH - neckH - torsoH - pelvisH)
+
+  const armW = Math.min(W * 0.16, S * 0.055)
+  const torsoW = Math.min(Math.max(MIN_SIZE, W - 2 * armW - 1), S * 0.19)
+  const armX = torsoW / 2 + armW / 2 + 0.5
+  const torsoD = Math.min(D * 0.65, S * 0.12)
+  const headW = Math.min(W * 0.45, headH * 0.78)
+  const headD = Math.min(D * 0.65, headH * 0.85)
+  const neckW = headW * 0.55
+  const neckD = headD * 0.55
+  const pelvisW = torsoW * 0.92
+  const pelvisD = torsoD * 0.92
+  const legW = Math.min(pelvisW * 0.44, S * 0.075)
+  const legX = pelvisW * 0.25
+  const footH = Math.max(2, S * 0.035)
+  const footL = Math.min(D * 0.85, S * 0.145)
+  const footW = legW * 0.95
+  return {
+    headH, neckH, torsoH, pelvisH, legH,
+    headW, headD, neckW, neckD, torsoW, torsoD, pelvisW, pelvisD,
+    armW, armX, upperArmH: torsoH * 0.54, forearmH: torsoH * 0.46,
+    legW, legX, footH, footL, footW,
+  }
+}
+
+function personUpperBody(c: Ctx, s: Shades, m: PersonMetrics, pelvisY0: number, cz: number) {
+  const pr = Math.min(m.pelvisW, m.pelvisD) * 0.25
+  const tr = Math.min(m.torsoW, m.torsoD) * 0.28
+  rbox(c, 0, pelvisY0, cz, m.pelvisW, m.pelvisH, m.pelvisD, s.dark, [pr, pr, pr, pr])
+  const torsoY0 = pelvisY0 + m.pelvisH
+  rbox(c, 0, torsoY0, cz, m.torsoW, m.torsoH, m.torsoD, s.base, [tr, tr, tr, tr])
+  const neckY0 = torsoY0 + m.torsoH
+  cyl(c, 0, neckY0, cz, m.neckW, m.neckH, m.neckD, s.light)
+  cyl(c, 0, neckY0 + m.neckH, cz, m.headW, m.headH, m.headD, s.light)
+}
+
+function swingLimb(c: Ctx, cx: number, jointY: number, jointZ: number, len: number, thick: number, angle: number, color: string) {
+  const cy = jointY - (len / 2) * Math.cos(angle)
+  const cz = jointZ - (len / 2) * Math.sin(angle)
+  const ey = Math.abs(Math.cos(angle)) * len + Math.abs(Math.sin(angle)) * thick
+  cyl(c, cx, cy - ey / 2, cz, thick, len, thick, color, { rotationX: angle })
+}
+
+function personStand(c: Ctx, s: Shades) {
+  const m = personMetrics(c, c.H)
+  const thighH = m.legH * 0.5, shinH = Math.max(0, m.legH * 0.5 - m.footH)
+  const shoulderY = m.legH + m.pelvisH + m.torsoH * 0.95
+  for (const sx of [-1, 1]) {
+    box(c, sx * m.legX, 0, -m.footL * 0.18, m.footW, m.footH, m.footL, s.dark)
+    cyl(c, sx * m.legX, m.footH, 0, m.legW * 0.85, shinH, m.legW * 0.85, s.dark)
+    cyl(c, sx * m.legX, m.footH + shinH, 0, m.legW, thighH, m.legW, s.dark)
+    cyl(c, sx * m.armX, shoulderY - m.upperArmH, 0, m.armW, m.upperArmH, m.armW, s.base)
+    cyl(c, sx * m.armX, shoulderY - m.upperArmH - m.forearmH, 0, m.armW * 0.85, m.forearmH, m.armW * 0.85, s.light)
+  }
+  personUpperBody(c, s, m, m.legH, 0)
+}
+
+function personWalk(c: Ctx, s: Shades) {
+  const m = personMetrics(c, c.H)
+  const a = (22 * Math.PI) / 180
+  const thighH = m.legH * 0.5, shinH = Math.max(0, m.legH * 0.5 - m.footH)
+  const shoulderY = m.legH + m.pelvisH + m.torsoH * 0.95
+  for (const sx of [-1, 1]) {
+    const legA = sx < 0 ? a : -a
+    const armA = -legA
+    swingLimb(c, sx * m.legX, m.legH, 0, thighH, m.legW, legA, s.dark)
+    const kneeY = m.legH - thighH * Math.cos(legA), kneeZ = -thighH * Math.sin(legA)
+    swingLimb(c, sx * m.legX, kneeY, kneeZ, shinH, m.legW * 0.85, legA, s.dark)
+    const ankleZ = kneeZ - shinH * Math.sin(legA)
+    box(c, sx * m.legX, 0, ankleZ - m.footL * 0.18, m.footW, m.footH, m.footL, s.dark)
+    swingLimb(c, sx * m.armX, shoulderY, 0, m.upperArmH, m.armW, armA, s.base)
+    const elbowY = shoulderY - m.upperArmH * Math.cos(armA), elbowZ = -m.upperArmH * Math.sin(armA)
+    swingLimb(c, sx * m.armX, elbowY, elbowZ, m.forearmH, m.armW * 0.85, armA, s.light)
+  }
+  personUpperBody(c, s, m, m.legH, 0)
+}
+
+function personSit(c: Ctx, s: Shades) {
+  const seatY = Math.min(45, c.H * 0.45)
+  const S = Math.max(MIN_SIZE, (c.H - seatY) / 0.52)
+  const m = personMetrics(c, S)
+  const pelvisZ = c.D / 2 - m.pelvisD / 2 - 2
+  const thighT = Math.min(seatY * 0.4, Math.max(4, m.legW))
+  const thighY0 = Math.max(0, seatY - thighT)
+  const thighLen = Math.min(c.D * 0.58, m.legH * 0.52)
+  const kneeZ = pelvisZ - thighLen
+  const thighCz = (pelvisZ + kneeZ) / 2
+  const shinH = Math.max(0, thighY0 - m.footH)
+  const shoulderY = seatY + m.pelvisH + m.torsoH * 0.95
+  const elbowY = Math.max(seatY, shoulderY - m.upperArmH)
+  for (const sx of [-1, 1]) {
+    rbox(c, sx * m.legX, thighY0, thighCz, m.legW, thighT, thighLen, s.dark, [2, 2, 2, 2])
+    cyl(c, sx * m.legX, m.footH, kneeZ, m.legW * 0.85, shinH, m.legW * 0.85, s.dark)
+    box(c, sx * m.legX, 0, kneeZ - m.footL * 0.25, m.footW, m.footH, m.footL, s.dark)
+    cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, shoulderY - elbowY, m.armW, s.base)
+    rbox(c, sx * (m.armX * 0.85), seatY, (pelvisZ + kneeZ) / 2, m.armW * 0.9, m.armW * 0.8, Math.max(m.armW, thighLen * 0.65), s.light, [2, 2, 2, 2])
+  }
+  personUpperBody(c, s, m, seatY, pelvisZ)
+}
+
+function personSitFloor(c: Ctx, s: Shades) {
+  const S = Math.max(MIN_SIZE, c.H / 0.55)
+  const m = personMetrics(c, S)
+  const pelvisZ = c.D / 2 - m.pelvisD / 2 - 1
+  const legT = Math.min(c.H * 0.25, Math.max(3.5, m.legW))
+  const legLen = Math.min(Math.max(MIN_SIZE, c.D - m.pelvisD - m.footH - 2), m.legH * 0.92)
+  const legStartZ = pelvisZ - m.pelvisD * 0.25
+  const ankleZ = legStartZ - legLen
+  const shoulderY = m.pelvisH + m.torsoH * 0.95
+  const elbowY = Math.max(legT, shoulderY - m.upperArmH)
+  for (const sx of [-1, 1]) {
+    rbox(c, sx * m.legX, 0, legStartZ - legLen * 0.26, m.legW, legT, legLen * 0.52, s.dark, [2, 2, 2, 2])
+    rbox(c, sx * m.legX, 0, legStartZ - legLen * 0.76, m.legW * 0.88, legT * 0.9, legLen * 0.48, s.dark, [2, 2, 2, 2])
+    box(c, sx * m.legX, 0, ankleZ - m.footH / 2, m.footW, Math.min(c.H, m.footL * 0.75), m.footH, s.dark)
+    cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, shoulderY - elbowY, m.armW, s.base)
+    rbox(c, sx * (m.armX * 0.85), legT, legStartZ - m.forearmH * 0.3, m.armW * 0.85, m.armW * 0.8, m.forearmH * 0.8, s.light, [2, 2, 2, 2])
+  }
+  personUpperBody(c, s, m, 0, pelvisZ)
+}
+
 /** Single-solid fallback: rounded box, plain box or cylinder, with the item's own colour and corners. */
 function single(c: Ctx, shape: 'rect' | 'circle', radii: Radii, color: string) {
   const { W, D, H } = c
@@ -542,6 +694,7 @@ function single(c: Ctx, shape: 'rect' | 'circle', radii: Radii, color: string) {
 const BUILDERS: Partial<Record<FurnitureArchetype, (c: Ctx, s: Shades) => void>> = {
   bed, cot, sofa, cornerSofa, chair, officeChair, table, desk, roundTable, pedestal, tallStorage, bookshelf,
   lowStorage, tvUnit, counter, sink, cooker, appliance, drumAppliance, americanFridge, bathtub, shower, toilet, basin,
+  personStand, personWalk, personSit, personSitFloor,
 }
 
 /**

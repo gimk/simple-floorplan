@@ -63,9 +63,9 @@ describe('presets and swatches', () => {
     expect(FURNITURE_COLORS.map((c) => c.label)).toContain('Terracotta')
   })
 
-  it('42 furniture presets: unique ids, valid shapes and usable sizes', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(42)
-    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(42)
+  it('51 furniture presets: unique ids, valid shapes and usable sizes', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(51)
+    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(51)
     const colors = new Set(FURNITURE_COLORS.map((c) => c.color))
     for (const p of FURNITURE_PRESETS) {
       expect(p.name.length).toBeGreaterThan(0)
@@ -108,6 +108,7 @@ describe('presets and swatches', () => {
       'wardrobe', 'bookshelf', 'chest-of-drawers', 'sideboard', 'tv-unit', 'shoe-cabinet',
       'kitchen-counter', 'base-cabinet-60', 'sink-unit', 'cooker', 'dishwasher', 'fridge', 'american-fridge',
       'toilet', 'washbasin', 'double-washbasin', 'washing-machine', 'dryer',
+      'man-idle', 'man-walk', 'man-sit', 'woman-idle', 'woman-walk', 'woman-sit', 'child-idle', 'child-walk', 'child-sit',
     ])
     const plain = [
       'baby-cot', 'office-chair', 'dining-table', 'round-table', 'coffee-table', 'dining-table-4', 'side-table',
@@ -124,10 +125,10 @@ describe('presets and swatches', () => {
       expect(FURNITURE_CATEGORY_BY_ID[p.id]).not.toBe('Other')
     }
     expect(new Set(FURNITURE_PRESETS.map((p) => FURNITURE_CATEGORY_BY_ID[p.id]))).toEqual(
-      new Set(['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs']),
+      new Set(['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Decoration']),
     )
     expect([...new Set(FURNITURE_PRESETS.map((p) => FURNITURE_CATEGORY_BY_ID[p.id]))]).toEqual(
-      ['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs'],
+      ['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Decoration'],
     )
   })
 })

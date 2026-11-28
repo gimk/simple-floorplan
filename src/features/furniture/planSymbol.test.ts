@@ -38,4 +38,11 @@ describe('planSymbolParts', () => {
     const it1 = item()
     expect(cachedPlanSymbolParts(it1)).toBe(cachedPlanSymbolParts(it1))
   })
+
+  it('each person model gives at least 2 parts', () => {
+    for (const model of ['personStand', 'personWalk', 'personSit', 'personSitFloor'] as const) {
+      const parts = planSymbolParts(item({ name: 'Person', model, widthCm: 50, depthCm: 60, heightCm: 170 }))
+      expect(parts.length).toBeGreaterThanOrEqual(2)
+    }
+  })
 })

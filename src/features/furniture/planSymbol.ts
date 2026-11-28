@@ -4,7 +4,7 @@
 // The 'box' model (plain shape) gives no parts: the canvas draws only the item outline.
 import { furnitureHeightCm } from '../../model/defaults'
 import type { FurnitureItem } from '../../model/types'
-import { furnitureArchetype, furnitureParts } from '../view3d/furnitureSolids'
+import { deriveShades, furnitureArchetype, furnitureParts } from '../view3d/furnitureSolids'
 import { furnitureCornerRadiiCm } from './geometry'
 
 export type PlanPart = {
@@ -27,6 +27,42 @@ export type PlanPart = {
 /** Parts smaller than this on both axes are dropped (no visible detail). */
 const MIN_PART_CM = 1
 
+/** Top-down symbol for person figures: shoulders + head, plus feet when walking or legs when sitting. */
+function personPlanParts(
+  kind: 'personStand' | 'personWalk' | 'personSit' | 'personSitFloor',
+  item: FurnitureItem,
+  mirror: boolean,
+): PlanPart[] {
+  const W = item.widthCm, D = item.depthCm
+  const fx = mirror && item.flipX ? -1 : 1
+  const fy = mirror && item.flipY ? -1 : 1
+  const s = deriveShades(item.color)
+  const sitting = kind === 'personSit' || kind === 'personSitFloor'
+  const shoulderW = W * 0.88
+  const shoulderD = Math.min(D * 0.45, W * 0.42)
+  const shoulderY = sitting ? D / 2 - shoulderD / 2 - 2 : 0
+  const headD = Math.min(W * 0.44, shoulderD * 1.05)
+  const parts: PlanPart[] = []
+
+  if (kind === 'personWalk') {
+    const footW = Math.max(MIN_PART_CM, W * 0.2), footH = Math.min(D * 0.32, W * 0.45)
+    parts.push({ kind: 'ellipse', x: -W * 0.16 * fx, y: (-D / 2 + footH / 2 + 1) * fy, w: footW, h: footH, color: s.dark })
+    parts.push({ kind: 'ellipse', x: W * 0.16 * fx, y: (D / 2 - footH / 2 - 1) * fy, w: footW, h: footH, color: s.dark })
+  } else if (sitting) {
+    const legW = Math.max(MIN_PART_CM, W * 0.24)
+    const legLen = Math.max(MIN_PART_CM, D - shoulderD - 3)
+    const legY = (shoulderY - shoulderD * 0.3 - legLen / 2) * fy
+    const r = Math.min(legW, legLen) * 0.35
+    for (const sx of [-1, 1]) {
+      parts.push({ kind: 'rect', x: sx * W * 0.18 * fx, y: legY, w: legW, h: legLen, radii: [r, r, r, r], color: s.dark })
+    }
+  }
+
+  parts.push({ kind: 'ellipse', x: 0, y: shoulderY * fy, w: shoulderW, h: shoulderD, color: s.base })
+  parts.push({ kind: 'ellipse', x: 0, y: shoulderY * fy, w: headD, h: headD, color: s.light })
+  return parts.filter((part) => part.w >= MIN_PART_CM || part.h >= MIN_PART_CM)
+}
+
 /**
  * The plan parts of one item, lowest top first (so higher parts cover lower ones).
  * `mirror` false gives the unflipped parts (the caller mirrors the whole group); true applies
@@ -34,7 +70,11 @@ const MIN_PART_CM = 1
  */
 export function planSymbolParts(item: FurnitureItem, opts: { mirror?: boolean } = {}): PlanPart[] {
   const H = furnitureHeightCm(item)
-  if (furnitureArchetype(item, H) === 'box') return []
+  const kind = furnitureArchetype(item, H)
+  if (kind === 'box') return []
+  if (kind === 'personStand' || kind === 'personWalk' || kind === 'personSit' || kind === 'personSitFloor') {
+    return personPlanParts(kind, item, !!opts.mirror)
+  }
   const src = opts.mirror ? item : { ...item, flipX: false, flipY: false }
   const parts = furnitureParts(src, H, furnitureCornerRadiiCm(item))
   return parts

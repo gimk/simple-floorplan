@@ -74,7 +74,7 @@ export type FurniturePreset = {
 
 const DEFAULT_PRESET_COLOR = '#4b5563'
 
-/** 42 starter items, grouped by category. `widthCm` runs along the local X axis, `depthCm` along local Y. */
+/** 51 starter items, grouped by category. `widthCm` runs along the local X axis, `depthCm` along local Y. */
 export const FURNITURE_PRESETS: FurniturePreset[] = [
   // Beds
   { id: 'bed', name: 'Bed', shape: 'rect', widthCm: 160, depthCm: 200, color: DEFAULT_PRESET_COLOR, heightCm: 50, showDirection: true },
@@ -125,6 +125,16 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { id: 'rug', name: 'Rug', shape: 'rect', widthCm: 200, depthCm: 300, color: DEFAULT_PRESET_COLOR, heightCm: 1, layer: 'bottom' },
   { id: 'rug-160', name: 'Rug 160x230', shape: 'rect', widthCm: 160, depthCm: 230, color: DEFAULT_PRESET_COLOR, heightCm: 1, layer: 'bottom' },
   { id: 'round-rug', name: 'Round Rug', shape: 'circle', widthCm: 160, depthCm: 160, color: DEFAULT_PRESET_COLOR, heightCm: 1, layer: 'bottom' },
+  // Decoration
+  { id: 'man-idle', name: 'Man 180 (idle)', shape: 'rect', widthCm: 50, depthCm: 30, color: '#9c8669', heightCm: 180, showDirection: true, model: 'personStand' },
+  { id: 'man-walk', name: 'Man 180 (walking)', shape: 'rect', widthCm: 50, depthCm: 70, color: '#9c8669', heightCm: 180, showDirection: true, model: 'personWalk' },
+  { id: 'man-sit', name: 'Man 180 (sitting)', shape: 'rect', widthCm: 50, depthCm: 70, color: '#9c8669', heightCm: 137, showDirection: true, model: 'personSit' },
+  { id: 'woman-idle', name: 'Woman 160 (idle)', shape: 'rect', widthCm: 45, depthCm: 28, color: '#9c8669', heightCm: 160, showDirection: true, model: 'personStand' },
+  { id: 'woman-walk', name: 'Woman 160 (walking)', shape: 'rect', widthCm: 45, depthCm: 62, color: '#9c8669', heightCm: 160, showDirection: true, model: 'personWalk' },
+  { id: 'woman-sit', name: 'Woman 160 (sitting)', shape: 'rect', widthCm: 45, depthCm: 62, color: '#9c8669', heightCm: 128, showDirection: true, model: 'personSit' },
+  { id: 'child-idle', name: 'Child 100 (idle)', shape: 'rect', widthCm: 32, depthCm: 20, color: '#9c8669', heightCm: 100, showDirection: true, model: 'personStand' },
+  { id: 'child-walk', name: 'Child 100 (walking)', shape: 'rect', widthCm: 32, depthCm: 40, color: '#9c8669', heightCm: 100, showDirection: true, model: 'personWalk' },
+  { id: 'child-sit', name: 'Child 100 (sitting)', shape: 'rect', widthCm: 32, depthCm: 55, color: '#9c8669', heightCm: 55, showDirection: true, model: 'personSitFloor' },
 ]
 
 /** Category of each built-in preset id, in list order: the preset list stays grouped by category. */
@@ -171,4 +181,13 @@ export const FURNITURE_CATEGORY_BY_ID: Record<string, string> = {
   rug: 'Rugs',
   'rug-160': 'Rugs',
   'round-rug': 'Rugs',
+  'man-idle': 'Decoration',
+  'man-walk': 'Decoration',
+  'man-sit': 'Decoration',
+  'woman-idle': 'Decoration',
+  'woman-walk': 'Decoration',
+  'woman-sit': 'Decoration',
+  'child-idle': 'Decoration',
+  'child-walk': 'Decoration',
+  'child-sit': 'Decoration',
 }

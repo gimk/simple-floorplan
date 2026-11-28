@@ -32,6 +32,10 @@ export const FURNITURE_MODEL_LABELS: readonly { value: FurnitureModel; label: st
   { value: 'toilet', label: 'Toilet' },
   { value: 'basin', label: 'Washbasin' },
   { value: 'rug', label: 'Rug' },
+  { value: 'personStand', label: 'Person standing' },
+  { value: 'personWalk', label: 'Person walking' },
+  { value: 'personSit', label: 'Person sitting (chair)' },
+  { value: 'personSitFloor', label: 'Person sitting (floor)' },
   { value: 'box', label: 'Plain box (rect / circle)' },
 ]
 

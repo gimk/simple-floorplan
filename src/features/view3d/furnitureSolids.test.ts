@@ -14,20 +14,23 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
+  'man-idle': 'personStand', 'man-walk': 'personWalk', 'man-sit': 'personSit',
+  'woman-idle': 'personStand', 'woman-walk': 'personWalk', 'woman-sit': 'personSit',
+  'child-idle': 'personStand', 'child-walk': 'personWalk', 'child-sit': 'personSitFloor',
 }
 
 function item(p: (typeof FURNITURE_PRESETS)[number], extra: Partial<FurnitureItem> = {}): FurnitureItem {
   return {
     id: p.id, name: p.name, shape: p.shape, xCm: 0, yCm: 0, widthCm: p.widthCm, depthCm: p.depthCm,
-    rotationDeg: 0, color: '#6b8fb5', heightCm: p.heightCm, ...extra,
+    rotationDeg: 0, color: '#6b8fb5', heightCm: p.heightCm, ...(p.model ? { model: p.model } : {}), ...extra,
   }
 }
 const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 42 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(42)
+  it('covers all 51 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(51)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -43,9 +46,9 @@ describe('furnitureSolids', () => {
       const lift = h <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
       for (const part of parts) {
         expect(part.color).toMatch(/^#[0-9a-f]{6}$/)
-        // A lying cylinder keeps its pre-rotation sizes: swap y and z for its extents.
-        const lying = !!part.rotationX
-        const ey = lying ? part.sz : part.sy
+        // A rotated part on X mixes y and z sizes for its vertical extent.
+        const rx = part.rotationX ?? 0
+        const ey = rx ? Math.abs(Math.cos(rx)) * part.sy + Math.abs(Math.sin(rx)) * part.sz : part.sy
         const { x: fx, z: ez } = partFootprint(part)
         expect(part.cx - fx / 2).toBeGreaterThanOrEqual(-p.widthCm / 2 - EPS)
         expect(part.cx + fx / 2).toBeLessThanOrEqual(p.widthCm / 2 + EPS)
@@ -164,7 +167,8 @@ describe('furnitureSolids', () => {
           const lift = h <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
           for (const q of parts) {
             for (const v of [q.cx, q.cy, q.cz, q.sx, q.sy, q.sz]) expect(Number.isFinite(v)).toBe(true)
-            const ey = q.rotationX ? q.sz : q.sy
+            const rx = q.rotationX ?? 0
+            const ey = rx ? Math.abs(Math.cos(rx)) * q.sy + Math.abs(Math.sin(rx)) * q.sz : q.sy
             const { x: fx, z: ez } = partFootprint(q)
             expect(q.cx - fx / 2).toBeGreaterThanOrEqual(-w / 2 - EPS)
             expect(q.cx + fx / 2).toBeLessThanOrEqual(w / 2 + EPS)
@@ -311,5 +315,42 @@ describe('office chair', () => {
     const a = parts().filter((q) => q.rotationY !== undefined).map((q) => q.rotationY!)
     const b = parts({ flipX: true }).filter((q) => q.rotationY !== undefined).map((q) => q.rotationY!)
     expect(b).toEqual(a.map((r) => -r))
+  })
+})
+
+describe('people figures', () => {
+  const personPresets = ['man-idle', 'man-walk', 'man-sit', 'child-sit'] as const
+
+  it('every person model stays inside its bounding box', () => {
+    for (const id of personPresets) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
+      expect(parts.length).toBeGreaterThanOrEqual(10)
+      for (const q of parts) {
+        const rx = q.rotationX ?? 0
+        const ey = rx ? Math.abs(Math.cos(rx)) * q.sy + Math.abs(Math.sin(rx)) * q.sz : q.sy
+        const { x: fx, z: ez } = partFootprint(q)
+        expect(q.cx - fx / 2).toBeGreaterThanOrEqual(-p.widthCm / 2 - EPS)
+        expect(q.cx + fx / 2).toBeLessThanOrEqual(p.widthCm / 2 + EPS)
+        expect(q.cy - ey / 2).toBeGreaterThanOrEqual(-EPS)
+        expect(q.cy + ey / 2).toBeLessThanOrEqual(p.heightCm + EPS)
+        expect(q.cz - ez / 2).toBeGreaterThanOrEqual(-p.depthCm / 2 - EPS)
+        expect(q.cz + ez / 2).toBeLessThanOrEqual(p.depthCm / 2 + EPS)
+      }
+    }
+  })
+
+  it('personSit has thighs whose top is near y=45', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'man-sit')!
+    const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
+    expect(parts.some((q) => Math.abs(q.cy + q.sy / 2 - 45) <= 2)).toBe(true)
+  })
+
+  it('personSitFloor has no part higher than H', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'child-sit')!
+    const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
+    for (const q of parts) {
+      expect(q.cy + q.sy / 2).toBeLessThanOrEqual(p.heightCm + EPS)
+    }
   })
 })

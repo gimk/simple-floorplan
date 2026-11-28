@@ -74,7 +74,8 @@ export type Opening = {
 export const FURNITURE_MODELS = [
   'bed', 'cot', 'sofa', 'cornerSofa', 'chair', 'officeChair', 'table', 'desk', 'roundTable',
   'pedestal', 'tallStorage', 'bookshelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
-  'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug', 'box',
+  'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug',
+  'personStand', 'personWalk', 'personSit', 'personSitFloor', 'box',
 ] as const
 export type FurnitureModel = (typeof FURNITURE_MODELS)[number]
 
