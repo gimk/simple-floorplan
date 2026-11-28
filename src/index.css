@@ -1,29 +1,114 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
 
-/* The app is always dark. src/shell/theme.ts sets data-theme="dark" on <html>, and the
-   dark: variant follows that attribute. */
+/* The app is always light (Beton & Verre). src/shell/theme.ts sets data-theme="light" on <html>.
+   The dark variant stays defined so old dark: classes compile, but data-theme is never "dark". */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* Design tokens. Utilities (bg-surface-1, text-accent ...) read these as CSS variables,
+/* Design tokens. Utilities (bg-paper, text-ink, border-rule ...) read these as CSS variables,
    so one class can retheme a subtree without touching the utilities. */
 @theme {
-  --color-surface-0: #12161b;
-  --color-surface-1: #161b21;
-  --color-surface-2: #1b2128;
-  --color-accent: #c2410c;
-  --color-accent-bright: #ea580c;
+  --color-ground: #E9EAEB;
+  --color-paper: #FFFFFF;
+  --color-slab: #F4F5F5;
+  --color-slab-inset: #E6E8E9;
+  --color-slab-hover: #DDE0E2;
+  --color-slab-press: #D0D4D6;
+  --color-ink: #111315;
+  --color-ink-2: #3A3F44;
+  --color-ink-3: #5C6369;
+  --color-ink-4: #9AA0A5;
+  --color-accent: #D93A12;
+  --color-accent-bright: #B82E0A;
+  --color-accent-tint: rgba(217, 58, 18, 0.08);
+  --color-danger: #A31621;
+  --color-success: #1E7A4C;
+  --color-warning: #9A5B00;
+  --color-rule-hair: rgba(17, 19, 21, 0.12);
+  --color-rule: rgba(17, 19, 21, 0.28);
+  --color-rule-ink: #111315;
+
+  /* Backward-compatible aliases for the migration. Remove when no caller is left. */
+  --color-surface-0: #E9EAEB;
+  --color-surface-1: #F4F5F5;
+  --color-surface-2: #FFFFFF;
+
+  --font-sans: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 :root {
-  color-scheme: dark;
-  --focus-ring: var(--color-accent-bright);
-  --app-fg: #e8ecef;
+  color-scheme: light;
+  --radius: 0px;
+  --glass: rgba(255, 255, 255, 0.66);
+  --glass-strong: rgba(255, 255, 255, 0.86);
+  --glass-blur: blur(14px) saturate(1.15);
+  --glass-blur-strong: blur(24px) saturate(1.15);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --scrim: rgba(233, 234, 235, 0.55);
+  --focus-ring: #111315;
+  --app-fg: #111315;
   /* Shell geometry. The two side panels and the clearance the floating bottom toolbar needs,
      so overlays (toasts, hints) can clear it with one calc() instead of a magic number. */
   --panel-w-left: 15rem;
   --panel-w-right: 17.5rem;
   --toolbar-clear: 5rem;
+  /* Mechanical motion: fast, no overshoot. */
+  --ease-mech: cubic-bezier(0.2, 0, 0, 1);
 }
+
+/* Glass: a specific effect for floating HUD (toolbar, hints) and overlays (menus, dialogs)
+   over the canvas. Solid when the user asks for less transparency or while the view pans. */
+.glass-hud {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
+  border: 1px solid var(--color-rule-hair);
+}
+.glass-overlay {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+  backdrop-filter: var(--glass-blur-strong);
+  box-shadow: var(--glass-edge);
+  border: 1px solid var(--color-rule-hair);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-hud, .glass-overlay {
+    background: var(--color-slab);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+[data-panning="true"] .glass-hud,
+[data-panning="true"] .glass-overlay,
+body[data-panning="true"] .glass-hud,
+body[data-panning="true"] .glass-overlay {
+  background: var(--color-slab);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Mechanical motion: clip-path wipes and a short slide. Visible by default; the animation only
+   adds the entrance. */
+@keyframes wipe-up {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes wipe-down {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes slide-in {
+  from { transform: translateX(-0.75rem); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.anim-wipe-up { animation: wipe-up 180ms var(--ease-mech) both; }
+.anim-wipe-down { animation: wipe-down 180ms var(--ease-mech) both; }
+.anim-slide-in { animation: slide-in 200ms var(--ease-mech) both; }
+
 /* Reduced motion removes MOVEMENT only: translate/scale/rotate transitions snap, moving
    animations are cut to one frame and smooth scrolling is turned off. Colour, opacity,
    border and shadow fades keep their normal duration, so state changes stay readable. */
@@ -34,6 +119,7 @@
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
     scroll-behavior: auto !important;
   }
+  .anim-wipe-up, .anim-wipe-down, .anim-slide-in { animation: none; }
 }
 * { -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
@@ -42,7 +128,13 @@ html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 html, body { overscroll-behavior: none; }
-body { font-family: system-ui, -apple-system, sans-serif; background: var(--color-surface-0); color: var(--app-fg); -webkit-tap-highlight-color: transparent; }
+body {
+  font-family: var(--font-sans);
+  background: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+::selection { background: var(--color-accent-tint); color: var(--color-ink); }
 
 @layer base {
   button:focus-visible,
@@ -53,10 +145,10 @@ body { font-family: system-ui, -apple-system, sans-serif; background: var(--colo
   summary:focus-visible,
   [tabindex]:focus-visible {
     outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
 }
 
-/* Active pan (set imperatively by Viewport): skip SVG hit-testing and cheapen text while the view moves. */
+/* Active pan (set imperatively by Viewport): skip SVG hit-testing while the view moves. */
 svg[data-panning="true"] * { pointer-events: none !important; }
-svg[data-panning="true"] text { text-rendering: optimizeSpeed; paint-order: normal; stroke: none; }
+svg[data-panning="true"] text { text-rendering: optimizeSpeed; }

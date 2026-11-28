@@ -1,6 +1,6 @@
-// Square icon-only button: 36 px, 44 px on coarse pointers. `label` is both the
+// Square icon-only button: 32 px, 44 px on coarse pointers. `label` is both the
 // aria-label and the tooltip, so it is required.
-// The app is dark only: each variant holds its dark look directly, with no `dark:` pairs.
+// Beton & Verre: square, no shadow, no `dark:` pairs. Callers pass icons with strokeWidth 1.25.
 import type { ReactNode } from 'react'
 
 export type IconButtonProps = {
@@ -18,15 +18,15 @@ export type IconButtonProps = {
 }
 
 const LOOK: Record<NonNullable<IconButtonProps['variant']>, string> = {
-  default: 'text-slate-300 hover:bg-white/10',
-  bar: 'border border-white/10 bg-surface-2 text-slate-200 hover:bg-white/10',
-  primary: 'bg-accent text-white hover:bg-accent-bright',
-  danger: 'text-red-400 hover:bg-red-500/10',
-  ghost: 'text-slate-400 hover:text-slate-100',
+  default: 'text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press',
+  bar: 'border border-rule bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press',
+  primary: 'bg-ink text-paper hover:bg-ink-2',
+  danger: 'text-danger hover:bg-danger/10',
+  ghost: 'text-ink-3 hover:text-ink',
 }
 
 export function IconButton({ label, icon, onClick, variant = 'default', disabled, pressed, type = 'button', className }: IconButtonProps) {
-  const on = pressed ? 'bg-orange-500/20 text-orange-400' : ''
+  const on = pressed ? 'border-b-2 border-b-accent bg-slab-inset text-ink' : ''
   return (
     <button
       type={type}
@@ -35,7 +35,7 @@ export function IconButton({ label, icon, onClick, variant = 'default', disabled
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:w-11 ${LOOK[variant]} ${on} ${className ?? ''}`}
+      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-none disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:w-11 ${LOOK[variant]} ${on} ${className ?? ''}`}
     >
       {icon}
     </button>

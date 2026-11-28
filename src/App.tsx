@@ -87,10 +87,10 @@ const MODES: { value: Mode; label: string; title: string }[] = [
 
 /** Text button of the top bar (Add image). 36 px high, 44 px on a coarse pointer. */
 const BAR_BTN =
-  'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-white/10 bg-surface-2 px-2 text-xs text-slate-200 hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-surface-2 aria-disabled:opacity-40 aria-disabled:hover:bg-surface-2 pointer-coarse:h-11'
+  'flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent bg-transparent px-2 text-xs text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:h-11'
 
 /** Thin divider between the groups of the top bar. */
-const DIVIDER = <div className="mx-1 hidden h-5 w-px bg-white/15 lg:block" aria-hidden="true" />
+const DIVIDER = <div className="mx-1 hidden h-5 w-px bg-rule-hair lg:block" aria-hidden="true" />
 
 const isMac = undoShortcut() === '⌘Z'
 const REDO_KEYS = isMac ? '⌘⇧Z' : 'Ctrl+Y'
@@ -245,28 +245,28 @@ function ShortcutsModal({ onClose }: { onClose: () => void }) {
   useDialogFocus(true, dialogRef)
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" data-testid="shortcuts-modal">
-      <button type="button" aria-label="Close keyboard shortcuts" tabIndex={-1} className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <button type="button" aria-label="Close keyboard shortcuts" tabIndex={-1} className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
-        className="relative max-h-full w-full max-w-md overflow-y-auto rounded-xl border border-white/10 bg-surface-2 p-4 text-sm text-slate-200 shadow-2xl"
+        className="glass-overlay anim-wipe-down relative max-h-full w-full max-w-md overflow-y-auto border border-ink! p-4 text-sm text-ink"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-100">Keyboard shortcuts</h2>
+        <div className="mb-3 flex items-center justify-between border-b border-rule-hair pb-2">
+          <h2 className="text-base font-semibold tracking-tight text-ink">Keyboard shortcuts</h2>
           <IconButton label="Close" icon={<X size={16} />} onClick={onClose} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {SHORTCUTS.map((g) => (
             <section key={g.group}>
-              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{g.group}</h3>
+              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">{g.group}</h3>
               <dl className="space-y-1">
                 {g.rows.map(([what, keys]) => (
                   <div key={what} className="flex items-center justify-between gap-3">
-                    <dt className="text-slate-300">{what}</dt>
+                    <dt className="text-ink-2">{what}</dt>
                     <dd>
-                      <kbd className="rounded border border-white/15 bg-white/5 px-1.5 py-0.5 font-mono text-xs text-slate-100">{keys}</kbd>
+                      <kbd className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-xs text-ink">{keys}</kbd>
                     </dd>
                   </div>
                 ))}
@@ -327,17 +327,17 @@ function PasteJsonModal({ onClose, onImported }: { onClose: () => void; onImport
   }
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" data-testid="paste-json-modal-root">
-      <button type="button" aria-label="Close paste JSON" tabIndex={-1} className="absolute inset-0 bg-black/60" onClick={onClose} />
+      <button type="button" aria-label="Close paste JSON" tabIndex={-1} className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Paste JSON"
         data-testid="paste-json-modal"
-        className="relative flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-xl border border-white/10 bg-surface-2 p-4 text-sm text-slate-200 shadow-2xl"
+        className="glass-overlay anim-wipe-down relative flex max-h-full w-full max-w-lg flex-col gap-3 overflow-y-auto border border-ink! p-4 text-sm text-ink"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-100">Paste JSON</h2>
+        <div className="flex items-center justify-between border-b border-rule-hair pb-2">
+          <h2 className="text-base font-semibold tracking-tight text-ink">Paste JSON</h2>
           <IconButton label="Close" icon={<X size={16} />} onClick={onClose} />
         </div>
         <textarea
@@ -347,12 +347,12 @@ function PasteJsonModal({ onClose, onImported }: { onClose: () => void; onImport
           onChange={(e) => { setText(e.target.value); setError(null) }}
           rows={12}
           spellCheck={false}
-          className="w-full resize-y rounded-md border border-white/10 bg-surface-1 p-2 font-mono text-xs text-slate-100 focus:border-orange-500"
+          className="w-full resize-y border border-rule bg-paper p-2 font-mono text-xs text-ink hover:border-ink focus:border-ink"
         />
-        {error && <p role="alert" data-testid="paste-json-error" className="text-xs text-red-400">{error}</p>}
+        {error && <p role="alert" data-testid="paste-json-error" className="text-xs text-danger">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" className={BAR_BTN} onClick={onClose}>Cancel</button>
-          <button type="button" data-testid="paste-json-submit" className={`${BAR_BTN} border-orange-500/60 text-orange-300`} onClick={submit}>Import</button>
+          <button type="button" className="flex h-9 shrink-0 items-center justify-center gap-1.5 border border-ink bg-paper px-3 text-sm text-ink hover:bg-slab-hover pointer-coarse:h-11" onClick={onClose}>Cancel</button>
+          <button type="button" data-testid="paste-json-submit" className="flex h-9 shrink-0 items-center justify-center gap-1.5 border border-ink bg-ink px-3 text-sm font-medium text-paper hover:bg-ink-2 pointer-coarse:h-11" onClick={submit}>Import</button>
         </div>
       </div>
     </div>
@@ -996,23 +996,26 @@ export default function App() {
   /** Phone: bottom sheet. Tablet: Inspect slides over from the right. */
   const sheetClass = () =>
     isMd
-      ? 'fixed bottom-0 right-0 top-12 z-50 w-72 max-w-[85vw] border-l border-white/10 shadow-2xl'
-      : `fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] rounded-t-xl border-t border-white/10 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl`
-  const asideBase = 'min-h-0 space-y-3 overflow-y-auto overscroll-contain bg-surface-1 p-3 text-sm text-slate-400'
+      ? 'fixed bottom-0 right-0 top-12 z-50 w-72 max-w-[85vw] border-l border-rule'
+      : `glass-overlay fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] rounded-none border-t border-ink! pb-[max(0.75rem,env(safe-area-inset-bottom))]`
+  const asideBase = 'min-h-0 space-y-3 overflow-y-auto overscroll-contain bg-slab p-3 text-sm text-ink-3'
   const sheetHeader = (name: string) => (
-    <div className="-mt-1 flex items-center justify-between">
-      <h2 className="text-sm font-semibold text-slate-100">{name}</h2>
+    <div className="-mt-1 flex flex-col gap-2">
+      <span className="mx-auto h-0.5 w-8 bg-ink" aria-hidden="true" />
+      <div className="flex items-center justify-between">
+      <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink">{name}</h2>
       <IconButton label={`Close ${name.toLowerCase()}`} icon={<X size={16} />} onClick={closeDrawer} />
+      </div>
     </div>
   )
 
   const moreItem =
-    'flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-slate-200 hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11'
+    'flex h-9 w-full min-w-0 items-center gap-2 whitespace-nowrap px-2 text-left text-sm text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11'
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-surface-0 text-zinc-100">
+    <div className="flex h-dvh flex-col overflow-hidden bg-ground text-ink">
       <h1 className="sr-only">Simple Floorplan</h1>
-      <header className={uiHidden ? 'hidden' : 'flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-surface-1 px-3'}>
+      <header className={uiHidden ? 'hidden' : 'flex h-12 shrink-0 items-center gap-2 border-b border-ink bg-slab px-3'}>
         <div className="group relative flex min-w-0 flex-1 basis-0 items-center">
           <input
             aria-label="Project title"
@@ -1020,9 +1023,9 @@ export default function App() {
             placeholder="Untitled plan"
             value={title}
             onChange={(e) => useDoc.getState().setTitle(e.target.value)}
-            className="h-8 w-full max-w-64 min-w-0 truncate rounded-t-md border-b border-transparent bg-transparent px-2 text-sm font-semibold placeholder:font-normal placeholder:text-slate-500 hover:border-white/30 hover:bg-white/5 focus:border-orange-500 focus:bg-white/10 pointer-coarse:h-11"
+            className="h-8 w-full max-w-64 min-w-0 truncate border-b border-transparent bg-transparent px-1.5 text-sm font-medium text-ink placeholder:font-normal placeholder:text-ink-3 hover:border-rule focus:border-ink pointer-coarse:h-11"
           />
-          <Pencil size={12} aria-hidden="true" className="pointer-events-none -ml-5 shrink-0 text-slate-400 opacity-0 transition-opacity group-hover:opacity-70 group-focus-within:opacity-0 max-md:hidden" />
+          <Pencil size={12} strokeWidth={1.25} aria-hidden="true" className="pointer-events-none -ml-5 shrink-0 text-ink-3 opacity-0 transition-opacity group-hover:opacity-70 group-focus-within:opacity-0 max-md:hidden" />
         </div>
         <Segmented
           ariaLabel="Mode"
@@ -1049,21 +1052,21 @@ export default function App() {
               else toast('Reference images need Plan mode. Press 1 to switch.')
             }}
           >
-            <ImagePlus size={18} />
+            <ImagePlus size={18} strokeWidth={1.25} />
             <span className="hidden lg:inline">Add image</span>
           </button>
           {DIVIDER}
-          <IconButton label={`Undo (${undoShortcut()})`} variant="bar" icon={<Undo2 size={18} />} disabled={!canUndo} onClick={() => useDoc.getState().undo()} />
-          <IconButton label={`Redo (${REDO_KEYS})`} variant="bar" icon={<Redo2 size={18} />} disabled={!canRedo} onClick={() => useDoc.getState().redo()} />
+          <IconButton label={`Undo (${undoShortcut()})`} icon={<Undo2 size={18} strokeWidth={1.25} />} disabled={!canUndo} onClick={() => useDoc.getState().undo()} />
+          <IconButton label={`Redo (${REDO_KEYS})`} icon={<Redo2 size={18} strokeWidth={1.25} />} disabled={!canRedo} onClick={() => useDoc.getState().redo()} />
           {DIVIDER}
           <div className="flex items-center gap-1 max-lg:hidden">
-            <IconButton label="Export JSON" variant="bar" icon={<Download size={18} />} onClick={() => exportProjectJson(useDoc.getState().doc)} />
-            <IconButton label="Import JSON" variant="bar" icon={<Upload size={18} />} onClick={() => fileRef.current?.click()} />
+            <IconButton label="Export JSON" icon={<Download size={18} strokeWidth={1.25} />} onClick={() => exportProjectJson(useDoc.getState().doc)} />
+            <IconButton label="Import JSON" icon={<Upload size={18} strokeWidth={1.25} />} onClick={() => fileRef.current?.click()} />
             <button type="button" data-testid="copy-json-btn" aria-label="Copy JSON" title="Copy JSON" className={`${BAR_BTN} w-9 pointer-coarse:w-11 px-0`} onClick={() => void copyJson()}>
-              <ClipboardCopy size={18} aria-hidden="true" />
+              <ClipboardCopy size={18} strokeWidth={1.25} aria-hidden="true" />
             </button>
             <button type="button" data-testid="paste-json-btn" aria-label="Paste JSON" title="Paste JSON" className={`${BAR_BTN} w-9 pointer-coarse:w-11 px-0`} onClick={() => setPasteOpen(true)}>
-              <ClipboardPaste size={18} aria-hidden="true" />
+              <ClipboardPaste size={18} strokeWidth={1.25} aria-hidden="true" />
             </button>
           </div>
           {DIVIDER}
@@ -1071,7 +1074,7 @@ export default function App() {
             <CloudMenu />
           </div>
           <div className="max-lg:hidden">
-            <IconButton label="Keyboard shortcuts (?)" variant="bar" icon={<Keyboard size={18} />} onClick={() => setUi({ shortcutsOpen: true })} />
+            <IconButton label="Keyboard shortcuts (?)" icon={<Keyboard size={18} strokeWidth={1.25} />} onClick={() => setUi({ shortcutsOpen: true })} />
           </div>
           <div ref={moreRef} className="relative lg:hidden">
             <button
@@ -1081,14 +1084,14 @@ export default function App() {
               aria-expanded={moreOpen}
               aria-controls={moreId}
               onClick={() => setMoreOpen((o) => !o)}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-2 text-slate-200 hover:bg-white/10 pointer-coarse:h-11 pointer-coarse:w-11 ${moreOpen ? 'bg-orange-500/20 text-orange-400' : ''}`}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center border-b-2 text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:h-11 pointer-coarse:w-11 ${moreOpen ? 'border-b-accent bg-slab-inset text-ink' : 'border-b-transparent'}`}
             >
-              <Ellipsis size={18} />
+              <Ellipsis size={18} strokeWidth={1.25} />
             </button>
             {moreOpen && (
               <div
                 id={moreId}
-                className="absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1rem)] rounded-lg border border-white/10 bg-surface-2 p-1 shadow-xl"
+                className="glass-overlay anim-wipe-down absolute right-0 top-full z-50 mt-1 w-56 max-w-[calc(100vw-1rem)] border border-ink! p-1"
               >
                 <button
                   type="button"
@@ -1102,24 +1105,24 @@ export default function App() {
                     imageRef.current?.click()
                   }}
                 >
-                  <ImagePlus size={18} aria-hidden="true" /> Add image
+                  <ImagePlus size={18} strokeWidth={1.25} aria-hidden="true" /> Add image
                 </button>
                 <button type="button" className={moreItem} onClick={() => { setMoreOpen(false); exportProjectJson(useDoc.getState().doc) }}>
-                  <Download size={18} aria-hidden="true" /> Export JSON
+                  <Download size={18} strokeWidth={1.25} aria-hidden="true" /> Export JSON
                 </button>
                 <button type="button" className={moreItem} onClick={() => { setMoreOpen(false); fileRef.current?.click() }}>
-                  <Upload size={18} aria-hidden="true" /> Import JSON
+                  <Upload size={18} strokeWidth={1.25} aria-hidden="true" /> Import JSON
                 </button>
                 <button type="button" data-testid="copy-json-btn-more" aria-label="Copy JSON" className={moreItem} onClick={() => { setMoreOpen(false); void copyJson() }}>
-                  <ClipboardCopy size={18} aria-hidden="true" /> Copy JSON
+                  <ClipboardCopy size={18} strokeWidth={1.25} aria-hidden="true" /> Copy JSON
                 </button>
                 <button type="button" data-testid="paste-json-btn-more" aria-label="Paste JSON" className={moreItem} onClick={() => { setMoreOpen(false); setPasteOpen(true) }}>
-                  <ClipboardPaste size={18} aria-hidden="true" /> Paste JSON
+                  <ClipboardPaste size={18} strokeWidth={1.25} aria-hidden="true" /> Paste JSON
                 </button>
                 <CloudMenu showLabel />
-                <div className="my-1 border-t border-white/10" />
+                <div className="my-1 border-t border-rule-hair" />
                 <button type="button" className={moreItem} onClick={() => { setMoreOpen(false); setUi({ shortcutsOpen: true }) }}>
-                  <Keyboard size={18} aria-hidden="true" /> Keyboard shortcuts <kbd className="ml-auto font-mono text-xs text-slate-400">?</kbd>
+                  <Keyboard size={18} strokeWidth={1.25} aria-hidden="true" /> Keyboard shortcuts <kbd className="ml-auto border border-rule bg-paper px-1.5 py-0.5 font-mono text-xs text-ink">?</kbd>
                 </button>
               </div>
             )}
@@ -1145,12 +1148,12 @@ export default function App() {
       </header>
       <div className="flex min-h-0 flex-1">
         {(leftSheet || inspectSheet) && (
-          <button type="button" aria-label="Close panel" tabIndex={-1} className="fixed inset-0 z-40 bg-black/50" onClick={closeDrawer} />
+          <button type="button" aria-label="Close panel" tabIndex={-1} className="fixed inset-0 z-40 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={closeDrawer} />
         )}
         <aside
           aria-label={leftName}
           data-testid="left-panel"
-          className={`${asideBase} ${leftInline ? 'w-[var(--panel-w-left)] shrink-0 border-r border-white/10' : leftSheet ? sheetClass() : 'hidden'}`}
+          className={`${asideBase} ${leftInline ? 'w-[var(--panel-w-left)] shrink-0 border-r border-rule' : leftSheet ? sheetClass() : 'hidden'}`}
         >
           {leftSheet && sheetHeader(leftName)}
           {mode === 'plan' ? (
@@ -1168,7 +1171,7 @@ export default function App() {
           data-active-artboard={activeArtboardId ?? ''}
           data-selection={selectionAttr(selection)}
           data-zoom={String(Math.round(viewZoom * 100) / 100)}
-          className={`relative min-w-0 flex-1 ${dropping ? 'ring-2 ring-orange-500/70 ring-inset' : ''}`}
+          className={`relative min-w-0 flex-1 `}
           onDragOver={onDragOver}
           onDragLeave={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false)
@@ -1178,7 +1181,7 @@ export default function App() {
           {mode === 'views' ? (
             <Suspense
               fallback={
-                <div data-testid="views-3d-loading" className="absolute inset-0 flex items-center justify-center bg-surface-0 text-xs text-slate-400">
+                <div data-testid="views-3d-loading" className="absolute inset-0 flex items-center justify-center bg-ground text-xs text-ink-3">
                   Loading 3D view...
                 </div>
               }
@@ -1202,8 +1205,9 @@ export default function App() {
           >
             <CanvasSelectLayer />
             <CanvasGrid />
-            <RefImagesLayer />
+            {/* Artboard sheets are opaque paper: reference images draw above them, below rooms. */}
             <ArtboardsLayer />
+            <RefImagesLayer />
             {artboards.map((a) => (
               <ArtboardContent key={a.id} artboard={a}>
                 <RoomsLayer
@@ -1223,10 +1227,10 @@ export default function App() {
               <IconButton
                 label={`${leftShown ? 'Hide' : 'Show'} ${leftName.toLowerCase()}`}
                 variant="bar"
-                icon={<PanelLeft size={18} />}
+                icon={<PanelLeft size={18} strokeWidth={1.25} />}
                 pressed={leftShown}
                 onClick={toggleLeft}
-                className="pointer-events-auto"
+                className="glass-hud pointer-events-auto border-rule! text-ink-2 hover:bg-paper hover:text-ink"
               />
             </div>
             <div className="pointer-events-none absolute right-2 top-2 z-30">
@@ -1235,15 +1239,15 @@ export default function App() {
                 variant="bar"
                 icon={
                   <span className="relative flex">
-                    <PanelRight size={18} />
+                    <PanelRight size={18} strokeWidth={1.25} />
                     {hasSelection && !inspectShown && (
-                      <span data-testid="inspect-badge" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-surface-2" aria-hidden="true" />
+                      <span data-testid="inspect-badge" className="absolute -right-1 -top-1 h-2 w-2 bg-accent" aria-hidden="true" />
                     )}
                   </span>
                 }
                 pressed={inspectShown}
                 onClick={toggleInspect}
-                className="pointer-events-auto"
+                className="glass-hud pointer-events-auto border-rule! text-ink-2 hover:bg-paper hover:text-ink"
               />
             </div>
             {mode !== 'views' && (
@@ -1258,15 +1262,19 @@ export default function App() {
           )}
           {emptyPlan && !uiHidden && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4" data-testid="empty-state">
-              <div className="pointer-events-auto w-full max-w-xs rounded-xl border border-white/10 bg-surface-2/95 p-4 text-center shadow-xl">
-                <h2 className="text-sm font-semibold text-slate-100">Draw your first room</h2>
-                <p className="mt-1 text-xs text-slate-400">Drag a rectangle, or click corners with the pen.</p>
+              <div className="glass-hud pointer-events-auto relative w-full max-w-xs border border-rule! p-4 text-center">
+                <span className="pointer-events-none absolute -left-px -top-px h-1.5 w-1.5 border-l border-t border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -right-px -top-px h-1.5 w-1.5 border-r border-t border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -right-px h-1.5 w-1.5 border-b border-r border-ink" aria-hidden="true" />
+                <h2 className="text-base font-semibold tracking-tight text-ink">Draw your first room</h2>
+                <p className="mt-1 text-xs text-ink-3">Drag a rectangle, or click corners with the pen.</p>
                 <div className="mt-3 flex gap-2">
-                  <button type="button" className={`${BAR_BTN} flex-1`} onClick={() => setUi({ tool: 'rect' })}>
-                    <Square size={16} aria-hidden="true" /> Rectangle
+                  <button type="button" className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-ink bg-ink px-2 text-xs font-medium text-paper hover:bg-ink-2 pointer-coarse:h-11" onClick={() => setUi({ tool: 'rect' })}>
+                    <Square size={16} strokeWidth={1.25} aria-hidden="true" /> Rectangle
                   </button>
-                  <button type="button" className={`${BAR_BTN} flex-1`} onClick={() => setUi({ tool: 'pen' })}>
-                    <PenTool size={16} aria-hidden="true" /> Pen
+                  <button type="button" className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-ink bg-paper px-2 text-xs text-ink hover:bg-slab-hover pointer-coarse:h-11" onClick={() => setUi({ tool: 'pen' })}>
+                    <PenTool size={16} strokeWidth={1.25} aria-hidden="true" /> Pen
                   </button>
                 </div>
               </div>
@@ -1276,8 +1284,9 @@ export default function App() {
             <WallLengthEditor {...wallEditor} onClose={() => setEditWall(null)} />
           )}
           {dropping && (
-            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/40" data-testid="drop-overlay">
-              <p className="rounded-xl border border-orange-500/60 bg-surface-2 px-5 py-3 text-center text-sm font-medium text-slate-100 shadow-xl">
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[var(--scrim)]" data-testid="drop-overlay">
+              <span className="absolute inset-3 border border-dashed border-accent" aria-hidden="true" />
+              <p className="glass-hud relative border border-rule! px-5 py-3 text-center text-sm font-medium text-ink">
                 {mode === 'plan' ? 'Drop image to add as reference' : 'Reference images need Plan mode (press 1)'}
               </p>
             </div>
@@ -1286,7 +1295,7 @@ export default function App() {
         <aside
           aria-label="Inspect panel"
           data-testid="inspect-panel"
-          className={`${asideBase} ${inspectInline ? 'w-[var(--panel-w-right)] shrink-0 border-l border-white/10' : inspectSheet ? sheetClass() : 'hidden'}`}
+          className={`${asideBase} ${inspectInline ? 'w-[var(--panel-w-right)] shrink-0 border-l border-rule' : inspectSheet ? sheetClass() : 'hidden'}`}
         >
           {inspectSheet && sheetHeader('Inspect')}
           {mode === 'views' ? (

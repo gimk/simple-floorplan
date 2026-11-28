@@ -22,7 +22,7 @@ export type PanelSectionProps = {
   description?: string
   children?: ReactNode
   className?: string
-  /** Classes of the body wrapper (default: `mt-3 flex flex-col gap-3`). */
+  /** Classes of the body wrapper (default: `mt-2 flex flex-col gap-2`). */
   contentClassName?: string
 }
 
@@ -68,8 +68,8 @@ export function PanelSection({
   const open = collapsible ? storedOpen : true
   const bodyId = `${autoId}-body`
   return (
-    <section className={`${PANEL_CARD} ${SECTION_PAD} flex flex-col ${className ?? ''}`}>
-      <div className="flex min-h-9 items-center gap-1">
+    <section className={`${PANEL_CARD} ${SECTION_PAD} flex flex-col border-t border-rule-ink first:border-t-0 ${className ?? ''}`}>
+      <div className="flex min-h-8 items-center gap-1 pointer-coarse:min-h-11">
         {collapsible ? (
           <h2 className="min-w-0 flex-1">
           <button
@@ -77,9 +77,9 @@ export function PanelSection({
             aria-expanded={open}
             aria-controls={bodyId}
             onClick={toggle}
-            className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-md text-left pointer-coarse:min-h-11"
+            className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-none text-left pointer-coarse:min-h-11"
           >
-            <ChevronDown size={14} className={`shrink-0 text-slate-400 transition-transform ${open ? '' : '-rotate-90'}`} />
+            <ChevronDown size={14} strokeWidth={1.25} className={`shrink-0 text-ink-3 ${open ? '' : '-rotate-90'}`} />
             {icon}
             <span className={`truncate ${HEADING}`}>{title}</span>
           </button>
@@ -93,7 +93,7 @@ export function PanelSection({
         {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
       </div>
       {description && open && <p className={`mt-1 ${MUTED}`}>{description}</p>}
-      <div id={bodyId} className={open ? (contentClassName ?? 'mt-3 flex flex-col gap-3') : 'hidden'}>
+      <div id={bodyId} className={open ? (contentClassName ?? 'mt-2 flex flex-col gap-2') : 'hidden'}>
         {children}
       </div>
     </section>

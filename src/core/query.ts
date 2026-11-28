@@ -61,6 +61,7 @@ export type FurnitureSummary = {
   rotationDeg: number
   color: string
   heightCm: number | null
+  elevationCm: number | null
   showDirection: boolean
   cornerRadiusCm: number
   /** Effective radii of a 'rect' item: top-left, top-right, bottom-right, bottom-left. */
@@ -153,6 +154,7 @@ const summarizeFurniture = (f: FurnitureItem): FurnitureSummary => ({
   rotationDeg: f.rotationDeg,
   color: f.color,
   heightCm: f.heightCm ?? null,
+  elevationCm: f.elevationCm ?? null,
   showDirection: f.showDirection ?? false,
   cornerRadiusCm: f.cornerRadiusCm ?? 0,
   cornerRadiiCm: furnitureCornerRadiiCm(f),

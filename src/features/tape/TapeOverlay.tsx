@@ -25,9 +25,12 @@ import { useUi, clearPinnedTape, pinTape } from '../../shell/uiStore'
 import { toast } from '../toast'
 import { fmtTapeCm, measureSegment, snapTapePoint, tapeLabelOffset } from './geometry'
 import type { TapeSnap } from './geometry'
+import { CANVAS_HANDLE_FILL, CANVAS_SNAP, CANVAS_TAPE_BG, CANVAS_TAPE_FG } from '../../shell/canvasTokens'
 
-const SKY = '#38bdf8'
-const ORANGE = '#fb923c'
+/** Tape line and endpoints are ink; they turn vermilion when snapped. */
+const INK = CANVAS_TAPE_BG
+const ORANGE = CANVAS_SNAP
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
 /** Screen pixels of pointer travel that turn a click into a drag. */
 const DRAG_PX = 5
@@ -56,7 +59,7 @@ export function PinnedTape() {
   return <PinnedMeasurement pinned={pinned} />
 }
 
-/** Compact dark pill with one text line (the distance), drawn in world cm from screen-constant sizes. */
+/** Compact square ink tag with one text line (the distance), drawn in world cm from screen-constant sizes. */
 function WorldLabel({ cx, cy, w, h, text, onClick }: { cx: number; cy: number; w: number; h: number; text: string; onClick?: () => void }) {
   const { px } = useViewport()
   return (
@@ -69,23 +72,24 @@ function WorldLabel({ cx, cy, w, h, text, onClick }: { cx: number; cy: number; w
     >
       <title>{onClick ? 'Click to copy the distance' : ''}</title>
       <rect
-        x={cx - w / 2} y={cy - h / 2} width={w} height={h} rx={Math.min(h / 2, px(12))}
-        fill="#0d1216" fillOpacity={0.94} stroke={SKY} strokeOpacity={0.45} strokeWidth={px(1)}
+        x={cx - w / 2} y={cy - h / 2} width={w} height={h}
+        fill={CANVAS_TAPE_BG} stroke={CANVAS_TAPE_BG} strokeWidth={px(1)}
       />
-      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill="#e0f2fe">
+      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fontFamily={FONT_MONO} fill={CANVAS_TAPE_FG}>
         {text}
       </text>
     </g>
   )
 }
 
-/** Endpoint dot: a hollow orange ring when the point is snapped to something. */
+/** Endpoint: a square; a vermilion one when the point is snapped to something. */
 function EndDot({ p, snapped, locked }: { p: Vec; snapped: boolean; locked: boolean }) {
   const { px } = useViewport()
-  if (locked) return <circle cx={p.x} cy={p.y} r={px(4.5)} fill={snapped ? ORANGE : SKY} stroke="#0d1216" strokeWidth={px(1.2)} />
+  const r = px(snapped || locked ? 4 : 3)
+  if (locked) return <rect x={p.x - r} y={p.y - r} width={2 * r} height={2 * r} fill={snapped ? ORANGE : INK} stroke={CANVAS_HANDLE_FILL} strokeWidth={px(1)} />
   return snapped
-    ? <circle cx={p.x} cy={p.y} r={px(4.5)} fill="none" stroke={ORANGE} strokeWidth={px(1.8)} />
-    : <circle cx={p.x} cy={p.y} r={px(3)} fill={SKY} />
+    ? <rect x={p.x - r} y={p.y - r} width={2 * r} height={2 * r} fill={CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)} />
+    : <rect x={p.x - r} y={p.y - r} width={2 * r} height={2 * r} fill={INK} />
 }
 
 /** Locked look of one measurement: solid line, filled dots, copyable label and the x dismiss button. */
@@ -115,7 +119,7 @@ export function PinnedMeasurement({ pinned }: { pinned: PinnedTapeState | null }
       <g pointerEvents="none" data-testid="tape-measure" data-locked="">
         <line
           x1={pinned.a.point.x} y1={pinned.a.point.y} x2={pinned.b.point.x} y2={pinned.b.point.y}
-          stroke={SKY} strokeWidth={px(2)} strokeLinecap="round"
+          stroke={INK} strokeWidth={px(1)} strokeLinecap="butt"
         />
         <EndDot p={pinned.a.point} snapped={pinned.a.snapped} locked />
         <EndDot p={pinned.b.point} snapped={pinned.b.snapped} locked />
@@ -133,10 +137,10 @@ export function PinnedMeasurement({ pinned }: { pinned: PinnedTapeState | null }
         style={{ cursor: 'pointer' }}
         onPointerDown={(e) => { e.stopPropagation(); clearPinnedTape() }}
       >
-        <circle cx={pinned.b.point.x + px(14)} cy={pinned.b.point.y - px(14)} r={px(9)} fill="#0d1216" stroke={SKY} strokeOpacity={0.6} strokeWidth={px(1)} />
+        <rect x={pinned.b.point.x + px(5)} y={pinned.b.point.y - px(23)} width={px(18)} height={px(18)} fill={CANVAS_TAPE_BG} />
         <path
           d={`M${pinned.b.point.x + px(11)} ${pinned.b.point.y - px(17)} l${px(6)} ${px(6)} m${-px(6)} 0 l${px(6)} ${-px(6)}`}
-          stroke="#e0f2fe" strokeWidth={px(1.5)} strokeLinecap="round" fill="none"
+          stroke={CANVAS_TAPE_FG} strokeWidth={px(1.5)} strokeLinecap="butt" fill="none"
         />
       </g>
     </g>
@@ -275,7 +279,7 @@ function Surface() {
         : `Tape (M): Click or drag to measure · Shift 45° · ${FREE_SNAP_LABEL} no snap · Esc exit`)
       : (
         <>
-          {readout && <span data-testid="tape-readout" className="font-semibold text-sky-200">{readout}</span>}
+          {readout && <span data-testid="tape-readout" className="font-mono font-semibold text-accent">{readout}</span>}
           {readout ? ' · ' : ''}
           {`Click or drag the second point · Shift 45° · ${FREE_SNAP_LABEL} no snap · Esc exit`}
         </>
@@ -289,8 +293,8 @@ function Surface() {
           type="button"
           data-testid="tape-lock45"
           aria-pressed={lock45}
-          className={`pointer-events-auto fixed bottom-24 right-3 z-30 hidden h-11 min-w-11 items-center justify-center rounded-full border px-3 text-xs font-semibold shadow-lg pointer-coarse:flex ${
-            lock45 ? 'border-sky-400 bg-sky-500 text-white' : 'border-white/20 bg-surface-2 text-slate-200'
+          className={`pointer-events-auto fixed bottom-24 right-3 z-30 hidden h-11 min-w-11 items-center justify-center rounded-none border border-ink px-3 font-mono text-xs font-semibold pointer-coarse:flex ${
+            lock45 ? 'bg-accent text-white' : 'bg-ink text-white'
           }`}
           onClick={() => setLock45((v) => !v)}
         >
@@ -309,7 +313,7 @@ function Surface() {
         <g pointerEvents="none" data-testid="tape-measure">
           <line
             x1={a.point.x} y1={a.point.y} x2={b.point.x} y2={b.point.y}
-            stroke={SKY} strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`} strokeLinecap="round"
+            stroke={INK} strokeWidth={px(1)} strokeDasharray={`${px(6)} ${px(4)}`} strokeLinecap="butt"
           />
           <EndDot p={a.point} snapped={a.snapped} locked={false} />
           <EndDot p={b.point} snapped={b.snapped} locked={false} />

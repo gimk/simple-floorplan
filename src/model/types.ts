@@ -75,7 +75,14 @@ export const FURNITURE_MODELS = [
   'bed', 'cot', 'sofa', 'cornerSofa', 'chair', 'officeChair', 'table', 'desk', 'roundTable',
   'pedestal', 'tallStorage', 'bookshelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
   'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug',
-  'personStand', 'personWalk', 'personSit', 'personSitFloor', 'box',
+  'personStand', 'personWalk', 'personSit', 'personSitFloor',
+  'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'bench', 'barStool',
+  'piano', 'grandPiano', 'fireplace', 'tv', 'radiator', 'wallCabinet', 'tallUnit', 'rangeHood', 'kitchenTrolley',
+  'bidet', 'towelRail', 'vanityUnit', 'cornerBath', 'showerScreen', 'lDesk', 'monitor', 'filingCabinet',
+  'coatRack', 'boiler', 'ironingBoard', 'laundryBasket',
+  'floorLamp', 'tableLamp', 'pendantLight', 'ceilingLight', 'wallLight', 'chandelier', 'trackLight',
+  'sunLounger', 'parasol', 'barbecue', 'bicycle', 'treadmill', 'exerciseBike', 'plant',
+  'box',
 ] as const
 export type FurnitureModel = (typeof FURNITURE_MODELS)[number]
 
@@ -90,6 +97,8 @@ export type FurnitureItem = {
   rotationDeg: number
   color: string
   heightCm?: number
+  /** Height of the item's bottom above the floor, cm; omitted = 0, on the floor. */
+  elevationCm?: number
   /** Draw a subtle front-direction arrow near the local -Y (front) edge. Omitted or false: no arrow. */
   showDirection?: boolean
   /** Border radius of a 'rect' item, in cm (>= 0). Ignored by 'circle' items. */

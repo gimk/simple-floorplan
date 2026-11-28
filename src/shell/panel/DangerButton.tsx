@@ -15,10 +15,10 @@ export type DangerButtonProps = {
 export function DangerButton({ children, onClick, shortcut, disabled, className }: DangerButtonProps) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={`${BTN_DANGER} ${className ?? ''}`}>
-      <Trash2 size={14} aria-hidden="true" />
+      <Trash2 size={14} strokeWidth={1.25} aria-hidden="true" />
       <span className="min-w-0 truncate">{children}</span>
       {shortcut && (
-        <kbd className="ml-1 rounded border border-red-400/40 px-1 font-sans text-xs leading-4">{shortcut}</kbd>
+        <kbd className="ml-1 rounded-none border border-danger px-1 font-sans text-xs leading-4">{shortcut}</kbd>
       )}
     </button>
   )

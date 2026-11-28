@@ -32,12 +32,12 @@ import {
   useCloudAutosave,
 } from './cloudAutosave'
 
-const ROW_BTN = 'min-w-0 flex-1 rounded-md px-2 py-1.5 text-left hover:bg-white/10 disabled:opacity-50 pointer-coarse:min-h-11'
+const ROW_BTN = 'flex min-h-8 min-w-0 flex-1 flex-col justify-center px-2 py-1.5 text-left hover:bg-slab-hover disabled:opacity-50 pointer-coarse:min-h-11'
 const DEL_BTN =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-red-400 disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11'
+  'flex h-8 w-8 shrink-0 items-center justify-center text-ink-3 hover:bg-slab-hover hover:text-danger disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11'
 const LOCK_BTN =
-  'flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-white/10 hover:text-slate-200 disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11'
-const HEAD = 'text-[11px] font-semibold uppercase tracking-wide text-slate-400'
+  'flex h-8 w-8 items-center justify-center text-ink-3 hover:bg-slab-hover hover:text-ink disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:w-11'
+const HEAD = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3'
 
 /** Shown when /api/* is missing, e.g. plain `vite dev` without the Worker runtime. */
 const UNAVAILABLE =
@@ -324,16 +324,16 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
   const autoBusy = autoOn && auto.status === 'saving'
   const dot =
     isConflict
-      ? 'bg-amber-400'
+      ? 'bg-warning'
       : busy || autoBusy
-        ? 'animate-pulse bg-amber-400'
+        ? 'animate-pulse bg-warning'
         : synced && !failed && !locked && !unavailable
-          ? 'bg-emerald-400'
+          ? 'bg-success'
           : ''
   const triggerIcon = (
     <span className="relative flex">
-      <StatusIcon size={18} aria-hidden="true" />
-      {dot && <span className={`absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full ring-2 ring-surface-1 ${dot}`} aria-hidden="true" />}
+      <StatusIcon size={18} strokeWidth={1.25} aria-hidden="true" />
+      {dot && <span className={`absolute -right-0.5 -top-0.5 h-2 w-2 ${dot}`} aria-hidden="true" />}
       {statusText && <span className="sr-only">{statusText}</span>}
     </span>
   )
@@ -369,7 +369,7 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={toggle}
-          className="flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-slate-200 hover:bg-white/10 pointer-coarse:h-11"
+          className="flex h-9 w-full items-center gap-2 px-2 text-left text-sm text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:h-11"
         >
           {triggerIcon}
           <span>Cloud sync</span>
@@ -383,9 +383,9 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
           role="dialog"
           aria-label="Cloud sync"
           aria-busy={busy}
-          className="absolute right-0 top-full z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-white/10 bg-surface-2 p-3 text-slate-200 shadow-xl"
+          className="absolute right-0 top-full z-50 mt-1 glass-overlay anim-wipe-down w-72 max-w-[calc(100vw-1rem)] border border-ink! p-3 text-ink"
         >
-          <div className="flex items-center justify-between pb-2">
+          <div className="mb-2 flex items-center justify-between border-b border-rule-hair pb-2">
             <h2 className={HEAD}>Cloud sync</h2>
             {canLock && (
               <button
@@ -396,7 +396,7 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                 onClick={onLock}
                 className={LOCK_BTN}
               >
-                <Lock size={14} />
+                <Lock size={14} strokeWidth={1.25} />
               </button>
             )}
           </div>
@@ -407,7 +407,7 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                 void onSubmitPasscode(e)
               }}
             >
-              <p className="text-xs leading-snug text-slate-400">Enter the passcode to use cloud saves.</p>
+              <p className="text-xs leading-snug text-ink-3">Enter the passcode to use cloud saves.</p>
               <input
                 ref={passRef}
                 type="password"
@@ -424,11 +424,11 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                 className={`${INPUT} disabled:opacity-50`}
               />
               <button type="submit" disabled={busy || passcode.trim() === ''} className={`${BTN_PRIMARY} w-full`}>
-                <Lock size={14} />
+                <Lock size={14} strokeWidth={1.25} />
                 Unlock
               </button>
               {rejected && (
-                <p role="alert" className="text-xs text-red-400">
+                <p role="alert" className="text-xs text-danger">
                   Wrong passcode
                 </p>
               )}
@@ -436,8 +436,8 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
           ) : (
             <>
               {isConflict && (
-                <div role="alert" className="mb-3 space-y-2 rounded-md border border-amber-400/30 bg-amber-400/10 p-2">
-                  <p className="text-xs leading-snug text-amber-200">The cloud has a newer version.</p>
+                <div role="alert" className="mb-3 space-y-2 border border-warning bg-paper p-2">
+                  <p className="text-xs leading-snug text-warning">The cloud has a newer version.</p>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
@@ -466,23 +466,23 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                 onClick={() => void onSave()}
                 className={`${BTN_PRIMARY} w-full min-w-0`}
               >
-                {saving ? <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" /> : <CloudUpload size={16} className="shrink-0" aria-hidden="true" />}
+                {saving ? <Loader2 size={16} strokeWidth={1.25} className="shrink-0 animate-spin" aria-hidden="true" /> : <CloudUpload size={16} strokeWidth={1.25} className="shrink-0" aria-hidden="true" />}
                 <span className="truncate">{saving ? 'Saving…' : `Save "${saveName}"`}</span>
               </button>
-              <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+              <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
                 <input type="checkbox" checked={autoOn} onChange={(e) => { setAutoOn(e.target.checked); setCloudAutosaveEnabled(e.target.checked) }} />
                 <span>Auto-save to cloud</span>
-                <span className="ml-auto text-slate-400" aria-live="polite">{autoLabel}</span>
+                <span className="ml-auto text-ink-3" aria-live="polite">{autoLabel}</span>
               </label>
-              <div className="my-3 border-t border-white/10" />
+              <div className="my-3 border-t border-rule-hair" />
               <h2 className={`${HEAD} pb-1`}>Cloud projects</h2>
               <div className="max-h-64 overflow-y-auto">
                 {loading ? (
-                  <p role="status" className="px-2 py-1 text-xs text-slate-400">Loading…</p>
+                  <p role="status" className="px-2 py-1 text-xs text-ink-3">Loading…</p>
                 ) : unavailable ? (
-                  <p className="px-2 py-1 text-xs leading-snug text-slate-400">{UNAVAILABLE}</p>
+                  <p className="px-2 py-1 text-xs leading-snug text-ink-3">{UNAVAILABLE}</p>
                 ) : !projects || projects.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-slate-400">No cloud projects yet.</p>
+                  <p className="px-2 py-1 text-xs text-ink-3">No cloud projects yet.</p>
                 ) : (
                   <ul className="space-y-0.5">
                     {projects.map((p) => {
@@ -490,8 +490,8 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                       if (pending?.id === p.id) {
                         const isLoad = pending.kind === 'load'
                         return (
-                          <li key={p.id} className="space-y-1.5 rounded-md bg-white/5 p-2">
-                            <p className="text-xs leading-snug text-slate-200">
+                          <li key={p.id} className="space-y-1.5 border border-rule bg-paper p-2">
+                            <p className="text-xs leading-snug text-ink">
                               {isLoad ? `Replace the open plan with "${name}"? Unsaved changes are lost.` : `Delete "${name}"?`}
                             </p>
                             <div className="flex gap-1.5">
@@ -520,8 +520,8 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                             onClick={() => onLoad(p.id)}
                             className={ROW_BTN}
                           >
-                            <span className="block truncate text-sm text-slate-100">{name}</span>
-                            <span className="block text-[11px] text-slate-400" title={p.updatedAt}>
+                            <span className="block truncate text-sm text-ink">{name}</span>
+                            <span className="block text-[11px] text-ink-3" title={p.updatedAt}>
                               {relativeTime(p.updatedAt)}
                             </span>
                           </button>
@@ -533,7 +533,7 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
                             onClick={() => setPending({ kind: 'delete', id: p.id })}
                             className={DEL_BTN}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={14} strokeWidth={1.25} />
                           </button>
                         </li>
                       )

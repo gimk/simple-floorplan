@@ -1,16 +1,18 @@
 // Right Inspect panel of Views mode: scene settings of the 3D view (walls, projection, backdrop, shadows).
+// Beton & Verre: square cells, 1 px rules and ink tokens; the legacy dark backdrop is not offered.
 import { Box } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import { DEFAULT_CEILING_HEIGHT_CM } from '../../model/defaults'
 import type { ViewProjection, WallViewMode } from '../../model/types'
-import { PanelSection, Segmented, StatGrid, SwitchRow, formatDecimal } from '../../shell/panel'
+import { LABEL, PanelSection, Segmented, StatGrid, SwitchRow, formatDecimal } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { wallThicknessOf } from '../rooms/walls'
+import { resolveBackdrop } from './backdropStudio'
 
 const WALL_OPTIONS = [
   { value: 'off', label: 'Off' },
-  { value: 'cutaway', label: 'Back only' },
+  { value: 'cutaway', label: 'Auto' },
   { value: 'on', label: 'On' },
 ] as const
 
@@ -19,17 +21,18 @@ const PROJECTION_OPTIONS = [
   { value: 'ortho', label: 'Isometric' },
 ] as const
 
-const BACKDROP_OPTIONS = [
-  { value: 'dark', label: 'Dark' },
-  { value: 'light', label: 'Light' },
-  { value: 'daylight', label: 'Daylight' },
-  { value: 'city', label: 'City' },
-] as const satisfies readonly { value: ViewBackdrop; label: string }[]
+// 'dark' is still a valid value in the schema and in the renderer, but it is not offered any more:
+// the light concrete studio is the default (see resolveBackdrop in backdrops.ts).
+const BACKDROP_OPTIONS: { value: ViewBackdrop; label: string; title: string }[] = [
+  { value: 'light', label: 'Studio', title: 'Light concrete studio (default)' },
+  { value: 'daylight', label: 'Daylight', title: 'Daylight sky with hills' },
+  { value: 'city', label: 'City', title: 'City skyline' },
+]
 
 export function SceneSettingsInspect() {
   const wallViewMode = useUi((s) => s.wallViewMode)
   const viewProjection = useUi((s) => s.viewProjection)
-  const viewBackdrop = useUi((s) => s.viewBackdrop)
+  const viewBackdrop = resolveBackdrop(useUi((s) => s.viewBackdrop))
   const viewShadows = useUi((s) => s.viewShadows)
   const setUi = useUi((s) => s.set)
   const activeId = useUi((s) => s.activeArtboardId)
@@ -38,37 +41,20 @@ export function SceneSettingsInspect() {
   const thickness = artboard ? wallThicknessOf(artboard) : 0
 
   return (
-    <PanelSection title="Scene" icon={<Box size={14} aria-hidden="true" />} description="3D settings">
+    <PanelSection title="Scene" icon={<Box size={14} strokeWidth={1.25} aria-hidden="true" />} description="3D settings">
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-slate-400">Walls (W)</span>
+          <span className={LABEL}>Walls (W)</span>
           <Segmented options={WALL_OPTIONS} value={wallViewMode} ariaLabel="Walls" onChange={(v) => setUi({ wallViewMode: v as WallViewMode })} />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-slate-400">Projection</span>
+          <span className={LABEL}>Projection</span>
           <Segmented options={PROJECTION_OPTIONS} value={viewProjection} ariaLabel="Projection" onChange={(v) => setUi({ viewProjection: v as ViewProjection })} />
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-slate-400">Backdrop</span>
-          <div role="radiogroup" aria-label="Backdrop" className="grid grid-cols-2 gap-1">
-            {BACKDROP_OPTIONS.map((o) => {
-              const active = o.value === viewBackdrop
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setUi({ viewBackdrop: o.value })}
-                  className={`min-h-9 rounded-md border border-white/30 px-2 text-sm pointer-coarse:min-h-11 ${
-                    active ? 'bg-orange-700 font-medium text-white' : 'hover:bg-white/10'
-                  }`}
-                >
-                  {o.label}
-                </button>
-              )
-            })}
-          </div>
+          <span className={LABEL}>Backdrop</span>
+          {/* Sharp 3-up cells sharing 1 px rules; the current one inverts to ink on paper. */}
+          <Segmented options={BACKDROP_OPTIONS} value={viewBackdrop} ariaLabel="Backdrop" onChange={(v) => setUi({ viewBackdrop: v as ViewBackdrop })} />
         </div>
         <SwitchRow label="Shadows" checked={viewShadows} onChange={(c) => setUi({ viewShadows: c })} />
         <StatGrid

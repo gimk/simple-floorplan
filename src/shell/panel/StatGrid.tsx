@@ -20,19 +20,19 @@ export type StatGridProps = {
 }
 
 const TONE: Record<StatTone, string> = {
-  default: 'text-slate-100',
-  ok: 'text-emerald-400',
-  warn: 'text-amber-400',
-  bad: 'text-red-400',
-  muted: 'text-slate-400',
+  default: 'text-ink',
+  ok: 'text-success',
+  warn: 'text-warning',
+  bad: 'text-danger',
+  muted: 'text-ink-3',
 }
 
 export function StatGrid({ items, columns = 2, className }: StatGridProps) {
   return (
-    <dl className={`grid gap-x-3 gap-y-1.5 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'} ${className ?? ''}`}>
+    <dl className={`grid gap-px rounded-none border border-rule-hair bg-rule-hair ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'} ${className ?? ''}`}>
       {items.map((item) => (
-        <div key={item.label} className="min-w-0">
-          <dt className={`truncate ${MUTED}`}>{item.label}</dt>
+        <div key={item.label} className="min-w-0 bg-paper px-2 py-1.5">
+          <dt className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">{item.label}</dt>
           <dd className={`font-mono text-sm tabular-nums ${TONE[item.tone ?? 'default']}`}>
             {typeof item.value === 'number' ? formatDecimal(item.value) : item.value}
             {item.hint && <span className={`block font-sans font-normal ${MUTED}`}>{item.hint}</span>}

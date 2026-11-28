@@ -5,6 +5,10 @@
 // Colours are derived only from item.color (plus a fixed pale blue for shower glass).
 
 import { FURNITURE_MODELS, type FurnitureItem, type FurnitureModel } from '../../model/types'
+import { KITCHEN_LIGHTS_BUILDERS } from './solids/kitchenLights'
+import { LIVING_BUILDERS } from './solids/living'
+import { OUTDOOR_BUILDERS } from './solids/outdoor'
+import { ROOMS_BUILDERS } from './solids/rooms'
 
 export type FurniturePartKind = 'box' | 'roundedBox' | 'cylinder'
 
@@ -30,6 +34,8 @@ export type FurniturePartData = {
   color: string
   /** Glass: drawn see-through. */
   translucent?: boolean
+  /** Light source (bulb, shade, diffuser): drawn glowing in its colour. */
+  emissive?: boolean
 }
 
 /** The 3D model kinds. Same list as FURNITURE_MODELS of the data model. */
@@ -38,9 +44,11 @@ export type FurnitureArchetype = FurnitureModel
 /** Same values as RUG_MAX_HEIGHT_CM / RUG_LIFT_CM in buildScene.ts (not imported: buildScene imports this file). */
 const RUG_MAX_HEIGHT = 2
 const RUG_LIFT = 0.5
-const GLASS_COLOR = '#9fd3ff'
+export const GLASS_COLOR = '#9fd3ff'
+/** Colour of a glowing part (bulb, lamp shade, diffuser). */
+export const LIGHT_COLOR = '#fff1cc'
 /** Thickness of a front panel (door, drawer), cm. */
-const FR = 1.2
+export const FR = 1.2
 
 // ---------- colour shades ----------
 
@@ -87,6 +95,20 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
+  'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
+  recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
+  'extending-table': 'table', 'console-table': 'table',
+  'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
+  'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
+  bidet: 'bidet', 'towel-rail': 'towelRail', 'vanity-unit': 'vanityUnit', 'corner-bath': 'cornerBath', 'shower-screen': 'showerScreen',
+  tv: 'tv', radiator: 'radiator', fireplace: 'fireplace', piano: 'piano', 'grand-piano': 'grandPiano',
+  'l-desk': 'lDesk', monitor: 'monitor', 'filing-cabinet': 'filingCabinet', 'printer-stand': 'pedestal',
+  'coat-rack': 'coatRack', boiler: 'boiler', 'ironing-board': 'ironingBoard', 'laundry-basket': 'laundryBasket',
+  'floor-lamp': 'floorLamp', 'table-lamp': 'tableLamp', 'pendant-light': 'pendantLight', 'ceiling-light': 'ceilingLight',
+  'wall-light': 'wallLight', chandelier: 'chandelier', 'track-light': 'trackLight',
+  'garden-table': 'table', 'garden-chair': 'chair', 'outdoor-sofa': 'sofa', 'sun-lounger': 'sunLounger',
+  parasol: 'parasol', barbecue: 'barbecue', bicycle: 'bicycle', treadmill: 'treadmill', 'exercise-bike': 'exerciseBike',
+  plant: 'plant',
   'man-idle': 'personStand', 'man-walk': 'personWalk', 'man-sit': 'personSit',
   'woman-idle': 'personStand', 'woman-walk': 'personWalk', 'woman-sit': 'personSit',
   'child-idle': 'personStand', 'child-walk': 'personWalk', 'child-sit': 'personSitFloor',
@@ -113,44 +135,88 @@ export function furnitureArchetype(
   if (has('rug')) return 'rug'
   if (has('bedside', 'nightstand')) return 'pedestal'
   if (has('baby cot', 'cot', 'crib')) return 'cot'
+  if (has('bunk bed')) return 'bunkBed'
   if (has('bed')) return 'bed'
+  if (has('changing table')) return 'changingTable'
+  if (has('dressing table', 'vanity table')) return 'dressingTable'
+  if (has('recliner')) return 'recliner'
+  if (has('chaise longue', 'chaise')) return 'chaiseLongue'
   if (has('corner sofa')) return 'cornerSofa'
+  if (has('ottoman', 'pouf')) return 'ottoman'
   if (has('sofa', 'armchair', 'couch')) return 'sofa'
   if (has('office chair')) return 'officeChair'
   if (has('chair')) return 'chair'
+  if (has('bar stool')) return 'barStool'
+  if (has('bench')) return 'bench'
   if (has('round table', 'side table')) return 'roundTable'
+  if (has('table lamp', 'desk lamp')) return 'tableLamp'
+  if (has('l-shaped desk', 'corner desk')) return 'lDesk'
   if (has('desk')) return 'desk'
   if (has('table')) return f.shape === 'circle' ? 'roundTable' : 'table'
+  if (has('mirror wardrobe')) return 'mirrorWardrobe'
   if (has('wardrobe', 'shoe cabinet')) return 'tallStorage'
   if (has('bookshelf', 'bookcase')) return 'bookshelf'
   if (has('tv unit', 'tv stand', 'tv cabinet')) return 'tvUnit'
+  if (has('tv', 'television')) return 'tv'
+  if (has('grand piano')) return 'grandPiano'
+  if (has('piano')) return 'piano'
+  if (has('fireplace')) return 'fireplace'
+  if (has('wall cabinet', 'wall unit')) return 'wallCabinet'
+  if (has('tall unit', 'oven column')) return 'tallUnit'
+  if (has('filing cabinet')) return 'filingCabinet'
   if (has('chest of drawers', 'sideboard')) return 'lowStorage'
+  if (has('towel rail', 'towel radiator')) return 'towelRail'
+  if (has('radiator')) return 'radiator'
+  if (has('vanity unit')) return 'vanityUnit'
   if (has('sink unit')) return 'sink'
   if (has('kitchen counter', 'base cabinet', 'kitchen island')) return 'counter'
+  if (has('range hood', 'cooker hood', 'extractor hood')) return 'rangeHood'
+  if (has('trolley')) return 'kitchenTrolley'
   if (has('cooker')) return 'cooker'
   if (has('american fridge')) return 'americanFridge'
   if (has('washing machine', 'dryer')) return 'drumAppliance'
   if (has('fridge', 'dishwasher')) return 'appliance'
+  if (has('corner bath')) return 'cornerBath'
   if (has('bathtub')) return 'bathtub'
+  if (has('shower screen')) return 'showerScreen'
   if (has('shower')) return 'shower'
+  if (has('monitor', 'screen')) return 'monitor'
   if (has('toilet')) return 'toilet'
   if (has('double washbasin', 'washbasin')) return 'basin'
+  if (has('bidet')) return 'bidet'
+  if (has('coat rack', 'coat stand')) return 'coatRack'
+  if (has('boiler', 'water heater')) return 'boiler'
+  if (has('ironing board')) return 'ironingBoard'
+  if (has('laundry basket')) return 'laundryBasket'
+  if (has('floor lamp')) return 'floorLamp'
+  if (has('pendant')) return 'pendantLight'
+  if (has('ceiling light')) return 'ceilingLight'
+  if (has('wall light', 'sconce')) return 'wallLight'
+  if (has('chandelier')) return 'chandelier'
+  if (has('track light', 'spotlight')) return 'trackLight'
+  if (has('sun lounger', 'lounger')) return 'sunLounger'
+  if (has('parasol', 'umbrella')) return 'parasol'
+  if (has('barbecue', 'bbq', 'grill')) return 'barbecue'
+  if (has('exercise bike')) return 'exerciseBike'
+  if (has('bicycle', 'bike')) return 'bicycle'
+  if (has('treadmill')) return 'treadmill'
+  if (has('plant')) return 'plant'
   if (heightCm <= RUG_MAX_HEIGHT) return 'rug'
   return 'box'
 }
 
 // ---------- part building ----------
 
-type Radii = [number, number, number, number]
-type Ctx = {
+export type Radii = [number, number, number, number]
+export type Ctx = {
   W: number; D: number; H: number; lift: number; flipX: boolean; flipY: boolean; parts: FurniturePartData[]
   /** The item's own corner radii (rect tables use them for a rounded top). */
   radii: Radii
 }
-type Extra = { radii?: Radii; rotationX?: number; rotationY?: number; translucent?: boolean }
+export type Extra = { radii?: Radii; rotationX?: number; rotationY?: number; translucent?: boolean; emissive?: boolean }
 
-const MIN_SIZE = 0.2
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+export const MIN_SIZE = 0.2
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
 
 /** Add a part. cx/cz are in unflipped item-local cm, y0 is the bottom above the item floor. Mirrors, then clamps inside the box. */
@@ -198,18 +264,19 @@ function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number
   if (extra.rotationX) part.rotationX = extra.rotationX
   if (yaw) part.rotationY = yaw
   if (extra.translucent) part.translucent = true
+  if (extra.emissive) part.emissive = true
   c.parts.push(part)
 }
 
-const box = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra?: Extra) =>
+export const box = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra?: Extra) =>
   add(c, 'box', cx, y0, cz, sx, sy, sz, color, extra)
-const cyl = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra?: Extra) =>
+export const cyl = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra?: Extra) =>
   add(c, 'cylinder', cx, y0, cz, sx, sy, sz, color, extra)
-const rbox = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, radii: Radii, extra?: Extra) =>
+export const rbox = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, radii: Radii, extra?: Extra) =>
   add(c, 'roundedBox', cx, y0, cz, sx, sy, sz, color, { ...extra, radii })
 
 /** Box between two x, y, z ranges (unflipped item-local). */
-const span = (c: Ctx, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
+export const span = (c: Ctx, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
   box(c, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, color)
 
 function bed(c: Ctx, s: Shades) {
@@ -231,12 +298,31 @@ function bed(c: Ctx, s: Shades) {
 
 function cot(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const t = 3
-  box(c, 0, H * 0.2, 0, W - 2 * t, 8, D - 2 * t, s.light)
-  box(c, -(W / 2 - t / 2), 0, 0, t, H, D, s.dark)
-  box(c, W / 2 - t / 2, 0, 0, t, H, D, s.dark)
-  box(c, 0, 0, -(D / 2 - t / 2), W - 2 * t, H, t, s.dark)
-  box(c, 0, 0, D / 2 - t / 2, W - 2 * t, H, t, s.dark)
+  // Corner posts, a bottom and a top rail on each side, and round vertical bars between the rails.
+  const t = 4, r = 4, bar = 2, pitch = 7.5
+  const mY = H * 0.2, rail0 = Math.max(0, mY - r)
+  box(c, 0, mY, 0, W - 2 * t, 8, D - 2 * t, s.light)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(c, sx * (W / 2 - t / 2), 0, sz * (D / 2 - t / 2), t, H, t, s.dark)
+  }
+  const barY0 = rail0 + r, barH = H - r - barY0
+  const bars = (len: number) => Math.max(1, Math.round(len / pitch) - 1)
+  // Long sides (along z, at x = ±).
+  const lz = D - 2 * t, nz = bars(lz)
+  for (const sx of [-1, 1]) {
+    const x = sx * (W / 2 - t / 2)
+    box(c, x, rail0, 0, t, r, lz, s.dark)
+    box(c, x, H - r, 0, t, r, lz, s.dark)
+    for (let i = 1; i <= nz; i++) cyl(c, x, barY0, -lz / 2 + (lz * i) / (nz + 1), bar, barH, bar, s.base)
+  }
+  // Short sides (along x, at z = ±).
+  const lx = W - 2 * t, nx = bars(lx)
+  for (const sz of [-1, 1]) {
+    const z = sz * (D / 2 - t / 2)
+    box(c, 0, rail0, z, lx, r, t, s.dark)
+    box(c, 0, H - r, z, lx, r, t, s.dark)
+    for (let i = 1; i <= nx; i++) cyl(c, -lx / 2 + (lx * i) / (nx + 1), barY0, z, bar, barH, bar, s.base)
+  }
 }
 
 function sofa(c: Ctx, s: Shades) {
@@ -701,6 +787,7 @@ function single(c: Ctx, shape: 'rect' | 'circle', radii: Radii, color: string) {
 }
 
 const BUILDERS: Partial<Record<FurnitureArchetype, (c: Ctx, s: Shades) => void>> = {
+  ...KITCHEN_LIGHTS_BUILDERS, ...LIVING_BUILDERS, ...ROOMS_BUILDERS, ...OUTDOOR_BUILDERS,
   bed, cot, sofa, cornerSofa, chair, officeChair, table, desk, roundTable, pedestal, tallStorage, bookshelf,
   lowStorage, tvUnit, counter, sink, cooker, appliance, drumAppliance, americanFridge, bathtub, shower, toilet, basin,
   personStand, personWalk, personSit, personSitFloor,

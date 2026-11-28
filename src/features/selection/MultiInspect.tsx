@@ -9,7 +9,8 @@
 // blank (or has no active swatch) and a "Mixed" line says why. A pick then sets them all.
 // The header counts what the selection holds, for example "5 selected: 3 walls, 2 doors".
 // Styling, swatch row and floor controls come from the single and multi cards
-// (DesignRoomInspect.tsx, DesignRoomsInspect.tsx, FurnitureMultiInspect.tsx). Units: cm, degrees.
+// (DesignRoomInspect.tsx, DesignRoomsInspect.tsx, FurnitureMultiInspect.tsx): Beton & Verre, light
+// mode, 0 px radius, no shadow, no `dark:` pair. Units: cm, degrees.
 import { useId } from 'react'
 import { Armchair, DoorOpen, Layers, Paintbrush, RotateCcw, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
@@ -137,13 +138,15 @@ export function MultiInspect() {
 
   return (
     <>
-      <PanelSection title="Selection" icon={<Layers size={14} aria-hidden="true" />}>
-        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{`${total} selected: ${parts.join(', ')}`}</p>
+      <PanelSection title="Selection" icon={<Layers size={14} strokeWidth={1.25} aria-hidden="true" />}>
+        <p className="text-sm font-semibold text-ink">
+          <span className="font-mono tabular-nums">{`${total} selected: ${parts.join(', ')}`}</span>
+        </p>
         <p className={MUTED}>Shift-click adds or removes one object. A mixed value shows as Mixed, and picking sets them all.</p>
       </PanelSection>
 
       {walls && (
-        <PanelSection title="Walls" icon={<Paintbrush size={14} aria-hidden="true" />}>
+        <PanelSection title="Walls" icon={<Paintbrush size={14} strokeWidth={1.25} aria-hidden="true" />}>
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Wall color</span>
             <ColorRow
@@ -163,14 +166,14 @@ export function MultiInspect() {
             disabled={noWallPaint}
             onClick={() => commitStyle((draft, targets) => applyStylePatch(draft, targets, 'wall', { color: undefined }))}
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw size={14} strokeWidth={1.25} aria-hidden="true" />
             Reset to default
           </button>
         </PanelSection>
       )}
 
       {openings && (
-        <PanelSection title="Doors and windows" icon={<DoorOpen size={14} aria-hidden="true" />}>
+        <PanelSection title="Doors and windows" icon={<DoorOpen size={14} strokeWidth={1.25} aria-hidden="true" />}>
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Color</span>
             <ColorRow
@@ -198,14 +201,14 @@ export function MultiInspect() {
               commitStyle((draft, targets) => applyStylePatch(draft, targets, 'opening', { color: undefined }))
             }
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw size={14} strokeWidth={1.25} aria-hidden="true" />
             Reset to default
           </button>
         </PanelSection>
       )}
 
       {rooms && (
-        <PanelSection title="Rooms" icon={<Square size={14} aria-hidden="true" />}>
+        <PanelSection title="Rooms" icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}>
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Floor color</span>
             <div className="grid grid-cols-5 gap-2" role="group" aria-label="Floor color">
@@ -244,10 +247,10 @@ export function MultiInspect() {
                         applyStylePatch(draft, targets, 'room', { floorPattern: storedPattern(p.id) }),
                       )
                     }}
-                    className={`min-h-7 rounded-full border px-2 text-xs font-medium pointer-coarse:min-h-10 ${
+                    className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-2 text-center leading-none text-xs font-medium pointer-coarse:min-h-11 ${
                       active
-                        ? 'border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-300'
-                        : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                        ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
+                        : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
                     }`}
                   >
                     {p.label}
@@ -292,10 +295,10 @@ export function MultiInspect() {
                           applyStylePatch(draft, targets, 'room', { floorPatternAngleDeg: a === 0 ? undefined : a }),
                         )
                       }}
-                      className={`min-h-7 rounded-full border px-1 text-xs font-medium pointer-coarse:min-h-10 ${
+                      className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-1 text-center leading-none font-mono text-xs font-medium tabular-nums pointer-coarse:min-h-11 ${
                         active
-                          ? 'border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-300'
-                          : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                          ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
+                          : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
                       }`}
                     >
                       {`${a}°`}
@@ -319,14 +322,14 @@ export function MultiInspect() {
               )
             }
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw size={14} strokeWidth={1.25} aria-hidden="true" />
             Reset to default
           </button>
         </PanelSection>
       )}
 
       {furniture && (
-        <PanelSection title="Furniture" icon={<Armchair size={14} aria-hidden="true" />}>
+        <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Color</span>
             <ColorRow

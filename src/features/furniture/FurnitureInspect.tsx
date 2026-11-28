@@ -1,7 +1,8 @@
 // Right-panel Inspect card for one selected furniture item in Design mode
 // (docs/simple-floorplan-2.md §6, Phase 4): name, shape, stack order, width × depth, rotation (with
 // quick quarter turns), optional height for the future 3D view, colour, Duplicate and Delete.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Units: cm and degrees.
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
+// sidebar primitives in src/shell/panel. Units: cm and degrees.
 import { useEffect, useId, useState } from 'react'
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, Armchair, CornerUpLeft, ArrowDown, BookmarkPlus, ArrowDownToLine, ArrowUp, ArrowUpToLine, Copy, FlipHorizontal2, FlipVertical2, Move, Palette, RotateCcw, RotateCw, Ruler, Layers, Maximize } from 'lucide-react'
 import { furnitureHeightCm } from '../../model/defaults'
@@ -101,6 +102,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
   const renameRequestId = useUi((s) => s.renameRequestId)
   const nameId = useId()
   const heightId = useId()
+  const elevationId = useId()
   const modelId = useId()
   // The 4 corner fields are open by default when the radii already differ; the toggle forces a view.
   const [cornersOpen, setCornersOpen] = useState<boolean | null>(null)
@@ -167,6 +169,17 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
     if (!(value > 0)) return false
     if (value === item.heightCm) return
     patch({ heightCm: value })
+  }
+
+  const commitElevation = (value: number | null): boolean | void => {
+    if (value == null) {
+      if (item.elevationCm !== undefined) patch({ elevationCm: undefined })
+      return
+    }
+    if (value < 0 || value > 1000) return false
+    if (value === 0 && item.elevationCm === undefined) return
+    if (value === item.elevationCm) return
+    patch({ elevationCm: value })
   }
 
   /** Largest radius that still looks like a rounded rectangle. */
@@ -240,6 +253,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
       color: item.color,
       // The preset keeps the effective height of the item, so a saved preset never gets thinner.
       heightCm: furnitureHeightCm(item),
+      ...(item.elevationCm !== undefined ? { elevationCm: item.elevationCm } : {}),
       showDirection: !!item.showDirection,
       // The effective model: a custom preset has no presetId, so a stored model keeps the 3D look.
       model: item.model ?? autoModel,
@@ -247,12 +261,12 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
     toast(`Saved preset "${saved.name}"`, { kind: 'info' })
   }
 
-  // Every inspector label of this card: 12 px medium slate-300 (L2/L3 of the design audit).
+  // Every inspector label of this card: 12 px medium ink-2 (L2/L3 of the design audit).
   const label = LABEL
 
   return (
     <>
-      <PanelSection title="Furniture" icon={<Armchair size={14} aria-hidden="true" />}>
+      <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <BackLink name={artboard.name.trim() === '' ? 'Untitled artboard' : artboard.name} onClick={() => selectArtboard(artboard.id)} />
 
         <FieldRow label="Name" htmlFor={nameId}>
@@ -291,7 +305,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
         </FieldRow>
       </PanelSection>
 
-      <PanelSection title="Size" icon={<Ruler size={14} aria-hidden="true" />}>
+      <PanelSection title="Size" icon={<Ruler size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-2 gap-2">
           <div className="flex min-w-0 flex-col gap-1">
             <span className={label}>Width</span>
@@ -332,7 +346,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
                 />
                 <IconButton
                   label="Independent corners"
-                  icon={<CornerUpLeft size={16} aria-hidden="true" />}
+                  icon={<CornerUpLeft size={16} strokeWidth={1.25} aria-hidden="true" />}
                   pressed={independent}
                   onClick={() => setCornersOpen(!independent)}
                 />
@@ -370,9 +384,22 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
             onCommit={commitHeight}
           />
         </FieldRow>
+
+        <FieldRow label="Height from floor" hint="for 3D" htmlFor={elevationId}>
+          <NumberField
+            id={elevationId}
+            ariaLabel="Height from floor"
+            unit="cm"
+            min={0}
+            max={1000}
+            placeholder="0"
+            value={item.elevationCm ?? null}
+            onCommit={commitElevation}
+          />
+        </FieldRow>
       </PanelSection>
 
-      <PanelSection title="Position & Rotation" icon={<Move size={14} aria-hidden="true" />}>
+      <PanelSection title="Position & Rotation" icon={<Move size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-2 gap-2">
           <div className="flex min-w-0 flex-col gap-1">
             <span className={label}>X</span>
@@ -399,12 +426,12 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
             <button
               key={t.label}
               type="button"
-              className={`${BTN} px-1 text-xs`}
+              className={`${BTN} px-1 font-mono text-xs tabular-nums`}
               title={t.title}
               aria-label={`Rotate ${t.label}`}
               onClick={() => turn(t.delta)}
             >
-              {t.delta < 0 ? <RotateCcw size={12} aria-hidden="true" /> : <RotateCw size={12} aria-hidden="true" />}
+              {t.delta < 0 ? <RotateCcw size={12} strokeWidth={1.25} aria-hidden="true" /> : <RotateCw size={12} strokeWidth={1.25} aria-hidden="true" />}
               {t.label}
             </button>
           ))}
@@ -420,7 +447,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
               aria-pressed={!!item.flipX}
               onClick={() => flipSelection('x')}
             >
-              <FlipVertical2 size={14} aria-hidden="true" />
+              <FlipVertical2 size={14} strokeWidth={1.25} aria-hidden="true" />
               Flip H
             </button>
             <button
@@ -431,7 +458,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
               aria-pressed={!!item.flipY}
               onClick={() => flipSelection('y')}
             >
-              <FlipHorizontal2 size={14} aria-hidden="true" />
+              <FlipHorizontal2 size={14} strokeWidth={1.25} aria-hidden="true" />
               Flip V
             </button>
           </div>
@@ -449,7 +476,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
                 disabled={!alignRoom}
                 onClick={() => alignTo(op)}
               >
-                <Icon size={14} aria-hidden="true" />
+                <Icon size={14} strokeWidth={1.25} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -462,13 +489,13 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
           disabled={!alignRoom}
           onClick={() => alignTo('center')}
         >
-          <Maximize size={14} aria-hidden="true" />
+          <Maximize size={14} strokeWidth={1.25} aria-hidden="true" />
           Center in room
         </button>
         {!alignRoom && <p className={MUTED}>{alignHint}.</p>}
       </PanelSection>
 
-      <PanelSection title="Appearance" icon={<Palette size={14} aria-hidden="true" />}>
+      <PanelSection title="Appearance" icon={<Palette size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="flex flex-col gap-1">
           <span className={label}>Color</span>
           <ColorRow
@@ -489,7 +516,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
         />
       </PanelSection>
 
-      <PanelSection title="Arrange" icon={<Layers size={14} aria-hidden="true" />}>
+      <PanelSection title="Arrange" icon={<Layers size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <FieldRow label="Order" hint="stack place" stacked>
           <div className="grid grid-cols-4 gap-1" role="group" aria-label="Stack order">
             {STACK_BUTTONS.map(({ op, label: opLabel, title, Icon }) => {
@@ -506,7 +533,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
                     reorderFurniture(artboard.id, item.id, op)
                   }}
                 >
-                  <Icon size={14} aria-hidden="true" />
+                  <Icon size={14} strokeWidth={1.25} aria-hidden="true" />
                 </button>
               )
             })}
@@ -521,11 +548,11 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
           }}
           title="Duplicate this item (the copy moves 20 cm)"
         >
-          <Copy size={14} aria-hidden="true" />
+          <Copy size={14} strokeWidth={1.25} aria-hidden="true" />
           Duplicate
         </button>
         <button type="button" className={BTN} onClick={saveAsPreset} title="Save this item as a custom preset">
-          <BookmarkPlus size={14} aria-hidden="true" />
+          <BookmarkPlus size={14} strokeWidth={1.25} aria-hidden="true" />
           Save as preset
         </button>
         <DangerButton onClick={remove} shortcut="Del">

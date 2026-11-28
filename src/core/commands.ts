@@ -89,6 +89,7 @@ export type AgentCommand =
       rotationDeg?: number
       color?: string
       heightCm?: number
+      elevationCm?: number
       showDirection?: boolean
       cornerRadiusCm?: number
       cornerRadiiCm?: [number, number, number, number]
@@ -471,6 +472,8 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       }
       const heightCm = cmd.heightCm ?? preset?.heightCm
       if (heightCm !== undefined) item.heightCm = heightCm
+      const elevationCm = cmd.elevationCm ?? preset?.elevationCm
+      if (elevationCm !== undefined) item.elevationCm = elevationCm
       const showDirection = cmd.showDirection ?? preset?.showDirection
       if (showDirection !== undefined) item.showDirection = showDirection
       if (preset) item.presetId = preset.id

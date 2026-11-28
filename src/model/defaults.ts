@@ -65,3 +65,8 @@ export function openingHeightCm(o: Opening, ceilingHeightCm?: number): number {
 export function furnitureHeightCm(f: FurnitureItem): number {
   return Math.max(0, finiteOr(f.heightCm, DEFAULT_FURNITURE_HEIGHT_CM))
 }
+
+/** Height of a furniture item's bottom above the floor, in cm: its own `elevationCm`, else 0 (on the floor). */
+export function furnitureElevationCm(f: FurnitureItem): number {
+  return Math.max(0, finiteOr(f.elevationCm, 0))
+}

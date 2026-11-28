@@ -67,36 +67,36 @@ describe('opaque floors in Design mode', () => {
   const withFill = (extra: object): Artboard => ({
     ...board, rooms: [{ ...board.rooms[0], ...extra }],
   })
-  const BASE = 'fill="#161b21"'
+  const BASE = 'fill="#FAFAFA"'
 
-  it('renders a solid floor on an opaque base with a faded tint in Design, 0.28 in Plan', () => {
+  it('renders a solid floor on an opaque base with a faded tint in Design, 0.22 in Plan', () => {
     const b = withFill({ fill: '#b5976b' })
     ui.mode = 'design'
     const design = renderToStaticMarkup(<RoomsLayer artboard={b} />)
     expect(design).toContain(BASE)
-    expect(design).toContain('fill-opacity="0.42"')
+    expect(design).toContain('fill-opacity="0.5"')
     ui.mode = 'plan'
     const plan = renderToStaticMarkup(<RoomsLayer artboard={b} />)
-    expect(plan).toContain('fill-opacity="0.28"')
+    expect(plan).toContain('fill-opacity="0.22"')
     expect(plan).not.toContain(BASE)
   })
 
-  it('renders a pattern with an opaque base and a faded tint in Design, 0.28 in Plan', () => {
+  it('renders a pattern with an opaque base and a faded tint in Design, 0.22 in Plan', () => {
     const b = withFill({ fill: '#8a6b4a', floorPattern: 'wood' })
     ui.mode = 'design'
     const design = renderToStaticMarkup(<RoomsLayer artboard={b} />)
     expect(design).toContain(BASE)
-    expect(design).toContain('fill-opacity="0.42"')
+    expect(design).toContain('fill-opacity="0.5"')
     ui.mode = 'plan'
     const plan = renderToStaticMarkup(<RoomsLayer artboard={b} />)
-    expect(plan).toContain('fill-opacity="0.28"')
+    expect(plan).toContain('fill-opacity="0.22"')
     expect(plan).not.toContain(BASE)
   })
 
   it('keeps the subtle default fill with no fill and no pattern', () => {
     ui.mode = 'design'
     const html = renderToStaticMarkup(<RoomsLayer artboard={board} />)
-    expect(html).toContain('rgba(255,255,255,0.04)')
+    expect(html).toContain('rgba(17,19,21,0.04)')
     expect(html).not.toContain(BASE)
   })
 

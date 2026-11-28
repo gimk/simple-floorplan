@@ -24,7 +24,7 @@
 import { signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import {
-  DEFAULT_CEILING_HEIGHT_CM, DEFAULT_FENCE_HEIGHT_CM, furnitureHeightCm, openingHeightCm, openingSillCm,
+  DEFAULT_CEILING_HEIGHT_CM, DEFAULT_FENCE_HEIGHT_CM, furnitureElevationCm, furnitureHeightCm, openingHeightCm, openingSillCm,
 } from '../../model/defaults'
 import { furnitureParts, shade } from './furnitureSolids'
 import type { FurniturePartData } from './furnitureSolids'
@@ -35,10 +35,10 @@ import {
   FENCE_COLOR, FENCE_THICKNESS_CM, edgeOutwardNormal, effectiveWallThickness, isFenceWall, roomDoorThresholds, wallThicknessOf,
 } from '../rooms/walls'
 
-/** Default paint of the room side of a wall. */
-export const DEFAULT_WALL_INNER_COLOR = '#d9d6d0'
-/** Default paint of the outer side of a wall. */
-export const DEFAULT_WALL_OUTER_COLOR = '#b9b5ad'
+/** Default paint of the room side of a wall: matte concrete of the Béton & Verre studio. */
+export const DEFAULT_WALL_INNER_COLOR = '#D8DBDD'
+/** Default paint of the outer side of a wall: the same concrete, one step darker. */
+export const DEFAULT_WALL_OUTER_COLOR = '#C6CACD'
 /** Visual wall thickness used when the artboard turns thick walls off (thickness 0), in cm. */
 export const THIN_WALL_FALLBACK_CM = 6
 /** Thickness of a flush shared (interior) wall, in cm. */
@@ -356,10 +356,14 @@ export const SLIDER_STILE_CM = 4
 export const SLIDER_PANEL_CM = 3
 export const SLIDER_OVERLAP_CM = 4
 
-const FRAME_COLORS: Record<OpeningModelKind, string> = { window: '#4b4540', door: '#6a5444', 'sliding-door': '#4a4f55' }
-const LEAF_COLOR = '#b58d5e'
-const HANDLE_COLOR = '#c8c8c8'
-const SILL_COLOR = '#d4cfc6'
+/** Default colour of an opening frame and of a door leaf: ink #3A3F44 (the second ink step). */
+export const DEFAULT_OPENING_COLOR = '#3A3F44'
+const FRAME_COLORS: Record<OpeningModelKind, string> = {
+  window: DEFAULT_OPENING_COLOR, door: DEFAULT_OPENING_COLOR, 'sliding-door': DEFAULT_OPENING_COLOR,
+}
+const LEAF_COLOR = DEFAULT_OPENING_COLOR
+const HANDLE_COLOR = '#9AA0A5'
+const SILL_COLOR = '#D2D6D9'
 
 type Cut = { u0: number; u1: number; y0: number; y1: number }
 
@@ -1093,16 +1097,18 @@ function resolveCornerRadii(f: FurnitureItem): [number, number, number, number] 
 
 function buildFurniture(f: FurnitureItem, simplified: boolean): FurnitureMeshData {
   const heightCm = furnitureHeightCm(f)
-  const lift = heightCm <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
+  const elevationCm = furnitureElevationCm(f)
+  const lift = elevationCm === 0 && heightCm <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
   const cornerRadiiCm = resolveCornerRadii(f)
+  const parts = furnitureParts(f, heightCm, cornerRadiiCm, { simplified })
   return {
     id: f.id, name: f.name, shape: f.shape,
-    x: f.xCm, y: heightCm / 2 + lift, z: f.yCm,
+    x: f.xCm, y: elevationCm + heightCm / 2 + lift, z: f.yCm,
     widthCm: f.widthCm, depthCm: f.depthCm, heightCm,
     rotationY: (-f.rotationDeg * Math.PI) / 180,
     color: f.color,
     cornerRadiiCm,
-    parts: furnitureParts(f, heightCm, cornerRadiiCm, { simplified }),
+    parts: elevationCm > 0 ? parts.map((p) => ({ ...p, cy: p.cy + elevationCm })) : parts,
   }
 }
 

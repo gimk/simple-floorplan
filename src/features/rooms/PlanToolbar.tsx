@@ -1,5 +1,5 @@
 // Compact floating tool bar: Plan mode has Select V, Rectangle R, Pen P, Cutout X, Artboard A, Tape M.
-// Design mode has no drawing tools, so it shows a tiny pill with only Select V and Tape M.
+// Design mode has no drawing tools, so it shows a tiny strip with only Select V and Tape M.
 // Keyboard: the bar is one tab stop (roving tabindex); Left / Right move between tools.
 //
 // HUD typography (M7 of the design audit): the glyph stays the only thing inside the 36 px target.
@@ -72,14 +72,13 @@ export function PlanToolbar() {
       aria-label={mode === 'plan' ? 'Plan tools' : 'Design tools'}
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
-      className="pointer-events-auto absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-white/15 bg-surface-2 p-1 shadow-xl max-md:bottom-[max(1rem,env(safe-area-inset-bottom))]"
+      className="glass-hud pointer-events-auto absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-stretch divide-x divide-rule-hair border border-rule! max-md:bottom-[max(1rem,env(safe-area-inset-bottom))]"
     >
       {tools.map((t, i) => {
         const active = tool === t.tool
         const divider = i > 0 && tools[i - 1].group !== t.group
         return (
-          <div key={t.tool} className="flex items-center gap-1">
-            {divider && <div className="mx-0.5 h-6 w-px bg-white/15" aria-hidden="true" />}
+          <div key={t.tool} className={`flex items-stretch ${divider ? 'border-l border-rule' : ''}`}>
             <button
               type="button"
               title={`${t.label} (${t.key})`}
@@ -88,13 +87,13 @@ export function PlanToolbar() {
               aria-pressed={active}
               tabIndex={stop === t.tool ? 0 : -1}
               onClick={() => set({ tool: t.tool })}
-              className={`flex h-9 w-9 flex-col items-center justify-center rounded-lg transition-colors pointer-coarse:h-11 pointer-coarse:w-11 ${
-                active ? 'bg-orange-500/20 text-orange-300 ring-1 ring-inset ring-orange-400/50' : 'text-slate-300 hover:bg-white/10'
+              className={`flex h-9 w-9 flex-col items-center justify-center border-t-2 pointer-coarse:h-11 pointer-coarse:w-11 ${
+                active ? 'border-t-accent bg-ink text-paper' : 'border-t-transparent text-ink-2 hover:bg-paper hover:text-ink'
               } lg:h-12 lg:w-10`}
             >
               {t.icon}
               <kbd
-                className="hidden font-sans text-xs leading-none font-normal text-slate-400 lg:block lg:mt-1"
+                className={`hidden font-mono text-xs leading-none font-normal lg:mt-1 lg:block ${active ? 'text-paper' : 'text-ink-3'}`}
                 aria-hidden="true"
               >
                 {t.key}
@@ -104,8 +103,7 @@ export function PlanToolbar() {
         )
       })}
       {mode === 'plan' && (
-        <div className="flex items-center gap-1">
-          <div className="mx-0.5 h-6 w-px bg-white/15" aria-hidden="true" />
+        <div className="flex items-stretch border-l border-rule">
           <button
             type="button"
             data-testid="ortho-toggle"
@@ -115,8 +113,8 @@ export function PlanToolbar() {
             aria-pressed={ortho}
             tabIndex={-1}
             onClick={() => useUi.getState().set({ ortho: !ortho })}
-            className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-1.5 text-sm font-semibold transition-colors pointer-coarse:h-11 pointer-coarse:min-w-11 lg:h-12 lg:min-w-10 ${
-              ortho ? 'bg-orange-500/20 text-orange-300 ring-1 ring-inset ring-orange-400/50' : 'text-slate-300 hover:bg-white/10'
+            className={`flex h-9 min-w-9 items-center justify-center border-t-2 px-1.5 font-mono text-sm font-medium pointer-coarse:h-11 pointer-coarse:min-w-11 lg:h-12 lg:min-w-10 ${
+              ortho ? 'border-t-accent bg-ink text-paper' : 'border-t-transparent text-ink-2 hover:bg-paper hover:text-ink'
             }`}
           >
             90°

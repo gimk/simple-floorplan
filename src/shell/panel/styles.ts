@@ -1,99 +1,93 @@
-// One look for every sidebar block, field and button (docs/sidebar-plan.md §3).
-// One border colour, one radius, one padding, one heading style.
-// The app is DARK ONLY (src/shell/theme.ts keeps data-theme="dark" on <html>), so these
-// constants carry the dark appearance directly: no `dark:` pairs, no light base classes.
-// Surfaces use the tokens of src/index.css (bg-surface-0/1/2); grays are the slate family.
-// Focus rings are NOT repeated here: the base layer of src/index.css already draws
-// `outline: 2px solid #ea580c; outline-offset: 1px` on :focus-visible for button,
-// input, select, textarea, summary and [tabindex] — that is the app-wide orange-700 ring.
-// Touch targets: h-9 (36 px) on fine pointers, `pointer-coarse:h-11` (44 px) on coarse ones.
-// Type scale: nothing readable goes below 12 px (text-xs); 11 and 10 px are reserved for
-// non-text decoration such as a shortcut glyph.
+// Beton & Verre: one look for every sidebar block, field and button.
+// Light mode, modern brutalism: 0 px radius, no shadows, no dark: variants.
+// A panel is one slab. Sections are separated by full-width 1 px ink rules, rows by hairlines.
+// Tokens come from the @theme block of src/index.css (ink, paper, slab, rule, accent ...).
+// Focus rings are NOT repeated here: the base layer of src/index.css draws the app-wide
+// :focus-visible outline on button, input, select, textarea, summary and [tabindex].
+// Touch targets: h-8 (32 px) on fine pointers, `pointer-coarse:h-11` (44 px) on coarse ones.
+// Type scale: 11 px uppercase micro headers, 12 px labels and hints, 13/14 px body.
 
-/** Bordered block used by every panel section. */
-export const PANEL_CARD = 'rounded-lg border border-white/10 bg-surface-1 text-sm'
+/** The slab of a panel section: no card box, no radius, no border-in-border. */
+export const PANEL_CARD = 'rounded-none bg-transparent text-sm text-ink'
 
-/**
- * Spacing scale of the panel: card padding p-3, gap between blocks gap-3, gap between rows gap-2,
- * gap between a label and its field gap-1. Row padding is p-2.
- */
-export const SECTION_PAD = 'p-3'
+/** Section padding (horizontal and vertical). */
+export const SECTION_PAD = 'px-3 py-3'
 
-/** Gap between the rows inside a card body. */
+/** Gap between the rows inside a section body. */
 export const ROW_GAP = 'gap-2'
 
 /** Gap between a label and its field, or a field and its hint. */
 export const FIELD_GAP = 'gap-1'
 
-/** One selectable row inside a card. The padding and the border are the same when the row is
- * selected, so a selection does not move anything (unselected = transparent border). */
-export const ROW = 'rounded-md border p-2'
-export const ROW_OFF = 'border-transparent'
-export const ROW_ON = 'border-orange-500/60 bg-orange-500/15'
+/** One selectable row inside a section. Same padding and border when selected, so nothing moves. */
+export const ROW = 'rounded-none border p-2'
+export const ROW_OFF = 'border-transparent hover:bg-slab-hover'
+export const ROW_ON = 'border-ink bg-accent-tint'
 
-/** One heading style. */
-export const HEADING = 'text-sm font-semibold text-slate-100'
+/** Uppercase micro header of a section. */
+export const HEADING = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3'
 
-/** One inspector label: 12 px, medium weight, readable on the surface colours. */
-export const LABEL = 'text-xs font-medium text-slate-300'
+/** One inspector label: 12 px, medium weight. */
+export const LABEL = 'text-xs font-medium text-ink-2'
 
 /** One muted/help colour. */
-export const MUTED = 'text-xs text-slate-400'
+export const MUTED = 'text-xs text-ink-3'
 
-/** A hint line under a label: same 12 px as the label, regular weight, one step quieter. */
-export const HINT = 'text-xs font-normal text-slate-400'
+/** A hint line under a label: same 12 px, regular weight, one step quieter. */
+export const HINT = 'text-xs font-normal text-ink-3'
 
-/** Text/number/select input. */
+/** Text/number/select input: square, paper fill, 1 px rule, ink on hover and focus. */
 export const INPUT =
-  'h-9 w-full min-w-0 rounded-md border border-white/30 bg-surface-0 px-2 text-sm text-slate-100 placeholder:text-slate-500 hover:border-white/50 pointer-coarse:h-11'
+  'h-8 w-full min-w-0 rounded-none border border-rule bg-paper px-2 text-sm text-ink placeholder:text-ink-3 hover:border-ink focus:border-ink disabled:opacity-50 pointer-coarse:h-11'
+
+/** Numeric input: same as INPUT with mono tabular digits. */
+export const INPUT_NUM = `${INPUT} font-mono tabular-nums`
 
 /** Added to an input whose current text is rejected. */
-export const INPUT_INVALID = 'border-red-400'
+export const INPUT_INVALID = 'border-danger'
 
 /** Input drawn inside a group that owns the border (so a unit chip can sit in the field). */
 export const INPUT_BARE =
-  'h-9 w-full min-w-0 flex-1 bg-transparent px-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus-visible:outline-none pointer-coarse:h-11'
+  'h-full min-h-8 w-full min-w-0 flex-1 rounded-none bg-transparent px-2 text-sm text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none pointer-coarse:min-h-11'
 
-/** Bordered wrapper of a bare input: orange focus ring on focus-within, red when invalid. */
+/** Bordered wrapper of a bare input: ink border on hover and focus, danger when invalid. */
 export const inputGroup = (invalid: boolean) =>
-  `flex items-center rounded-md border bg-surface-0 ${
-    invalid
-      ? 'border-red-400'
-      : 'border-white/30 hover:border-white/50 focus-within:border-orange-400 focus-within:ring-2 focus-within:ring-orange-400/25'
+  `flex h-8 items-center rounded-none border bg-paper pointer-coarse:h-11 ${
+    invalid ? 'border-danger' : 'border-rule hover:border-ink focus-within:border-ink'
   }`
 
-/** Bordered action button. */
+/** Bordered action button (ghost/bar): square, quiet, slab hover and press. */
 export const BTN =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-white/10 px-2 text-sm hover:bg-white/10 disabled:opacity-50 pointer-coarse:min-h-11'
+  'inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap text-center [&>svg]:shrink-0 rounded-none border border-rule bg-transparent px-2.5 text-sm leading-none text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press disabled:opacity-50 pointer-coarse:h-11'
 
-/** Filled primary action button (accent colour). */
+/** Filled primary action button: ink on paper. */
 export const BTN_PRIMARY =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-transparent bg-accent px-3 text-sm font-medium text-white hover:bg-accent-bright disabled:opacity-50 pointer-coarse:min-h-11'
+  'inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap text-center [&>svg]:shrink-0 rounded-none border border-ink bg-ink px-2.5 text-sm leading-none font-medium text-paper hover:bg-ink-2 disabled:opacity-50 pointer-coarse:h-11'
 
-/** Red danger action button (delete). */
+/** Danger action button (delete): crisp danger border and text. */
 export const BTN_DANGER =
-  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-red-400/50 px-3 text-sm font-medium text-red-400 hover:bg-red-500/10 disabled:opacity-50 pointer-coarse:min-h-11'
+  'inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap text-center [&>svg]:shrink-0 rounded-none border border-danger bg-transparent px-2.5 text-sm leading-none font-medium text-danger hover:bg-danger/10 disabled:opacity-50 pointer-coarse:h-11'
 
 /** Inline error text under a field. */
-export const ERROR = 'text-xs text-red-400'
+export const ERROR = 'text-xs text-danger'
 
-/** Soft chip (used by Segmented when it is not a bordered group). */
-export const CHIP_ACTIVE = 'bg-orange-700 text-white'
-export const CHIP_IDLE = 'hover:bg-white/10'
+/** Chip states (Segmented cells): active is inverted with a 2 px accent bar on top. */
+export const CHIP_ACTIVE = 'border-t-2 border-t-accent bg-ink font-medium text-paper'
+export const CHIP_IDLE = 'border-t-2 border-t-transparent bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink'
 
-/** Value state colours: grey estimated, green measured, purple solved. */
-export const MEASURED_TEXT = 'text-emerald-400'
-export const MEASURED_FILL = 'fill-emerald-400'
+/** Value state colours: grey estimated, green measured, amber mismatch, accent solved. */
+export const MEASURED_TEXT = 'text-success'
+export const MEASURED_FILL = 'fill-success'
 /** A measured value the plan does not fit: amber, with the "~" of the text (docs/measurements-plan.md). */
-export const MISMATCH_TEXT = 'text-amber-400'
-export const MISMATCH_FILL = 'fill-amber-400'
-export const MISMATCH_HEX = '#b45309'
-export const ESTIMATED_TEXT = 'text-slate-400'
-export const ESTIMATED_FILL = 'fill-slate-300'
-export const SOLVED_TEXT = 'text-violet-400'
-export const SOLVED_FILL = 'fill-violet-400'
-export const SOLVED_STROKE = 'stroke-violet-400'
-export const SOLVED_BG = 'bg-violet-950'
-export const SOLVED_BORDER = 'border-violet-400'
-export const SOLVED_ACCENT = 'accent-violet-600'
-export const SOLVED_HEX = '#6d28d9'
+export const MISMATCH_TEXT = 'text-warning'
+export const MISMATCH_FILL = 'fill-warning'
+export const MISMATCH_HEX = '#9A5B00'
+export const ESTIMATED_TEXT = 'text-ink-3'
+export const ESTIMATED_FILL = 'fill-ink-3'
+export const SOLVED_TEXT = 'text-accent'
+export const SOLVED_FILL = 'fill-accent'
+export const SOLVED_STROKE = 'stroke-accent'
+export const SOLVED_BG = 'bg-accent-tint'
+export const SOLVED_BORDER = 'border-accent'
+export const SOLVED_ACCENT = 'accent-accent'
+export const SOLVED_HEX = '#D93A12'

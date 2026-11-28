@@ -6,6 +6,8 @@
 // the label on the left (it may wrap) and the value on the right (it never wraps), with the note on
 // a quieter second line, so the card fits var(--panel-w-right) and the phone bottom sheet without a
 // horizontal scroll.
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. The chips are square; the
+// active one inverts to ink with a 2 px accent bar on top, and every size prints in mono digits.
 import { useState } from 'react'
 import { Ruler } from 'lucide-react'
 import { PanelSection } from '../../shell/panel'
@@ -47,7 +49,7 @@ export function MeasurementCheatsheet() {
   return (
     <PanelSection
       title="Measurements"
-      icon={<Ruler size={14} aria-hidden="true" />}
+      icon={<Ruler size={14} strokeWidth={1.25} aria-hidden="true" />}
       collapsible
       defaultOpen={false}
     >
@@ -60,10 +62,10 @@ export function MeasurementCheatsheet() {
               type="button"
               aria-pressed={active}
               onClick={() => select(g.short)}
-              className={`min-h-7 rounded-full border px-2.5 text-xs font-medium pointer-coarse:min-h-10 ${
+              className={`relative flex h-8 min-w-0 items-center justify-center rounded-none border px-2.5 text-center text-xs font-medium leading-none pointer-coarse:h-11 ${
                 active
-                  ? 'border-orange-500 bg-orange-500/15 text-orange-700 dark:text-orange-300'
-                  : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                  ? 'border-ink bg-ink text-paper before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-accent'
+                  : 'border-rule bg-paper text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
               }`}
             >
               {g.short}
@@ -72,16 +74,16 @@ export function MeasurementCheatsheet() {
         })}
       </div>
 
-      <dl className="mt-2 divide-y divide-white/5">
+      <dl className="mt-2 divide-y divide-rule-hair">
         {group.items.map((item) => (
           <div key={item.label} className="py-2">
             <div className="flex items-baseline justify-between gap-3">
-              <dt className="min-w-0 text-xs text-slate-300">{item.label}</dt>
-              <dd className="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-slate-50">
+              <dt className="min-w-0 text-xs text-ink-2">{item.label}</dt>
+              <dd className="shrink-0 whitespace-nowrap font-mono text-sm font-medium tabular-nums text-ink">
                 {item.value}
               </dd>
             </div>
-            {item.note ? <dd className="mt-0.5 text-xs text-slate-400">{item.note}</dd> : null}
+            {item.note ? <dd className="mt-0.5 text-xs text-ink-3">{item.note}</dd> : null}
           </div>
         ))}
       </dl>

@@ -30,7 +30,9 @@ import {
   FENCE_COLOR, FENCE_THICKNESS_CM, WALL_COLOR, edgeOutwardNormal, isFenceWall,
   roomDoorThresholds, wallMaskModel, wallStrokeMaskModel, wallThicknessOf,
 } from './walls'
-import { CANVAS_BG, CANVAS_HALO, CANVAS_SELECT } from '../../shell/canvasTokens'
+import {
+  CANVAS_HALO, CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_ROOM_DEFAULT, CANVAS_SELECT, CANVAS_SNAP,
+} from '../../shell/canvasTokens'
 import { selectedRoomIds, selectedWallKeys } from '../selection/multiSelect'
 import { roomClickSelection, roomDownSelection, wallClickSelection } from './roomsSelectClick'
 import { startDesignMarquee } from './CanvasSelectLayer'
@@ -50,7 +52,10 @@ export type RoomsLayerProps = {
 }
 
 const ORANGE = CANVAS_SELECT
-const STROKE = 'rgba(226,232,240,0.85)'
+/** Room outline: 1px ink at 40%. */
+const STROKE = 'rgba(17,19,21,0.4)'
+const FONT_SANS = "'Archivo Variable', Archivo, 'Helvetica Neue', Arial, sans-serif"
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 const DRAG_THRESHOLD_PX = 3
 
 /** Inclusive cyclic range of edge indices holding one contiguous run of solid ('wall') edges. */
@@ -390,7 +395,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
     writeVertices(new Map([[roomId, insertVertexOnEdge(room, edgeIndex, p).vertices]]), false)
   }
 
-  const onVertexDown = (e: ReactPointerEvent<SVGCircleElement>, room: Room, idx: number) => {
+  const onVertexDown = (e: ReactPointerEvent<SVGRectElement>, room: Room, idx: number) => {
     if (e.button !== 0 || !interactive) return
     e.stopPropagation()
     setSelection({ kind: 'vertex', artboardId: artboard.id, roomId: room.id, vertexIndex: idx })
@@ -459,12 +464,12 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
       <g key={`fence-${edgeIndex}`} data-wall-kind="fence" data-fence={`${room.id}:${edgeIndex}`}>
         <line
           x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-          stroke={FENCE_COLOR} strokeWidth={px(1.5)} strokeDasharray={`${px(6)} ${px(4)}`}
+          stroke={FENCE_COLOR} strokeWidth={px(1)} strokeDasharray={`${px(6)} ${px(4)}`}
         />
         {out && (
           <line
             x1={a.x + out.x} y1={a.y + out.y} x2={b.x + out.x} y2={b.y + out.y}
-            stroke={FENCE_COLOR} strokeWidth={px(1.25)}
+            stroke={FENCE_COLOR} strokeWidth={px(1)}
           />
         )}
         {out && Array.from({ length: posts + 1 }, (_, k) => {
@@ -473,7 +478,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
           return (
             <line
               key={`post-${k}`} x1={p.x} y1={p.y} x2={p.x + out.x} y2={p.y + out.y}
-              stroke={FENCE_COLOR} strokeWidth={px(1.5)}
+              stroke={FENCE_COLOR} strokeWidth={px(1)}
             />
           )
         })}
@@ -572,7 +577,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         const pattern = isPatterned(room.floorPattern) ? room.floorPattern : null
         const pid = patternId(room.id)
         const def = pattern ? PATTERN_DEFS[pattern] : null
-        const floorFill = pattern ? `url(#${pid})` : (room.fill ?? 'rgba(255,255,255,0.04)')
+        const floorFill = pattern ? `url(#${pid})` : (room.fill ?? CANVAS_ROOM_DEFAULT)
         const floorOpacity = !pattern && room.fill ? (design ? DESIGN_FLOOR_TINT_OPACITY : PLAN_FLOOR_OPACITY) : undefined
         // Solid colour floors in Design mode sit on an opaque base, so they are opaque but muted.
         const opaqueBase = design && !pattern && !!room.fill
@@ -632,13 +637,13 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
                   x={p.x} y={p.y} textAnchor="middle" pointerEvents="none"
                   transform={vertical ? `rotate(-90 ${p.x} ${p.y})` : undefined}
                   dominantBaseline={lod.showArea ? undefined : 'central'}
-                  fontSize={px(lod.nameFontPx)} fill="rgba(241,245,249,0.9)"
+                  fontSize={px(lod.nameFontPx)} fill={CANVAS_LABEL} fontFamily={FONT_SANS}
                   stroke={CANVAS_HALO} strokeWidth={px(2.5)} paintOrder="stroke" strokeLinejoin="round"
                   data-lod={lod.tier}
                 >
                   <tspan x={p.x} dy={lod.showArea ? px(-2) : undefined} fontWeight={600}>{room.name}</tspan>
                   {lod.showArea && (
-                    <tspan x={p.x} dy={px(15)} fontSize={px(lod.areaFontPx)} fill="rgba(203,213,225,0.7)">
+                    <tspan x={p.x} dy={px(15)} fontSize={px(lod.areaFontPx)} fill={CANVAS_LABEL_2} fontFamily={FONT_MONO}>
                       {areaText} m²
                     </tspan>
                   )}
@@ -682,7 +687,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
             <g key={`${room.id}-${w.index}`} data-wall={`${room.id}:${w.index}`} data-entity="wall" data-id={room.id} data-edge={w.index} aria-label={`Wall ${w.index + 1} of ${room.name}, ${Math.round(w.lengthCm)} cm`}>
               {/* Thick walls paint the wall lines inside the room group above, behind the stroke mask. */}
               {!strokeMaskModel && paintLines(room)?.[w.index]}
-              {isSel && <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke={ORANGE} strokeWidth={px(2)} strokeLinecap="round" pointerEvents="none" />}
+              {isSel && <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke={ORANGE} strokeWidth={px(2)} strokeLinecap="butt" pointerEvents="none" />}
               {interactive && (
                 <line
                   x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y}
@@ -713,7 +718,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
                 >
                   <text
                     textAnchor="middle" dominantBaseline="central" fontSize={px(11)}
-                    fill={isSel ? ORANGE : 'rgba(226,232,240,0.9)'}
+                    fill={isSel ? ORANGE : CANVAS_LABEL_2} fontFamily={FONT_MONO}
                     stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke" strokeLinejoin="round"
                   >
                     {wl.text}
@@ -729,10 +734,10 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         room.vertices.map((v, i) => {
           const isSel = selectedVertex?.roomId === room.id && selectedVertex.vertexIndex === i
           return (
-          <circle
+          <rect
             key={`${room.id}-v${i}`}
-            cx={v.x} cy={v.y} r={px(5)}
-            fill={isSel ? ORANGE : CANVAS_BG} stroke={ORANGE} strokeWidth={px(1.5)}
+            x={v.x - px(3.5)} y={v.y - px(3.5)} width={px(7)} height={px(7)}
+            fill={isSel ? ORANGE : CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
             style={{ cursor: 'grab' }}
             onPointerDown={(e) => onVertexDown(e, room, i)}
             {...gestureProps}
@@ -744,9 +749,9 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
       <g pointerEvents="none" data-testid="snap-guides">
         {guides.map((g, i) =>
           g.kind === 'line' && g.b ? (
-            <line key={i} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke={ORANGE} strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} />
+            <line key={i} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke={CANVAS_SNAP} strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} />
           ) : (
-            <circle key={i} cx={g.a.x} cy={g.a.y} r={px(4)} fill="none" stroke={ORANGE} strokeWidth={px(1.5)} />
+            <rect key={i} x={g.a.x - px(3.5)} y={g.a.y - px(3.5)} width={px(7)} height={px(7)} fill="none" stroke={CANVAS_SNAP} strokeWidth={px(1)} />
           ),
         )}
       </g>

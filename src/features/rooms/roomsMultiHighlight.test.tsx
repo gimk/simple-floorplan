@@ -66,7 +66,7 @@ const roomStroke = (html: string, roomId: string): string => {
   return html.slice(from, end + '</polygon>'.length)
 }
 
-const ORANGE = '#fb923c'
+const ORANGE = '#D93A12'
 
 describe('RoomsLayer highlight of a mixed multi-selection', () => {
   it('paints the selected wall of a multi selection like a single selected wall', () => {

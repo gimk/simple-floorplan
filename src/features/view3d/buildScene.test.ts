@@ -6,7 +6,8 @@ import { doorArcGeometry } from '../openings/geometry'
 import { shade } from './furnitureSolids'
 import { FENCE_COLOR, FENCE_THICKNESS_CM } from '../rooms/walls'
 import {
-  DEFAULT_WALL_INNER_COLOR, DEFAULT_WALL_OUTER_COLOR, DOOR_AJAR_DEG, buildScene, clipSpanToHeight, computeWallTargetHeights, splitWallPieces, wallPieceFootprint,
+  DEFAULT_OPENING_COLOR, DEFAULT_WALL_INNER_COLOR, DEFAULT_WALL_OUTER_COLOR, DOOR_AJAR_DEG, buildScene, clipSpanToHeight,
+  computeWallTargetHeights, splitWallPieces, wallPieceFootprint,
 } from './buildScene'
 import type { Pt, WallSegmentData } from './buildScene'
 
@@ -979,7 +980,7 @@ describe('opening 3D models', () => {
     expect(colors(colored, 'panel')).toEqual([c])
     expect(colors(colored, 'glass')).toEqual(colors(m, 'glass'))
     expect(colors(colored, 'handle')).toEqual(colors(m, 'handle'))
-    expect(colors(m, 'frame')).toEqual(['#6a5444'])
+    expect(colors(m, 'frame')).toEqual([DEFAULT_OPENING_COLOR])
   })
 
   it('swings the leaf to the same world side and hinge as the 2D symbol, on shared and exterior walls', () => {
@@ -1055,14 +1056,15 @@ describe('opening 3D models', () => {
   })
 
   it('keeps the default opening colours when no colour is set', () => {
+    // Beton & Verre: dark metal frames, an ink leaf (#3A3F44) and concrete sills.
     const w = modelOf(one({ openings: [windowOp()] }), 'r:0', 'w')
-    expect(w.parts.find((p) => p.kind === 'frame')!.color).toBe('#4b4540')
-    expect(w.parts.find((p) => p.kind === 'sill')!.color).toBe('#d4cfc6')
+    expect(w.parts.find((p) => p.kind === 'frame')!.color).toBe(DEFAULT_OPENING_COLOR)
+    expect(w.parts.find((p) => p.kind === 'sill')!.color).toBe('#D2D6D9')
     const d = modelOf(one({ openings: [door()] }), 'r:0', 'd')
-    expect(d.parts.find((p) => p.kind === 'leaf')!.color).toBe('#b58d5e')
-    expect(d.parts.find((p) => p.kind === 'frame')!.color).toBe('#6a5444')
+    expect(d.parts.find((p) => p.kind === 'leaf')!.color).toBe(DEFAULT_OPENING_COLOR)
+    expect(d.parts.find((p) => p.kind === 'frame')!.color).toBe(DEFAULT_OPENING_COLOR)
     const g = modelOf(one({ openings: [door({ variant: 'bypass-glass', widthCm: 160 })] }), 'r:0', 'd')
-    expect(g.parts.find((p) => p.kind === 'frame')!.color).toBe('#4a4f55')
+    expect(g.parts.find((p) => p.kind === 'frame')!.color).toBe(DEFAULT_OPENING_COLOR)
   })
 
   it('gives an open passage no model', () => {
@@ -1338,5 +1340,47 @@ describe('outer walls (isOuter)', () => {
     expect(m.get('A:2')).toBe(250) // faces away, real outside wall
     expect(m.get('A:1')).toBe(30) // short piece, faces away, still drops
     expect(m.get('A:3')).toBe(30)
+  })
+})
+
+describe('furniture elevationCm and emissive material', () => {
+  it('raises all parts and scene bounds by elevationCm', () => {
+    const base = buildScene(board({
+      furniture: [{
+        id: 'f1', name: 'Cabinet', shape: 'rect', xCm: 100, yCm: 100,
+        widthCm: 80, depthCm: 35, rotationDeg: 0, color: '#4b5563', heightCm: 60,
+      }],
+    }))
+    const raised = buildScene(board({
+      furniture: [{
+        id: 'f1', name: 'Cabinet', shape: 'rect', xCm: 100, yCm: 100,
+        widthCm: 80, depthCm: 35, rotationDeg: 0, color: '#4b5563', heightCm: 60, elevationCm: 140,
+      }],
+    }))
+    const fBase = base.furniture[0]
+    const fRaised = raised.furniture[0]
+    expect(fRaised.y).toBe(fBase.y + 140)
+    expect(fRaised.parts).toHaveLength(fBase.parts.length)
+    for (let i = 0; i < fBase.parts.length; i++) {
+      expect(fRaised.parts[i].cy).toBeCloseTo(fBase.parts[i].cy + 140, 6)
+    }
+    // High elevation raises bounds.maxY above the default 250 cm ceiling.
+    const high = buildScene(board({
+      furniture: [{
+        id: 'f2', name: 'High Light', shape: 'rect', xCm: 100, yCm: 100,
+        widthCm: 40, depthCm: 40, rotationDeg: 0, color: '#ffffff', heightCm: 30, elevationCm: 260,
+      }],
+    }))
+    expect(high.bounds.maxY).toBe(290)
+  })
+
+  it('produces emissive material options for emissive parts', async () => {
+    const { furniturePartMaterialOptions } = await import('./View3D')
+    expect(furniturePartMaterialOptions({ color: '#fff1cc', emissive: true })).toEqual({
+      emissive: '#fff1cc',
+      emissiveIntensity: 0.9,
+      roughness: 0.4,
+    })
+    expect(furniturePartMaterialOptions({ color: '#4b5563' })).toEqual({ roughness: 0.7 })
   })
 })

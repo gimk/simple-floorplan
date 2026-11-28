@@ -19,6 +19,7 @@ import { DEFAULT_OPENING_WIDTH_CM, computeDoorFlip, createOpening, snapToWall } 
 import type { WallSnap } from './geometry'
 import { OpeningShape } from './OpeningsLayer'
 import { openingWall, wallThicknessOf } from '../rooms/walls'
+import { CANVAS_DANGER, CANVAS_HALO, CANVAS_LABEL } from '../../shell/canvasTokens'
 
 type Hit = { artboard: Artboard; snap: WallSnap }
 
@@ -53,8 +54,9 @@ function EndDistances({ snap, widthCm }: { snap: WallSnap; widthCm: number }) {
           <text
             key={i} data-testid="opening-end-distance"
             x={snap.a.x + dx * g.mid - dy * px(12)} y={snap.a.y + dy * g.mid + dx * px(12)}
-            textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill="#f1f5f9"
-            stroke="#12161b" strokeWidth={px(3)} paintOrder="stroke"
+            textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill={CANVAS_LABEL}
+            fontFamily="'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
+            stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke"
           >
             {fmtCm(g.len)} cm
           </text>
@@ -208,7 +210,7 @@ function Surface({ kind }: { kind: OpeningKind }) {
               <line
                 data-testid="opening-overlap"
                 x1={preview.op.xCm - dx * h} y1={preview.op.yCm - dy * h} x2={preview.op.xCm + dx * h} y2={preview.op.yCm + dy * h}
-                stroke="#ef4444" strokeOpacity={0.7} strokeWidth={px(8)} strokeLinecap="round"
+                stroke={CANVAS_DANGER} strokeOpacity={0.5} strokeWidth={px(6)} strokeLinecap="butt"
               />
             )
           })()}

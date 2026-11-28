@@ -17,9 +17,9 @@ export function BackLink({ name, onClick, label = 'Artboard', className }: BackL
       type="button"
       onClick={onClick}
       aria-label={`Back to ${text}`}
-      className={`flex min-h-9 w-full min-w-0 items-center gap-1 rounded-md px-1 text-left text-sm text-slate-600 hover:bg-black/5 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-orange-500 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-slate-100 pointer-coarse:min-h-11 ${className ?? ''}`}
+      className={`flex min-h-8 w-full min-w-0 items-center gap-1 rounded-none px-1 text-left text-sm text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:min-h-11 ${className ?? ''}`}
     >
-      <ChevronLeft size={16} aria-hidden="true" className="shrink-0" />
+      <ChevronLeft size={16} strokeWidth={1.25} aria-hidden="true" className="shrink-0" />
       <span className="truncate">{text}</span>
     </button>
   )

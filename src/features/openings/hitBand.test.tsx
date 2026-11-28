@@ -109,9 +109,9 @@ function hitLine(html: string): string {
 
 /** The two resize handles of the layer. */
 function handles(html: string): string[] {
-  const circles = html.match(/<circle [^>]*>/g) ?? []
-  expect(circles).toHaveLength(2)
-  return circles
+  const squares = html.match(/<rect [^>]*stroke="#D93A12"[^>]*>/g) ?? []
+  expect(squares).toHaveLength(2)
+  return squares
 }
 
 describe('OpeningsLayer hit band on a thick wall', () => {
@@ -152,36 +152,36 @@ describe('OpeningsLayer hit band on a thick wall', () => {
 
   it('puts the resize handles on the middle of the jambs of a thick wall', () => {
     const [a, b] = handles(layer(10, selectedWindow, 10))
-    expect(a).toContain('cx="405" cy="90"')
-    expect(b).toContain('cx="405" cy="210"')
+    expect(a).toContain('x="401.5" y="86.5"')
+    expect(b).toContain('x="401.5" y="206.5"')
   })
 
   it('keeps the resize handles on the wall line when the two rooms are flush', () => {
     const [a, b] = handles(layer(10, selectedWindow, 0))
-    expect(a).toContain('cx="400" cy="90"')
-    expect(b).toContain('cx="400" cy="210"')
+    expect(a).toContain('x="396.5" y="86.5"')
+    expect(b).toContain('x="396.5" y="206.5"')
   })
 
   it('puts the resize handles in the middle of a visible wall narrower than the artboard', () => {
     const [a, b] = handles(layer(10, selectedWindow, 5))
-    expect(a).toContain('cx="402.5" cy="90"')
-    expect(b).toContain('cx="402.5" cy="210"')
+    expect(a).toContain('x="399" y="86.5"')
+    expect(b).toContain('x="399" y="206.5"')
   })
 
   it('keeps the resize handles on the room edge when the walls are thin', () => {
     const [a, b] = handles(layer(0, selectedWindow))
-    expect(a).toContain('cx="400" cy="90"')
-    expect(b).toContain('cx="400" cy="210"')
+    expect(a).toContain('x="396.5" y="86.5"')
+    expect(b).toContain('x="396.5" y="206.5"')
   })
 })
 
 describe('OpeningsLayer gap eraser on a thick artboard', () => {
   it('drops the opaque eraser on a thick artboard, even for a flush opening', () => {
     // The stroke mask of RoomsLayer already cuts both flush room borders out of the opening.
-    for (const gap of [0, 5, 10]) expect(layer(10, emptySelection, gap)).not.toContain('#09090b')
+    for (const gap of [0, 5, 10]) expect(layer(10, emptySelection, gap)).not.toContain('#FFFFFF')
   })
 
   it('keeps the eraser when the walls are thin', () => {
-    expect(layer(0, emptySelection)).toContain('#09090b')
+    expect(layer(0, emptySelection)).toContain('#FFFFFF')
   })
 })

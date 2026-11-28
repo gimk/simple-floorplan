@@ -9,12 +9,12 @@
 // artboard (else the first, else the world origin), so a major line passes through that origin.
 //
 // Crisp grid: over the active artboard frame only (whole viewport when there is no artboard).
-// Faint grid: the viewport rect at low opacity, with an opaque canvas-colour cover over every artboard.
+// Faint grid: the viewport rect at low opacity, with an opaque paper-white cover over every artboard.
 import { useEffect, useRef } from 'react'
 import { useViewport } from '../canvas/Viewport'
 import { useDoc } from '../model/store'
 import { artboardFrame } from '../features/artboards/frame'
-import { CANVAS_BG } from './canvasTokens'
+import { CANVAS_GRID_MAJOR, CANVAS_GRID_MINOR, CANVAS_PAPER } from './canvasTokens'
 import { useUi } from './uiStore'
 import { gridStep } from './viewMath'
 
@@ -89,11 +89,11 @@ export function CanvasGrid() {
         >
           {lines.map((i) => {
             const at = half + i * step
-            const cls = i === 0 ? 'stroke-white/[0.14]' : 'stroke-white/[0.07]'
+            const stroke = i === 0 ? CANVAS_GRID_MAJOR : CANVAS_GRID_MINOR
             return (
               <g key={i}>
-                <line x1={at} y1={0} x2={at} y2={tile} strokeWidth={unit} className={cls} />
-                <line x1={0} y1={at} x2={tile} y2={at} strokeWidth={unit} className={cls} />
+                <line x1={at} y1={0} x2={at} y2={tile} strokeWidth={unit} stroke={stroke} />
+                <line x1={0} y1={at} x2={tile} y2={at} strokeWidth={unit} stroke={stroke} />
               </g>
             )
           })}
@@ -104,7 +104,7 @@ export function CanvasGrid() {
       {/* Artboards hide the faint grid; the active one gets the crisp grid back on top. */}
       {artboards.map((a) => {
         const f = artboardFrame(a)
-        return <rect key={a.id} x={f.x} y={f.y} width={f.width} height={f.height} fill={CANVAS_BG} />
+        return <rect key={a.id} x={f.x} y={f.y} width={f.width} height={f.height} fill={CANVAS_PAPER} />
       })}
       {activeFrame && (
         <rect x={activeFrame.x} y={activeFrame.y} width={activeFrame.width} height={activeFrame.height} fill={`url(#${PATTERN_ID})`} />

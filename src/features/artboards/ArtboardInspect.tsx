@@ -1,7 +1,8 @@
 // Right-panel Inspect card for one artboard (docs/simple-floorplan-2.md §2.6):
 // name, ceiling height, total area, room list, and the Duplicate / Add / Delete artboard actions.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Sub-headings reuse the
-// panel LABEL style (12 px medium slate-300), one step above the 12 px slate-400 hints (L2/L3).
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
+// primitives in src/shell/panel. Sub-headings reuse the panel LABEL style (12 px medium ink-2), one
+// step above the 12 px ink-3 hints (L2/L3).
 // The Export card (Phase 5) stays available in Plan AND Design mode: exporting changes no data.
 import { useId, useState } from 'react'
 import { Clipboard, Copy, Download, Frame, Image, Plus } from 'lucide-react'
@@ -183,7 +184,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
     <>
       <PanelSection
         title="Artboard"
-        icon={<Frame size={14} aria-hidden="true" />}
+        icon={<Frame size={14} strokeWidth={1.25} aria-hidden="true" />}
         className={className}
       >
         <FieldRow label="Name" htmlFor={nameId}>
@@ -269,9 +270,9 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
                       onClick={() => selectRoom(artboard.id, r.id)}
                       disabled={readOnly}
                       aria-pressed={on}
-                      className={`${ROW} ${on ? ROW_ON : ROW_OFF} flex min-h-9 w-full items-center justify-between gap-2 text-left hover:bg-white/5 pointer-coarse:min-h-11`}
+                      className={`${ROW} ${on ? ROW_ON : ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
                     >
-                      <span className="truncate text-sm text-slate-100">
+                      <span className="truncate text-sm text-ink">
                         {r.name.trim() === '' ? 'Untitled room' : r.name}
                       </span>
                       <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>
@@ -289,33 +290,33 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           <EmptyHint>Only the name is editable in Design mode. Switch to Plan mode to move, resize, duplicate, add or delete artboards.</EmptyHint>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className={`${BTN} flex-1`}
+            className={BTN}
             onClick={duplicate}
             disabled={readOnly}
             title={readOnly ? 'Switch to Plan mode to edit the artboard' : 'Duplicate artboard'}
           >
-            <Copy size={14} aria-hidden="true" />
+            <Copy size={14} strokeWidth={1.25} aria-hidden="true" />
             Duplicate
           </button>
           <button
             type="button"
-            className={`${BTN} flex-1`}
+            className={BTN}
             onClick={add}
             disabled={readOnly}
             title={readOnly ? 'Switch to Plan mode to edit the artboard' : 'Add an empty artboard'}
           >
-            <Plus size={14} aria-hidden="true" />
+            <Plus size={14} strokeWidth={1.25} aria-hidden="true" />
             Add
           </button>
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+        <div className="flex flex-col gap-2 border-t border-rule-hair pt-3">
           {confirmingDelete && !readOnly && !onlyOne ? (
             <div role="group" aria-label="Confirm artboard delete" className="flex flex-col gap-2">
-              <p className="text-sm text-slate-100">Delete artboard?</p>
+              <p className="text-sm text-ink">Delete artboard?</p>
               <EmptyHint>
                 {`This also deletes its ${artboard.rooms.length} room${artboard.rooms.length === 1 ? '' : 's'}, ${artboard.openings.length} opening${artboard.openings.length === 1 ? '' : 's'} and ${artboard.furniture.length} furniture item${artboard.furniture.length === 1 ? '' : 's'}. You can undo it.`}
               </EmptyHint>
@@ -340,35 +341,35 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
         </div>
       </PanelSection>
 
-      <PanelSection title="Export" icon={<Download size={14} aria-hidden="true" />}>
-        <div className="flex flex-wrap gap-2">
+      <PanelSection title="Export" icon={<Download size={14} strokeWidth={1.25} aria-hidden="true" />}>
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            className={`${BTN} flex-1`}
+            className={BTN}
             onClick={exportPng}
             title="Download this artboard as a PNG picture"
           >
-            <Image size={14} aria-hidden="true" />
+            <Image size={14} strokeWidth={1.25} aria-hidden="true" />
             Export PNG
           </button>
           <button
             type="button"
-            className={`${BTN} flex-1`}
+            className={BTN}
             onClick={exportSvg}
             title="Download this artboard as an SVG file"
           >
-            <Download size={14} aria-hidden="true" />
+            <Download size={14} strokeWidth={1.25} aria-hidden="true" />
             Export SVG
           </button>
           <button
             type="button"
-            className={`${BTN} flex-1`}
+            className={`${BTN} col-span-2`}
             data-testid="copy-svg-btn"
             aria-label="Copy SVG"
             onClick={copySvg}
             title="Copy this artboard as SVG text"
           >
-            <Clipboard size={14} aria-hidden="true" />
+            <Clipboard size={14} strokeWidth={1.25} aria-hidden="true" />
             Copy SVG
           </button>
         </div>

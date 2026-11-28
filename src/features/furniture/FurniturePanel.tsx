@@ -3,13 +3,15 @@
 //   - "Presets": the starter furniture list, grouped by category, one click to add an item.
 //   - Custom presets saved by the user (localStorage) are listed first and can be deleted.
 // A new item lands at the centre of the visible screen. Units: cm.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel.
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
+// sidebar primitives in src/shell/panel.
 import { useId, useRef, useState } from 'react'
 import { BookmarkPlus, LayoutGrid, Plus, Search, Shapes, Trash2 } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import type { FurnitureItem, FurnitureModel } from '../../model/types'
 import {
   BTN,
+  BTN_PRIMARY,
   ColorRow,
   EmptyHint,
   FieldRow,
@@ -31,6 +33,8 @@ import { MAX_FURNITURE_CM, MIN_FURNITURE_CM } from './geometry'
 import { useCustomPresets } from './customPresets'
 import { FURNITURE_MODEL_OPTIONS, modelFromSelect } from './models'
 import { FURNITURE_CATEGORY_BY_ID, FURNITURE_COLORS, FURNITURE_PRESETS, type FurniturePreset } from './presets'
+import { getModifiers } from '../../shell/modifiers'
+import { isWallMounted, snapToWall } from './wallMount'
 
 /** Shape of a new item. */
 type Shape = FurnitureItem['shape']
@@ -43,6 +47,7 @@ type NewItem = {
   depthCm: number
   color: string
   heightCm?: number
+  elevationCm?: number
   showDirection?: boolean
   presetId?: string
   model?: FurnitureModel
@@ -58,9 +63,8 @@ const SHAPE_OPTIONS = [
   { value: 'circle', label: 'Circle', title: 'Circle or oval' },
 ] as const
 
-/** Full-width primary button of the board (orange, like the active segmented choice). */
-const ADD_BTN =
-  'inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md bg-orange-700 px-3 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-50 pointer-coarse:min-h-11'
+/** Full-width primary button of the board: ink fill, paper text, square. */
+const ADD_BTN = `${BTN_PRIMARY} w-full`
 
 const clampCm = (v: number): number => Math.min(MAX_FURNITURE_CM, Math.max(MIN_FURNITURE_CM, v))
 
@@ -89,13 +93,13 @@ function PresetThumb({ item }: { item: FurniturePreset }) {
   const h = Math.max(4, (item.depthCm / max) * (THUMB - 4))
   const x = (THUMB - w) / 2
   const y = (THUMB - h) / 2
-  const stroke = 'rgba(255,255,255,0.35)'
+  const stroke = 'rgba(17,19,21,0.35)'
   return (
     <svg width={THUMB} height={THUMB} viewBox={`0 0 ${THUMB} ${THUMB}`} aria-hidden="true" className="shrink-0">
       {item.shape === 'circle' ? (
         <ellipse cx={THUMB / 2} cy={THUMB / 2} rx={w / 2} ry={h / 2} fill={item.color} stroke={stroke} />
       ) : (
-        <rect x={x} y={y} width={w} height={h} rx={Math.min(3, w / 4, h / 4)} fill={item.color} stroke={stroke} />
+        <rect x={x} y={y} width={w} height={h} fill={item.color} stroke={stroke} />
       )}
     </svg>
   )
@@ -121,18 +125,18 @@ function PresetButton({
         title={disabled ? 'Add an artboard first' : `Add ${item.name} (${item.widthCm} × ${item.depthCm} cm)`}
         disabled={disabled}
         onClick={onAdd}
-        className="group flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left transition-colors hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
+        className="group flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-none border border-transparent px-2 py-1.5 text-left hover:bg-slab-hover active:bg-slab-press disabled:opacity-50 pointer-coarse:min-h-11"
       >
         <PresetThumb item={item} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium leading-tight text-slate-800 dark:text-slate-100">
+          <span className="truncate text-sm font-medium leading-tight text-ink">
             {item.name}
           </span>
-          <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-slate-500 dark:text-slate-400">
+          <span className="mt-0.5 font-mono text-[11px] leading-tight tabular-nums text-ink-3">
             {`${item.widthCm} × ${item.depthCm} cm`}
           </span>
         </span>
-        <Plus size={16} aria-hidden="true" className="shrink-0 text-slate-500 dark:text-slate-400" />
+        <Plus size={16} strokeWidth={1.25} aria-hidden="true" className="shrink-0 text-ink-4" />
       </button>
       {onDelete && (
         <button
@@ -140,9 +144,9 @@ function PresetButton({
           aria-label={`Delete preset ${item.name}`}
           title="Delete preset"
           onClick={onDelete}
-          className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-red-500/10 hover:text-red-400 pointer-coarse:min-h-11 pointer-coarse:min-w-11 dark:text-slate-400"
+          className="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-none text-ink-3 hover:bg-danger/10 hover:text-danger active:bg-slab-press pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >
-          <Trash2 size={14} aria-hidden="true" />
+          <Trash2 size={14} strokeWidth={1.25} aria-hidden="true" />
         </button>
       )}
     </li>
@@ -190,13 +194,24 @@ export function FurniturePanel() {
     const shift = (addCount.current % CASCADE_STEPS) * CASCADE_STEP_CM
     addCount.current += 1
     const p = artboard.precisionCm
+    let xCm = roundToPrecision(world.x - artboard.xCm, p) + shift
+    let yCm = roundToPrecision(world.y - artboard.yCm, p) + shift
+    let rotationDeg = 0
+    if (!getModifiers().alt && isWallMounted({ ...item, id: '', xCm, yCm, rotationDeg })) {
+      const wallSnap = snapToWall({ xCm, yCm, widthCm: item.widthCm, depthCm: item.depthCm, rotationDeg }, artboard)
+      if (wallSnap.snapped) {
+        xCm = wallSnap.xCm
+        yCm = wallSnap.yCm
+        rotationDeg = wallSnap.rotationDeg
+      }
+    }
     addFurniture(
       artboard.id,
       {
         ...item,
-        xCm: roundToPrecision(world.x - artboard.xCm, p) + shift,
-        yCm: roundToPrecision(world.y - artboard.yCm, p) + shift,
-        rotationDeg: 0,
+        xCm,
+        yCm,
+        rotationDeg,
       },
       { position },
     )
@@ -238,7 +253,7 @@ export function FurniturePanel() {
 
   return (
     <>
-      <PanelSection title="Custom shape" icon={<Shapes size={14} aria-hidden="true" />} collapsible defaultOpen={false}>
+      <PanelSection title="Custom shape" icon={<Shapes size={14} strokeWidth={1.25} aria-hidden="true" />} collapsible defaultOpen={false}>
         <FieldRow label="Name" htmlFor={nameId}>
           <TextField
             id={nameId}
@@ -310,7 +325,7 @@ export function FurniturePanel() {
           disabled={!artboard}
           title="Add this shape at the centre of the plan"
         >
-          <Plus size={14} aria-hidden="true" />
+          <Plus size={14} strokeWidth={1.25} aria-hidden="true" />
           Add shape
         </button>
         <button
@@ -319,17 +334,18 @@ export function FurniturePanel() {
           onClick={saveCustom}
           title="Save this shape as a custom preset"
         >
-          <BookmarkPlus size={14} aria-hidden="true" />
+          <BookmarkPlus size={14} strokeWidth={1.25} aria-hidden="true" />
           Save as preset
         </button>
       </PanelSection>
 
-      <PanelSection title="Presets" icon={<LayoutGrid size={14} aria-hidden="true" />}>
+      <PanelSection title="Presets" icon={<LayoutGrid size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="relative">
           <Search
             size={14}
+            strokeWidth={1.25}
             aria-hidden="true"
-            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4"
           />
           <input
             id={searchId}
@@ -350,10 +366,10 @@ export function FurniturePanel() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategory(c)}
-                className={`min-h-7 rounded-full border px-2.5 text-xs font-medium pointer-coarse:min-h-10 ${
+                className={`relative flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-none border px-2.5 text-center text-xs font-medium leading-none pointer-coarse:h-11 ${
                   active
-                    ? 'border-orange-500 bg-orange-500/15 text-orange-700 dark:text-orange-300'
-                    : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                    ? 'border-ink bg-ink text-paper before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-accent'
+                    : 'border-rule bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
                 }`}
               >
                 {c ?? 'All'}
@@ -381,6 +397,7 @@ export function FurniturePanel() {
                       depthCm: preset.depthCm,
                       color: preset.color,
                       heightCm: preset.heightCm,
+                      ...(preset.elevationCm !== undefined ? { elevationCm: preset.elevationCm } : {}),
                       showDirection: preset.showDirection,
                       ...(preset.model ? { model: preset.model } : {}),
                     },

@@ -46,14 +46,19 @@ import type { CornerRadii, DistanceGuide, MeasureTarget, ResizeHandle } from './
 import { applyMixedFurnitureClick, resizeFurnitureGroupWithAlt, setDirectFurnitureSelection } from './pointerActions'
 import { computeDragDistanceGuides, snapBoxMove } from './snapGuides'
 import type { SnapGuideLine } from './snapGuides'
-import { CANVAS_BG, CANVAS_SELECT } from '../../shell/canvasTokens'
+import { isWallMounted, snapToWall } from './wallMount'
+import type { WallSnapGuide } from './wallMount'
+import {
+  CANVAS_FURNITURE_DETAIL, CANVAS_FURNITURE_FILL, CANVAS_FURNITURE_STROKE, CANVAS_GUIDE, CANVAS_HALO,
+  CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_SELECT, CANVAS_SNAP, CANVAS_TAPE_BG, CANVAS_TAPE_FG,
+} from '../../shell/canvasTokens'
 import { cachedPlanSymbolParts } from './planSymbol'
 import type { PlanPart } from './planSymbol'
 
 const ORANGE = CANVAS_SELECT
-const CYAN = '#22d3ee'
-const SNAP_LINE_COLOR = '#f43f5e'
-const BG = CANVAS_BG
+const SNAP_LINE_COLOR = CANVAS_SNAP
+const FONT_SANS = "'Archivo Variable', Archivo, 'Helvetica Neue', Arial, sans-serif"
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 const DRAG_THRESHOLD_PX = 3
 const RAD = Math.PI / 180
 /** Fill opacity of a furniture item (body and plan symbol together). */
@@ -66,8 +71,8 @@ function PlanPartShape({ part }: { part: PlanPart }) {
   const style = {
     fill: part.color,
     fillOpacity: part.translucent ? 0.25 : 1,
-    stroke: '#f4f4f5',
-    strokeOpacity: 0.35,
+    stroke: CANVAS_FURNITURE_STROKE,
+    strokeOpacity: 0.5,
     strokeWidth: 1,
     vectorEffect: 'non-scaling-stroke' as const,
   }
@@ -129,6 +134,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [guides, setGuides] = useState<DistanceGuide[]>([])
   const [snapLines, setSnapLines] = useState<SnapGuideLine[]>([])
+  const [wallSnapLine, setWallSnapLine] = useState<WallSnapGuide | null>(null)
   // Option/Alt measure overlay: display only, never touches the document.
   const [measure, setMeasure] = useState<{ guides: DistanceGuide[]; target: MeasureTarget } | null>(null)
   const lastPointer = useRef<Vec | null>(null)
@@ -231,6 +237,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     setDraggingId(null)
     setGuides([])
     setSnapLines([])
+    setWallSnapLine(null)
     setRotBadge(null)
     setRadiusBadge(null)
     setRadiusDrag(false)
@@ -374,8 +381,20 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
       const rawTarget = { x: p.x - grab.x, y: p.y - grab.y }
       const { pos, lockedAxis } = applyAxisLock(startPos, rawTarget, mods.shift)
       const ab = liveArtboard()
-      const box = furnitureAxisBounds({ ...cur, xCm: pos.x, yCm: pos.y })
       const exclude = new Set([movingId])
+      if (!mods.alt && isWallMounted(cur)) {
+        const wallSnap = snapToWall({ ...cur, xCm: pos.x, yCm: pos.y }, ab)
+        if (wallSnap.snapped) {
+          patch(movingId, { xCm: wallSnap.xCm, yCm: wallSnap.yCm, rotationDeg: wallSnap.rotationDeg })
+          const finalBox = furnitureAxisBounds({ ...cur, xCm: wallSnap.xCm, yCm: wallSnap.yCm, rotationDeg: wallSnap.rotationDeg })
+          setSnapLines([])
+          setWallSnapLine(wallSnap.guide)
+          setGuides(computeDragDistanceGuides(finalBox, ab, exclude))
+          return
+        }
+      }
+      setWallSnapLine(null)
+      const box = furnitureAxisBounds({ ...cur, xCm: pos.x, yCm: pos.y })
       const snap = snapBoxMove(box, ab, exclude, px(6), {
         disableSnap: mods.alt,
         lockAxis: lockedAxis ?? undefined,
@@ -409,7 +428,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     })
   }
 
-  const onRotateDown = (e: ReactPointerEvent<SVGCircleElement>, item: FurnitureItem) => {
+  const onRotateDown = (e: ReactPointerEvent<SVGRectElement>, item: FurnitureItem) => {
     if (e.button !== 0 || !design) return
     start(e, (p) => {
       const mods = getModifiers()
@@ -490,7 +509,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     })
   }
 
-  const onMultiRotateDown = (e: ReactPointerEvent<SVGCircleElement>, ids: string[]) => {
+  const onMultiRotateDown = (e: ReactPointerEvent<SVGRectElement>, ids: string[]) => {
     if (e.button !== 0 || !design) return
     const { starts, bounds } = collectTransformStarts(ids)
     if (!bounds || starts.size === 0) return
@@ -511,9 +530,8 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
   const renderShape = (item: FurnitureItem, selected: boolean) => {
     const w = item.widthCm, d = item.depthCm
     const outline = {
-      stroke: selected ? ORANGE : '#e4e4e7',
-      strokeOpacity: selected ? 1 : 0.45,
-      strokeWidth: selected ? 2 : 1,
+      stroke: selected ? ORANGE : CANVAS_FURNITURE_STROKE,
+      strokeWidth: selected ? 1.5 : 1,
       vectorEffect: 'non-scaling-stroke' as const,
     }
     const radii = furnitureCornerRadiiCm(item)
@@ -527,7 +545,13 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     return (
       <>
         {parts.length === 0
-          ? body({ fill: item.color, fillOpacity: FURNITURE_OPACITY, ...outline })
+          ? (
+            <>
+              {body({ fill: CANVAS_FURNITURE_FILL, ...outline })}
+              {/* The item colour as a faint wash over the paper body (no pointer events). */}
+              {body({ fill: item.color, fillOpacity: 0.16, stroke: 'none', pointerEvents: 'none' })}
+            </>
+          )
           : (
             <>
               {/* The item shape is only the hit area here: the symbol parts are the drawing. */}
@@ -544,8 +568,8 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
           // Optional subtle front-direction chevron (local -Y), never bigger than the item.
           <path
             d={`M ${arrow.left.x} ${arrow.left.y} L ${arrow.tip.x} ${arrow.tip.y} L ${arrow.right.x} ${arrow.right.y}`}
-            fill="none" stroke="#f4f4f5" strokeOpacity={0.55} strokeWidth={1.5}
-            strokeLinecap="round" strokeLinejoin="round"
+            fill="none" stroke={CANVAS_FURNITURE_DETAIL} strokeWidth={1}
+            strokeLinecap="butt" strokeLinejoin="miter"
             vectorEffect="non-scaling-stroke" pointerEvents="none"
           />
         )}
@@ -554,18 +578,21 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
   }
 
   const renderLabel = (item: FurnitureItem) => {
+    // Name and size show in Design mode only; the Plan mode view stays free of furniture text.
+    if (!design) return null
     const minPx = Math.min(item.widthCm, item.depthCm) * zoom
     const wPx = item.widthCm * zoom
     if (minPx < 22 || wPx < 40) return null
     const showSize = minPx > 44 && wPx > 70
     return (
       <text
-        x={0} y={0} textAnchor="middle" dominantBaseline="central" fontSize={px(12)} fill="rgba(250,250,250,0.95)"
-        stroke={BG} strokeWidth={px(3)} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none"
+        x={0} y={0} textAnchor="middle" dominantBaseline="central" fontSize={px(12)} fill={CANVAS_LABEL}
+        fontFamily={FONT_SANS}
+        stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke" strokeLinejoin="round" pointerEvents="none"
       >
         <tspan x={0} dy={showSize ? px(-6) : 0} fontWeight={600}>{item.name}</tspan>
         {showSize && (
-          <tspan x={0} dy={px(14)} fontSize={px(10)} fill="rgba(228,228,231,0.75)">
+          <tspan x={0} dy={px(14)} fontSize={px(10)} fill={CANVAS_LABEL_2} fontFamily={FONT_MONO}>
             {fmtCm(item.widthCm)}×{fmtCm(item.depthCm)}
           </tspan>
         )}
@@ -573,21 +600,26 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     )
   }
 
-  /** One distance guide. Shared by the drag guides and the Option/Alt measure guides. */
+  /** One distance guide: 1px ink line with a 45-degree oblique tick at both ends and a mono label. */
   const renderGuide = (g: DistanceGuide, key: number) => {
-    const color = g.axis === 'x' ? CYAN : ORANGE
     const label = `${fmtCm(g.distCm)} cm`
     const mx = (g.x1 + g.x2) / 2, my = (g.y1 + g.y2) / 2
-    const pw = px(label.length * 6.2 + 12)
+    const t = px(4)
+    // Oblique tick: a short line at 45 degrees to the guide, centred on the end point.
+    const tick = (x: number, y: number) => {
+      const horizontal = g.axis === 'x'
+      const dx = horizontal ? t : t, dy = horizontal ? -t : t
+      return <line x1={x - dx} y1={y - dy} x2={x + dx} y2={y + dy} stroke={CANVAS_GUIDE} strokeWidth={px(1)} />
+    }
     return (
       <g key={key} pointerEvents="none">
-        <line
-          x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}
-          stroke={color} strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`}
-        />
-        <circle cx={g.x2} cy={g.y2} r={px(2.5)} fill={color} />
-        <rect x={mx - pw / 2} y={my - px(8)} width={pw} height={px(16)} rx={px(8)} fill={BG} stroke={color} strokeWidth={px(1)} />
-        <text x={mx} y={my} textAnchor="middle" dominantBaseline="central" fontSize={px(10.5)} fill={color}>
+        <line x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2} stroke={CANVAS_GUIDE} strokeWidth={px(1)} />
+        {tick(g.x1, g.y1)}
+        {tick(g.x2, g.y2)}
+        <text
+          x={mx} y={my - px(8)} textAnchor="middle" dominantBaseline="central" fontSize={px(10.5)}
+          fontFamily={FONT_MONO} fill={CANVAS_LABEL} stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke"
+        >
           {label}
         </text>
       </g>
@@ -595,7 +627,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
   }
 
   const selected = selectedId ? artboard.furniture.find((f) => f.id === selectedId) : undefined
-  const hs = px(8)
+  const hs = px(7)
   // Corner-radius handles: one 'rect' item, the select tool, big enough on screen, and no other
   // gesture running. Their own drag keeps them drawn (radiusDrag), so the pointer capture holds.
   const showRadiusHandles =
@@ -630,13 +662,13 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
       return (
         <g transform={`translate(${it.xCm} ${it.yCm}) rotate(${it.rotationDeg})`}>
           {it.shape === 'circle'
-            ? <ellipse cx={0} cy={0} rx={w / 2} ry={d / 2} fill="none" stroke={CYAN} strokeWidth={px(1.5)} />
-            : <path d={roundedRectPath(w, d, furnitureCornerRadiiCm(it))} fill="none" stroke={CYAN} strokeWidth={px(1.5)} />}
+            ? <ellipse cx={0} cy={0} rx={w / 2} ry={d / 2} fill="none" stroke={ORANGE} strokeWidth={px(1.5)} />
+            : <path d={roundedRectPath(w, d, furnitureCornerRadiiCm(it))} fill="none" stroke={ORANGE} strokeWidth={px(1.5)} />}
         </g>
       )
     }
     if (t.kind === 'wall') {
-      return <line x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke={CYAN} strokeWidth={px(3)} strokeOpacity={0.6} />
+      return <line x1={t.a.x} y1={t.a.y} x2={t.b.x} y2={t.b.y} stroke={ORANGE} strokeWidth={px(3)} strokeOpacity={0.5} />
     }
     return null
   })()
@@ -648,7 +680,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
     d: number,
     rotationDeg: number,
     onResize: (e: ReactPointerEvent<SVGRectElement>, handle: ResizeHandle) => void,
-    onRotate: (e: ReactPointerEvent<SVGCircleElement>) => void,
+    onRotate: (e: ReactPointerEvent<SVGRectElement>) => void,
     /** Corner-radius handles of one 'rect' item: their local positions and the drag start. */
     radius?: { radii: readonly number[]; onDown: (e: ReactPointerEvent<SVGCircleElement>, index: number) => void } | null,
   ) => (
@@ -677,8 +709,9 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
         x1={0} y1={-d / 2} x2={0} y2={-d / 2 - px(22)}
         stroke={ORANGE} strokeWidth={px(1)} pointerEvents="none"
       />
-      <circle
-        cx={0} cy={-d / 2 - px(22)} r={px(5)} fill="#fff" stroke={ORANGE} strokeWidth={px(1.5)}
+      <rect
+        x={-hs / 2} y={-d / 2 - px(22) - hs / 2} width={hs} height={hs}
+        fill={CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
         style={{ cursor: 'grab' }} onPointerDown={onRotate} {...gp}
       />
       {CORNER_HANDLES.map((c) => (
@@ -686,7 +719,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
           key={`${c.sx}${c.sy}`}
           data-corner-handle={`${c.sx}:${c.sy}`}
           x={(c.sx * w) / 2 - hs / 2} y={(c.sy * d) / 2 - hs / 2}
-          width={hs} height={hs} fill="#fff" stroke={ORANGE} strokeWidth={px(1.5)}
+          width={hs} height={hs} fill={CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
           style={{ cursor: RESIZE_CURSOR(rotationDeg, c) }} onPointerDown={(e) => onResize(e, c)} {...gp}
         />
       ))}
@@ -701,7 +734,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
             aria-label={`${CORNER_LABELS[i]} corner radius`}
             cx={sx * (w / 2 - Math.min(inset, w / 2))}
             cy={sy * (d / 2 - Math.min(inset, d / 2))}
-            r={px(4)} fill="#fff" stroke={ORANGE} strokeWidth={px(1.5)}
+            r={px(3.5)} fill={CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
             style={{ cursor: 'default' }} onPointerDown={(e) => radius.onDown(e, i)} {...gp}
           />
         )
@@ -772,8 +805,8 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
 
       {rotBadge && (
         <g pointerEvents="none">
-          <rect x={rotBadge.x - px(18)} y={rotBadge.y - px(9)} width={px(36)} height={px(18)} rx={px(9)} fill={BG} stroke={ORANGE} strokeWidth={px(1)} />
-          <text x={rotBadge.x} y={rotBadge.y} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill={ORANGE}>
+          <rect x={rotBadge.x - px(18)} y={rotBadge.y - px(9)} width={px(36)} height={px(18)} fill={CANVAS_TAPE_BG} />
+          <text x={rotBadge.x} y={rotBadge.y} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fontFamily={FONT_MONO} fill={CANVAS_TAPE_FG}>
             {Math.round(rotBadge.deg)}°
           </text>
         </g>
@@ -783,10 +816,10 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
         <g pointerEvents="none">
           <rect
             x={radiusBadge.x - px(radiusLabel.length * 6.2 + 12) / 2} y={radiusBadge.y - px(9)}
-            width={px(radiusLabel.length * 6.2 + 12)} height={px(18)} rx={px(9)}
-            fill={BG} stroke={ORANGE} strokeWidth={px(1)}
+            width={px(radiusLabel.length * 6.2 + 12)} height={px(18)}
+            fill={CANVAS_TAPE_BG}
           />
-          <text x={radiusBadge.x} y={radiusBadge.y} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill={ORANGE}>
+          <text x={radiusBadge.x} y={radiusBadge.y} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fontFamily={FONT_MONO} fill={CANVAS_TAPE_FG}>
             {radiusLabel}
           </text>
         </g>
@@ -806,6 +839,20 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
           pointerEvents="none"
         />
       ))}
+
+      {wallSnapLine && (
+        <line
+          data-testid="furniture-wall-snap-guide"
+          x1={wallSnapLine.x1}
+          y1={wallSnapLine.y1}
+          x2={wallSnapLine.x2}
+          y2={wallSnapLine.y2}
+          stroke={SNAP_LINE_COLOR}
+          strokeWidth={px(1)}
+          strokeDasharray={`${px(3)} ${px(3)}`}
+          pointerEvents="none"
+        />
+      )}
 
       {guides.map(renderGuide)}
 

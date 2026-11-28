@@ -3,7 +3,8 @@
 // to every selected item in one click and one undo step, and the Duplicate / Delete buttons act on the
 // whole group (same behaviour as Cmd/Ctrl+D and Delete). Per-item things (name, shape, rotation, stack
 // order, corner radius) have no meaning for a group, so this card does not show them.
-// Styling, swatch row and buttons come from FurnitureInspect.tsx (single item card). Units: cm.
+// Styling, swatch row and buttons come from FurnitureInspect.tsx (single item card): Beton & Verre,
+// light mode, 0 px radius, no shadow, no `dark:` pair. Units: cm.
 import { useId } from 'react'
 import { Armchair, Copy, FlipHorizontal2, FlipVertical2, Group, Layers, Palette, Ruler, Ungroup } from 'lucide-react'
 import { useDoc } from '../../model/store'
@@ -44,6 +45,7 @@ const colorKey = (color: string): string => color.toLowerCase()
 export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMultiInspectProps) {
   const artboard = useDoc((s) => s.doc.artboards.find((a) => a.id === artboardId))
   const heightId = useId()
+  const elevationId = useId()
   const items: FurnitureItem[] = artboard ? artboard.furniture.filter((f) => furnitureIds.includes(f.id)) : []
   if (!artboard || items.length === 0) return null
 
@@ -61,9 +63,10 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
   const widthCm = commonSizeCm(items, 'width')
   const depthCm = commonSizeCm(items, 'depth')
   const heightCm = commonSizeCm(items, 'height')
+  const elevationCm = commonSizeCm(items, 'elevation')
   // One Diameter edits both sides of a circle, so it is mixed as soon as one of them differs.
   const diameterCm = widthCm === null || depthCm === null ? null : widthCm
-  const sizeMixed = circles ? diameterCm === null || heightCm === null : widthCm === null || depthCm === null || heightCm === null
+  const sizeMixed = circles ? diameterCm === null || heightCm === null || elevationCm === null : widthCm === null || depthCm === null || heightCm === null || elevationCm === null
 
   /**
    * One committed size field writes every selected item in the same update() call (one undo step), and
@@ -95,12 +98,14 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
 
   return (
     <>
-      <PanelSection title="Furniture" icon={<Armchair size={14} aria-hidden="true" />}>
-        <p className="text-sm font-semibold text-slate-100">{`${items.length} items selected`}</p>
+      <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
+        <p className="text-sm font-semibold text-ink">
+          <span className="font-mono tabular-nums">{`${items.length} items selected`}</span>
+        </p>
         <p className={MUTED}>Drag any of them to move the group. Shift-click adds or removes one item.</p>
       </PanelSection>
 
-      <PanelSection title="Size" icon={<Ruler size={14} aria-hidden="true" />}>
+      <PanelSection title="Size" icon={<Ruler size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-2 gap-2">
           {circles ? (
             <div className="flex min-w-0 flex-col gap-1">
@@ -157,11 +162,24 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
           />
         </FieldRow>
 
+        <FieldRow label="Height from floor" hint="for 3D" htmlFor={elevationId}>
+          <NumberField
+            id={elevationId}
+            ariaLabel="Height from floor"
+            unit="cm"
+            min={0}
+            max={1000}
+            placeholder={elevationCm === null ? 'Mixed' : '0'}
+            value={elevationCm}
+            onCommit={commitSize('elevation')}
+          />
+        </FieldRow>
+
         {sizeMixed && <p className={MUTED}>A blank field means the items have different values.</p>}
         {circles && <p className={MUTED}>A circle stays round: Diameter sets width and depth.</p>}
       </PanelSection>
 
-      <PanelSection title="Appearance" icon={<Palette size={14} aria-hidden="true" />}>
+      <PanelSection title="Appearance" icon={<Palette size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="flex flex-col gap-1">
           <span className={LABEL}>Color</span>
           <ColorRow
@@ -184,7 +202,7 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
             aria-label="Flip horizontal"
             onClick={() => flipSelection('x')}
           >
-            <FlipVertical2 size={14} aria-hidden="true" />
+            <FlipVertical2 size={14} strokeWidth={1.25} aria-hidden="true" />
             Flip H
           </button>
           <button
@@ -194,13 +212,13 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
             aria-label="Flip vertical"
             onClick={() => flipSelection('y')}
           >
-            <FlipHorizontal2 size={14} aria-hidden="true" />
+            <FlipHorizontal2 size={14} strokeWidth={1.25} aria-hidden="true" />
             Flip V
           </button>
         </div>
       </PanelSection>
 
-      <PanelSection title="Arrange" icon={<Layers size={14} aria-hidden="true" />}>
+      <PanelSection title="Arrange" icon={<Layers size={14} strokeWidth={1.25} aria-hidden="true" />}>
         {!isSingleWholeGroup(artboard, ids) && (
           <button
             type="button"
@@ -210,7 +228,7 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
             }}
             title="Group selected items"
           >
-            <Group size={14} aria-hidden="true" />
+            <Group size={14} strokeWidth={1.25} aria-hidden="true" />
             Group
           </button>
         )}
@@ -223,7 +241,7 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
             }}
             title="Ungroup selected items"
           >
-            <Ungroup size={14} aria-hidden="true" />
+            <Ungroup size={14} strokeWidth={1.25} aria-hidden="true" />
             Ungroup
           </button>
         )}
@@ -235,7 +253,7 @@ export function FurnitureMultiInspect({ artboardId, furnitureIds }: FurnitureMul
           }}
           title="Duplicate these items (the copies move 20 cm)"
         >
-          <Copy size={14} aria-hidden="true" />
+          <Copy size={14} strokeWidth={1.25} aria-hidden="true" />
           Duplicate
         </button>
         <DangerButton onClick={remove} shortcut="Del">

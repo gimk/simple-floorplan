@@ -4,14 +4,15 @@ import { pointInPolygon, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import { DEFAULT_WALL_THICKNESS_CM, MAX_WALL_THICKNESS_CM } from '../../model/types'
 import type { Artboard, Opening, Room, WallKind } from '../../model/types'
+import { CANVAS_FENCE, CANVAS_WALL } from '../../shell/canvasTokens'
 import { openingEndpoints } from '../openings/geometry'
 import { hostWallIn } from '../openings/sync'
 
-/** Crisp mid-grey wall body for the dark theme (canvas and export). */
-export const WALL_COLOR = '#5b6577'
+/** Solid ink poche wall body (canvas and export). */
+export const WALL_COLOR = CANVAS_WALL
 
-/** Fence (balcony railing) colour: a light blue-grey, clearly lighter than a wall. */
-export const FENCE_COLOR = '#94a3b8'
+/** Fence (balcony railing) colour: mid grey ink, lighter than a wall. */
+export const FENCE_COLOR = CANVAS_FENCE
 
 /** Fence (balcony railing) thickness, in cm. A fence is thin whatever the artboard wall thickness. */
 export const FENCE_THICKNESS_CM = 4

@@ -3,7 +3,8 @@
 // type, the wall colour (room.wallColors, visual only, the same field Design mode paints), the
 // openings hosted on the wall (click one to select it), Delete Wall, and a collapsed Geometry
 // section.
-// Wall N goes from vertex N-1 to vertex N of the room polygon. Dark UI, shared panel primitives.
+// Wall N goes from vertex N-1 to vertex N of the room polygon. Beton & Verre: light mode, 0 px
+// radius, no shadow, no `dark:` pair. Built from the shared panel primitives.
 import { useId, useState } from 'react'
 import { ChevronLeft, ChevronRight, Compass, RotateCcw, Ruler } from 'lucide-react'
 import { useDoc } from '../../model/store'
@@ -207,19 +208,22 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
 
   return (
     <>
-      <PanelSection title={`Wall ${edgeIndex + 1}`} icon={<Ruler size={14} aria-hidden="true" />} className={className}>
+      <PanelSection title={`Wall ${edgeIndex + 1}`} icon={<Ruler size={14} strokeWidth={1.25} aria-hidden="true" />} className={className}>
         <BackLink label="Room" name={roomLabel} onClick={() => selectRoom(artboard.id, room.id)} />
 
         <div className="flex items-center justify-between gap-1" role="group" aria-label="Walls of the room">
           <IconButton
             label="Previous wall"
-            icon={<ChevronLeft size={16} aria-hidden="true" />}
+            icon={<ChevronLeft size={16} strokeWidth={1.25} aria-hidden="true" />}
             onClick={() => selectWall(artboard.id, room.id, prev)}
           />
-          <span className="text-sm tabular-nums text-slate-700 dark:text-slate-200">{`Wall ${edgeIndex + 1} of ${count}`}</span>
+          <span className="min-w-0 truncate text-sm text-ink-2">
+            Wall <span className="font-mono tabular-nums">{edgeIndex + 1}</span> of{' '}
+            <span className="font-mono tabular-nums">{count}</span>
+          </span>
           <IconButton
             label="Next wall"
-            icon={<ChevronRight size={16} aria-hidden="true" />}
+            icon={<ChevronRight size={16} strokeWidth={1.25} aria-hidden="true" />}
             onClick={() => selectWall(artboard.id, room.id, next)}
           />
         </div>
@@ -261,7 +265,7 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
             <span
               aria-hidden="true"
               style={wallColor ? { backgroundColor: wallColor } : undefined}
-              className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
+              className="h-3.5 w-3.5 shrink-0 rounded-none border border-rule"
             />
             <p className={MUTED}>{wallColorLabel}</p>
           </div>
@@ -271,7 +275,7 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
             disabled={wallColor === undefined}
             onClick={() => setRoomWallColor(artboard.id, room.id, edgeIndex, undefined)}
           >
-            <RotateCcw size={14} aria-hidden="true" />
+            <RotateCcw size={14} strokeWidth={1.25} aria-hidden="true" />
             Reset to default
           </button>
         </FieldRow>
@@ -289,9 +293,9 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
                       type="button"
                       title={`Select this ${o.kind}`}
                       onClick={() => selectOpening(artboard.id, o.id)}
-                      className={`${ROW} ${ROW_OFF} flex min-h-9 w-full items-center justify-between gap-2 text-left hover:bg-black/5 dark:hover:bg-white/10 pointer-coarse:min-h-11`}
+                      className={`${ROW} ${ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
                     >
-                      <span className="truncate text-sm text-slate-800 dark:text-slate-100">{OPENING_LABEL[o.kind]}</span>
+                      <span className="truncate text-sm text-ink">{OPENING_LABEL[o.kind]}</span>
                       <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>{formatDecimal(o.widthCm, 0)} cm</span>
                     </button>
                   </li>
@@ -310,7 +314,7 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
         {room.vertices.length <= 3 && <EmptyHint>A room needs at least 3 walls.</EmptyHint>}
       </PanelSection>
 
-      <PanelSection title="Geometry" icon={<Compass size={14} aria-hidden="true" />} collapsible defaultOpen={false}>
+      <PanelSection title="Geometry" icon={<Compass size={14} strokeWidth={1.25} aria-hidden="true" />} collapsible defaultOpen={false}>
         <StatGrid
           items={[
             { label: 'Start (x · y)', value: fmtPoint(wall.a) },

@@ -7,17 +7,21 @@
 // Every tile wraps seamlessly: blocks that cross a tile edge are drawn at their wrapped place too,
 // and the pattern viewport clips them.
 import type { FloorPattern } from '../../model/types'
+import { CANVAS_DESIGN_FLOOR_BASE } from '../../shell/canvasTokens'
 
-export const DEFAULT_PATTERN_FILL = '#6b7075'
-/** Opaque dark canvas base under the faded room colour in Design mode. */
-export const DESIGN_FLOOR_BASE = '#161b21'
+export const DEFAULT_PATTERN_FILL = '#8A9096'
+/** Opaque light paper base under the faded room colour in Design mode. */
+export const DESIGN_FLOOR_BASE = CANVAS_DESIGN_FLOOR_BASE
 /** Opacity of the room colour over DESIGN_FLOOR_BASE: the floor is opaque but muted, so furniture pops. */
-export const DESIGN_FLOOR_TINT_OPACITY = 0.42
+export const DESIGN_FLOOR_TINT_OPACITY = 0.5
 /** Translucent floor opacity in Plan mode (and in the export). */
-export const PLAN_FLOOR_OPACITY = 0.28
+export const PLAN_FLOOR_OPACITY = 0.22
 
-const INK = '#e2e8f0'
-const DARK = '#000000'
+// Light mode: every texture detail is an ink hairline, at most 25% opaque (never a dark fill).
+const INK = '#111315'
+const DARK = INK
+const MAX_DETAIL_OPACITY = 0.25
+const cap = (op: number): number => Math.min(op, MAX_DETAIL_OPACITY)
 
 export type PatternDef = { w: number; h: number; inner: (stroke: number) => string }
 
@@ -27,17 +31,17 @@ const rect = (x: number, y: number, w: number, h: number, fill: string, op: numb
   `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${fill}" fill-opacity="${op}" />`
 
 const line = (x1: number, y1: number, x2: number, y2: number, sw: number, color = DARK, op = 0.3) =>
-  `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${color}" stroke-opacity="${op}" stroke-width="${f(sw)}" />`
+  `<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="${color}" stroke-opacity="${cap(op)}" stroke-width="${f(sw)}" />`
 
 const path = (d: string, sw: number, color: string, op: number) =>
-  `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="${op}" stroke-width="${f(sw)}" stroke-linecap="round" />`
+  `<path d="${d}" fill="none" stroke="${color}" stroke-opacity="${cap(op)}" stroke-width="${f(sw)}" stroke-linecap="round" />`
 
 const dot = (cx: number, cy: number, r: number, color: string, op: number) =>
-  `<circle cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="${color}" fill-opacity="${op}" />`
+  `<circle cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="${color}" fill-opacity="${cap(op)}" />`
 
-/** A tonal tint: positive = lighter, negative = darker. */
+/** A tonal tint: a faint ink wash (the sign only picks which tiles are washed more). */
 const tint = (x: number, y: number, w: number, h: number, t: number) =>
-  t === 0 ? '' : t > 0 ? rect(x, y, w, h, INK, t) : rect(x, y, w, h, DARK, -t)
+  t === 0 ? '' : rect(x, y, w, h, INK, cap(Math.abs(t)))
 
 const mod = (a: number, n: number) => ((a % n) + n) % n
 
@@ -122,7 +126,7 @@ function parquetInner(s: number): string {
     if (b.horizontal) out.push(path(`M${f(x + 3)} ${f(y + 6)} l ${w - 6} 0`, 0.35, INK, 0.06))
     else out.push(path(`M${f(x + 6)} ${f(y + 3)} l 0 ${h - 6}`, 0.35, INK, 0.06))
     out.push(
-      `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="none" stroke="${DARK}" stroke-opacity="0.38" stroke-width="${f(s)}" />`,
+      `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="none" stroke="${DARK}" stroke-opacity="${cap(0.38)}" stroke-width="${f(s)}" />`,
     )
     // Light bevel on the top and left edges.
     out.push(line(x + s, y + s, x + w - s, y + s, s * 0.7, INK, 0.09))

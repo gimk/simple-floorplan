@@ -31,7 +31,11 @@ import {
   type ArtboardFrame,
 } from './frame'
 import { selectArtboard } from './selection'
-import { CANVAS_BG, CANVAS_SELECT_STRONG } from '../../shell/canvasTokens'
+import {
+  CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_PAPER, CANVAS_SELECT, CANVAS_SELECT_STRONG, CANVAS_STROKE,
+} from '../../shell/canvasTokens'
+
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
 /**
  * Wraps the children of one artboard in `<g transform="translate(xCm, yCm)">`, so they can be
@@ -51,12 +55,12 @@ function DuplicateGlyph({ size }: { size: number }) {
   return (
     <>
       <rect
-        x={4 * u} y={2.5 * u} width={9 * u} height={11 * u} rx={1.6 * u}
-        fill="none" strokeWidth={1.3 * u} className="stroke-slate-300"
+        x={4 * u} y={2.5 * u} width={9 * u} height={11 * u}
+        fill="none" strokeWidth={u} stroke={CANVAS_STROKE}
       />
       <rect
-        x={6.5 * u} y={5.5 * u} width={9 * u} height={11 * u} rx={1.6 * u}
-        strokeWidth={1.3 * u} fill={CANVAS_BG} className="stroke-slate-300"
+        x={6.5 * u} y={5.5 * u} width={9 * u} height={11 * u}
+        strokeWidth={u} fill={CANVAS_PAPER} stroke={CANVAS_STROKE}
       />
     </>
   )
@@ -108,7 +112,7 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
   const top = frame.y - px(28)
   const label = artboard.name.trim() === '' ? 'Untitled artboard' : artboard.name
   // Hit area of the name: an estimate of the text width, in screen pixels.
-  const nameW = px(Math.min(260, Math.max(48, label.length * 6.7 + 12)))
+  const nameW = px(Math.min(260, Math.max(48, label.length * 8 + 12)))
   const btn = px(20)
   const btnX = frame.x + nameW + px(6)
   const btnY = top + (rowH - btn) / 2
@@ -229,14 +233,17 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
           selectArtboard(artboard.id)
         }}
       >
-        <rect x={frame.x} y={top} width={nameW} height={rowH} rx={px(5)} className="fill-transparent" />
+        <rect x={frame.x} y={top} width={nameW} height={rowH} className="fill-transparent" />
         <text
           x={frame.x + px(4)}
           y={top + rowH / 2}
           dominantBaseline="central"
           fontSize={fontSize}
           fontWeight={highlighted ? 600 : 500}
-          className={highlighted ? 'fill-orange-600 dark:fill-orange-400' : 'fill-slate-700 dark:fill-slate-200'}
+          fill={highlighted ? CANVAS_SELECT : CANVAS_LABEL}
+          fontFamily={FONT_MONO}
+          letterSpacing={px(0.6)}
+          style={{ textTransform: 'uppercase' }}
         >
           {label}
         </text>
@@ -261,8 +268,12 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
               }
             }}
             onBlur={(e) => commitName(e.currentTarget.value)}
-            className="w-full rounded border border-orange-500 bg-slate-900 text-slate-100 outline-none"
-            style={{ fontSize, height: rowH, padding: `0 ${px(4)}px`, borderWidth: px(1), fontWeight: 600, boxSizing: 'border-box' }}
+            className="w-full rounded-none border border-solid outline-none"
+            style={{
+              fontSize, height: rowH, padding: `0 ${px(4)}px`, borderWidth: px(1), fontWeight: 600, boxSizing: 'border-box',
+              background: CANVAS_PAPER, color: CANVAS_LABEL, borderColor: CANVAS_SELECT, borderRadius: 0,
+              fontFamily: FONT_MONO, textTransform: 'uppercase',
+            }}
           />
         </foreignObject>
       )}
@@ -279,8 +290,8 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
         }}
       >
         <rect
-          x={btnX} y={btnY} width={btn} height={btn} rx={px(5)}
-          strokeWidth={px(1)} className="fill-white/5 stroke-white/15 hover:fill-white/15 dark:fill-white/5"
+          x={btnX} y={btnY} width={btn} height={btn}
+          strokeWidth={px(1)} fill={CANVAS_PAPER} stroke={CANVAS_STROKE}
         />
         <g transform={`translate(${btnX} ${btnY})`}>
           <DuplicateGlyph size={btn} />
@@ -332,8 +343,8 @@ type Grip = {
 
 /** Orange accent of the resize handles, the same one the room and image handles use. */
 const ORANGE = CANVAS_SELECT_STRONG
-/** Fill of a resize handle: dark, so it reads as a grip on the light artboard paper. */
-const HANDLE_FILL = '#18181b'
+/** Fill of a resize handle: white, with a 1px vermilion stroke. */
+const HANDLE_FILL = CANVAS_HANDLE_FILL
 
 /**
  * Move the local content of an artboard by `(dx, dy)` cm: every room vertex, every opening and
@@ -489,7 +500,7 @@ const ArtboardResizeHandles = memo(function ArtboardResizeHandles({ artboard, fr
       height: t,
     },
   ]
-  const gripSize = px(8)
+  const gripSize = px(7)
 
   return (
     <g data-testid={`artboard-resize-${artboard.id}`}>
@@ -501,9 +512,8 @@ const ArtboardResizeHandles = memo(function ArtboardResizeHandles({ artboard, fr
           y={e.y}
           width={e.width}
           height={e.height}
-          rx={px(2)}
           style={{ cursor: e.cursor }}
-          className="fill-transparent hover:fill-orange-500/25"
+          className="fill-transparent hover:fill-[rgba(217,58,18,0.16)]"
           {...gripProps(e.sx, e.sy)}
         />
       ))}
@@ -537,7 +547,7 @@ const ArtboardResizeHandles = memo(function ArtboardResizeHandles({ artboard, fr
             height={gripSize}
             fill={HANDLE_FILL}
             stroke={ORANGE}
-            strokeWidth={px(1.5)}
+            strokeWidth={px(1)}
             style={{ cursor: g.cursor }}
             {...gripProps(g.sx, g.sy)}
           />
@@ -574,14 +584,10 @@ function ArtboardsLayerImpl() {
               y={frame.y}
               width={frame.width}
               height={frame.height}
-              rx={px(4)}
-              strokeWidth={px(highlighted ? 1.5 : 1)}
+              fill={CANVAS_PAPER}
+              stroke={highlighted ? CANVAS_SELECT_STRONG : CANVAS_STROKE}
+              strokeWidth={px(1)}
               pointerEvents="none"
-              className={
-                highlighted
-                  ? 'fill-white/[0.035] stroke-orange-500/80 dark:stroke-orange-400/80'
-                  : 'fill-white/[0.035] stroke-black/15 dark:stroke-white/[0.14]'
-              }
             />
             {/* Border click target: only the 10 px stroke band takes the pointer, so a click
                 inside the frame still reaches the rooms and the empty background. */}
@@ -592,7 +598,6 @@ function ArtboardsLayerImpl() {
                 y={frame.y}
                 width={frame.width}
                 height={frame.height}
-                rx={px(4)}
                 fill="none"
                 stroke="transparent"
                 strokeWidth={px(10)}

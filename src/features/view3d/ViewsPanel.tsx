@@ -181,7 +181,7 @@ export function ViewsPanel({ handleRef }: Props) {
   return (
     <>
       {artboards.length > 1 && artboard && (
-        <PanelSection title="Artboard" icon={<Camera size={14} aria-hidden="true" />}>
+        <PanelSection title="Artboard" icon={<Camera size={14} strokeWidth={1.25} aria-hidden="true" />}>
           <SelectField
             ariaLabel="Artboard"
             value={artboard.id}
@@ -190,8 +190,9 @@ export function ViewsPanel({ handleRef }: Props) {
           />
         </PanelSection>
       )}
-      <PanelSection title="Camera" icon={<Camera size={14} aria-hidden="true" />} description="Fly to a standard angle">
-        <div className="grid grid-cols-3 gap-1.5" data-testid="camera-presets">
+      <PanelSection title="Camera" icon={<Camera size={14} strokeWidth={1.25} aria-hidden="true" />} description="Fly to a standard angle">
+        {/* Sharp 3 x 2 grid: the 1 px gaps show the rule colour, so every cell has the same single border. */}
+        <div className="grid grid-cols-3 gap-px border border-rule bg-rule" data-testid="camera-presets">
           {PRESETS.map((p) => (
             <button
               key={p.preset}
@@ -199,33 +200,45 @@ export function ViewsPanel({ handleRef }: Props) {
               title={p.title}
               aria-label={p.title}
               data-testid={`camera-preset-${p.preset}`}
-              className={BTN}
               onClick={() => handleRef.current?.applyPreset(p.preset)}
+              className="flex h-8 min-w-0 items-center justify-center bg-paper px-1 text-center font-mono text-xs leading-none text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:h-11"
             >
               {p.label}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <button type="button" className={BTN} data-testid="export-png-live" disabled={busy} aria-busy={busy} onClick={() => void exportLive(false)}>
-            <Download size={14} aria-hidden="true" /> Export PNG
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" className={`${BTN} gap-1 px-1.5 text-xs`} data-testid="export-png-live" disabled={busy} aria-busy={busy} onClick={() => void exportLive(false)}>
+            <Download size={13} strokeWidth={1.25} aria-hidden="true" /> Export PNG
           </button>
-          <button type="button" className={BTN} data-testid="copy-png-live" disabled={busy} aria-busy={busy} onClick={() => void exportLive(true)}>
-            <ClipboardCopy size={14} aria-hidden="true" /> Copy PNG
+          <button type="button" className={`${BTN} gap-1 px-1.5 text-xs`} data-testid="copy-png-live" disabled={busy} aria-busy={busy} onClick={() => void exportLive(true)}>
+            <ClipboardCopy size={13} strokeWidth={1.25} aria-hidden="true" /> Copy PNG
           </button>
         </div>
       </PanelSection>
-      <PanelSection title="Saved Views" icon={<ImageDown size={14} aria-hidden="true" />} description="Camera angles of this artboard">
+      <PanelSection title="Saved Views" icon={<ImageDown size={14} strokeWidth={1.25} aria-hidden="true" />} description="Camera angles of this artboard">
         <button type="button" className={BTN_PRIMARY} data-testid="save-view" onClick={saveCurrent}>
-          <Camera size={14} aria-hidden="true" /> Save current view
+          <Camera size={14} strokeWidth={1.25} aria-hidden="true" /> Save current view
         </button>
         {views.length === 0 ? (
           <EmptyHint>No saved view yet. Move the camera, then save it.</EmptyHint>
         ) : (
           <ul className="flex flex-col gap-2" data-testid="saved-views">
-            {views.map((v) => (
-              <li key={v.id} data-testid="saved-view" className="rounded-md border border-white/10 bg-white/5 p-2">
-                <div className="flex items-center gap-1">
+            {views.map((v, i) => (
+              <li key={v.id} data-testid="saved-view" className="border border-rule bg-paper">
+                {/* The thumbnail is a sharp plate: 1 px rule around it, no radius, no shadow. */}
+                <div
+                  className="aspect-video w-full overflow-hidden border-b border-rule bg-slab"
+                  data-testid="saved-view-thumb"
+                  aria-hidden="true"
+                >
+                  {thumbs[v.id] ? (
+                    <img src={thumbs[v.id]} alt="" draggable={false} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="h-full w-full animate-pulse bg-slab-inset" />
+                  )}
+                </div>
+                <div className="flex items-center gap-1 border-b border-rule px-1 py-0.5">
                   {editingId === v.id ? (
                     <input
                       autoFocus
@@ -246,13 +259,13 @@ export function ViewsPanel({ handleRef }: Props) {
                         type="button"
                         title={`Go to ${v.name}`}
                         aria-label={`Go to ${v.name}`}
-                        className="min-w-0 flex-1 truncate rounded px-1 py-1.5 text-left text-sm text-slate-100 hover:bg-white/10"
+                        className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-none px-1 text-left text-sm text-ink hover:bg-slab-hover active:bg-slab-press pointer-coarse:min-h-11"
                         onClick={() => handleRef.current?.flyTo(v)}
                       >
-                        {v.name}
+                        <span className="min-w-0 truncate">{v.name}</span>
                       </button>
                       <span
-                        className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-slate-300"
+                        className="shrink-0 border border-rule px-1 py-0.5 font-mono text-[11px] uppercase text-ink-3"
                         title={`Walls: ${WALL_BADGE[v.wallMode]}`}
                         data-testid="saved-view-walls"
                       >
@@ -260,28 +273,21 @@ export function ViewsPanel({ handleRef }: Props) {
                       </span>
                       <IconButton
                         label={`Rename ${v.name}`}
-                        icon={<Pencil size={14} aria-hidden="true" />}
+                        icon={<Pencil size={14} strokeWidth={1.25} aria-hidden="true" />}
                         onClick={() => { setDraft(v.name); renameDoneRef.current = false; setEditingId(v.id) }}
                       />
                     </>
                   )}
                 </div>
-                <div
-                  className="mt-1.5 aspect-video w-full overflow-hidden rounded bg-white/5"
-                  data-testid="saved-view-thumb"
-                  aria-hidden="true"
-                >
-                  {thumbs[v.id] ? (
-                    <img src={thumbs[v.id]} alt="" draggable={false} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="h-full w-full animate-pulse bg-white/5" />
-                  )}
-                </div>
-                <div className="mt-1 flex items-center justify-end gap-0.5">
-                  <IconButton label={`Update camera of ${v.name}`} icon={<RefreshCw size={14} aria-hidden="true" />} onClick={() => updateCamera(v)} />
-                  <IconButton label={`Download PNG of ${v.name}`} icon={<Download size={14} aria-hidden="true" />} onClick={() => void exportSaved(v, false)} />
-                  <IconButton label={`Copy PNG of ${v.name}`} icon={<ClipboardCopy size={14} aria-hidden="true" />} onClick={() => void exportSaved(v, true)} />
-                  <IconButton label={`Delete ${v.name}`} variant="danger" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => remove(v)} />
+                <div className="flex items-center gap-0.5 px-1 py-0.5">
+                  {/* Caption: mono, one line, tabular figures for the view number. */}
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] tabular-nums text-ink-3">
+                    {String(i + 1).padStart(2, '0')} · {v.projection === 'ortho' ? 'ISO' : 'PER'}
+                  </span>
+                  <IconButton label={`Update camera of ${v.name}`} icon={<RefreshCw size={14} strokeWidth={1.25} aria-hidden="true" />} onClick={() => updateCamera(v)} />
+                  <IconButton label={`Download PNG of ${v.name}`} icon={<Download size={14} strokeWidth={1.25} aria-hidden="true" />} onClick={() => void exportSaved(v, false)} />
+                  <IconButton label={`Copy PNG of ${v.name}`} icon={<ClipboardCopy size={14} strokeWidth={1.25} aria-hidden="true" />} onClick={() => void exportSaved(v, true)} />
+                  <IconButton label={`Delete ${v.name}`} variant="danger" icon={<Trash2 size={14} strokeWidth={1.25} aria-hidden="true" />} onClick={() => remove(v)} />
                 </div>
               </li>
             ))}

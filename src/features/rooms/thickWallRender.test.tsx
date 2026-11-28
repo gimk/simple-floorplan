@@ -79,7 +79,7 @@ describe('RoomsLayer with thick walls', () => {
     expect(html).not.toContain('wall-stroke-mask')
     expect(html).not.toContain('data-testid="room-strokes-')
     // Thin walls keep the border stroke on the interactive polygon.
-    expect(html).toContain('stroke="rgba(226,232,240,0.85)"')
+    expect(html).toContain('stroke="rgba(17,19,21,0.4)"')
   })
 })
 
@@ -88,7 +88,7 @@ describe('RoomsLayer with fence walls', () => {
     const html = renderToStaticMarkup(<RoomsLayer artboard={fencedBoard({})} />)
     const body = wallBodyOf(html)
     expect(count(body, '<polyline')).toBe(0)
-    expect(body).toContain('points="0,0 400,0 400,300 0,300" fill="none" stroke="#5b6577" stroke-width="20"')
+    expect(body).toContain('points="0,0 400,0 400,300 0,300" fill="none" stroke="#17191B" stroke-width="20"')
     expect(html).not.toContain('data-wall-kind="fence"')
   })
 
@@ -98,7 +98,7 @@ describe('RoomsLayer with fence walls', () => {
     // The three solid edges form one open run from (400,0) back to (0,0): no wall along the fence.
     expect(count(body, '<polyline')).toBe(1)
     expect(body).toContain(
-      'points="400,0 400,300 0,300 0,0" fill="none" stroke="#5b6577" stroke-width="20" ' +
+      'points="400,0 400,300 0,300 0,0" fill="none" stroke="#17191B" stroke-width="20" ' +
         'stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt"',
     )
     expect(body).not.toContain('points="0,0 400,0 400,300 0,300" fill="none"')
@@ -121,20 +121,20 @@ describe('RoomsLayer with fence walls', () => {
     expect(strokes).toContain('data-wall-kind="fence" data-fence="r1:0"')
     // The solid edges keep the normal room border stroke, as a polyline (no line along the fence).
     expect(strokes).toContain(
-      'points="400,0 400,300 0,300 0,0" fill="none" stroke="rgba(226,232,240,0.85)" stroke-width="1" ' +
+      'points="400,0 400,300 0,300 0,0" fill="none" stroke="rgba(17,19,21,0.4)" stroke-width="1" ' +
         'stroke-linejoin="round"',
     )
     const from = strokes.indexOf('data-fence="r1:0"')
     const group = strokes.slice(from, strokes.indexOf('</g>', from))
     // Inner dashed line on the room border, outer solid line 4 cm outward (top wall: y -4).
     expect(group).toContain(
-      'x1="0" y1="0" x2="400" y2="0" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"',
+      'x1="0" y1="0" x2="400" y2="0" stroke="#5C6369" stroke-width="1" stroke-dasharray="6 4"',
     )
-    expect(group).toContain('x1="0" y1="-4" x2="400" y2="-4" stroke="#94a3b8" stroke-width="1.25"')
+    expect(group).toContain('x1="0" y1="-4" x2="400" y2="-4" stroke="#5C6369" stroke-width="1"')
     // Posts: start, end and 6 ticks between them (7 intervals of ~57 cm over 400 cm), plus 2 rails.
     expect(count(group, '<line')).toBe(10)
-    expect(group).toContain('x1="0" y1="0" x2="0" y2="-4" stroke="#94a3b8" stroke-width="1.5"')
-    expect(group).toContain('x1="400" y1="0" x2="400" y2="-4" stroke="#94a3b8" stroke-width="1.5"')
+    expect(group).toContain('x1="0" y1="0" x2="0" y2="-4" stroke="#5C6369" stroke-width="1"')
+    expect(group).toContain('x1="400" y1="0" x2="400" y2="-4" stroke="#5C6369" stroke-width="1"')
   })
 
   it('keeps the wall interaction attributes of a fence edge', () => {
@@ -147,17 +147,17 @@ describe('RoomsLayer with fence walls', () => {
 describe('OpeningShape with a thick wall', () => {
   it('drops the opaque gap-eraser line, so the page below stays visible', () => {
     const withWall = shape({ out: { x: 0, y: -1 }, thicknessCm: 10 })
-    expect(withWall).not.toContain('#09090b')
+    expect(withWall).not.toContain('#FFFFFF')
     // The jambs still span the wall thickness.
     expect(count(withWall, '<line')).toBe(2)
   })
 
   it('keeps the gap-eraser line for thin walls and for a ghost preview', () => {
-    expect(shape(null)).toContain('stroke="#09090b"')
+    expect(shape(null)).toContain('stroke="#FFFFFF"')
     const ghost = renderToStaticMarkup(
       <svg><OpeningShape op={windowOp} ghost wall={{ out: { x: 0, y: -1 }, thicknessCm: 10 }} /></svg>,
     )
-    expect(ghost).toContain('stroke="#09090b"')
+    expect(ghost).toContain('stroke="#FFFFFF"')
   })
 })
 

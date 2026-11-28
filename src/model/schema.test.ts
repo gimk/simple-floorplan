@@ -215,3 +215,38 @@ describe('Room.wallKinds', () => {
     expect(withKinds('fence').ok).toBe(false)
   })
 })
+
+describe('FurnitureItem.elevationCm', () => {
+  const withElevation = (elevationCm: unknown) => {
+    const d = createDefaultProject()
+    d.artboards[0].furniture.push({
+      id: 'f1',
+      name: 'Wall Cabinet',
+      shape: 'rect',
+      xCm: 50,
+      yCm: 50,
+      widthCm: 80,
+      depthCm: 35,
+      rotationDeg: 0,
+      color: '#4b5563',
+      elevationCm: elevationCm as number,
+    })
+    return parseProjectDoc(d)
+  }
+
+  it('accepts 0, positive values up to 1000, and omitted elevationCm', () => {
+    expect(withElevation(undefined).ok).toBe(true)
+    expect(withElevation(0).ok).toBe(true)
+    const r = withElevation(140)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.doc.artboards[0].furniture[0].elevationCm).toBe(140)
+    expect(withElevation(1000).ok).toBe(true)
+  })
+
+  it('rejects negative, > 1000, and non-finite elevationCm', () => {
+    expect(withElevation(-1).ok).toBe(false)
+    expect(withElevation(1001).ok).toBe(false)
+    expect(withElevation(Number.NaN).ok).toBe(false)
+    expect(withElevation(Number.POSITIVE_INFINITY).ok).toBe(false)
+  })
+})

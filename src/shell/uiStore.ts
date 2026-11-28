@@ -79,7 +79,7 @@ export const useUi = create<UiState>((set) => ({
   pinnedTape: null,
   wallViewMode: 'cutaway',
   viewProjection: 'perspective',
-  viewBackdrop: 'dark',
+  viewBackdrop: 'light',
   viewShadows: true,
   set: (patch) => set(patch),
 }))

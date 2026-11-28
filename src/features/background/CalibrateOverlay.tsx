@@ -11,7 +11,7 @@ import { calibrateScale, pixelAtWorld } from './calibrate'
 import { computeCmPerPx } from './scale'
 import { dist } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
-import { CANVAS_SELECT_DEEP } from '../../shell/canvasTokens'
+import { CANVAS_HANDLE_FILL, CANVAS_SELECT_DEEP } from '../../shell/canvasTokens'
 
 const PAD = 8
 const FORM_W = 256
@@ -80,7 +80,7 @@ export function CalibrateOverlay() {
         onPointerUp={(e) => { e.currentTarget.releasePointerCapture?.(e.pointerId); setDrag(null) }}
         onPointerCancel={() => setDrag(null)}
       />}
-      <circle cx={p.x} cy={p.y} r={px(5)} fill={CANVAS_SELECT_DEEP} stroke="#fff" strokeWidth={px(1.5)} pointerEvents="none" />
+      <rect x={p.x - px(4)} y={p.y - px(4)} width={px(8)} height={px(8)} fill={CANVAS_SELECT_DEEP} stroke={CANVAS_HANDLE_FILL} strokeWidth={px(1)} pointerEvents="none" />
     </g>
   )
   const end = pts.length === 2 ? pts[1] : hover
@@ -104,14 +104,14 @@ export function CalibrateOverlay() {
         }}
       />
       {pts.length >= 1 && end && (
-        <line x1={pts[0].x} y1={pts[0].y} x2={end.x} y2={end.y} stroke={CANVAS_SELECT_DEEP} strokeWidth={px(2)} strokeDasharray={`${px(6)} ${px(4)}`} pointerEvents="none" />
+        <line x1={pts[0].x} y1={pts[0].y} x2={end.x} y2={end.y} stroke={CANVAS_SELECT_DEEP} strokeWidth={px(1)} strokeDasharray={`${px(6)} ${px(4)}`} pointerEvents="none" />
       )}
       {pts.map(dot)}
       {pts.length === 2 && createPortal(
         <form
           ref={formRef}
           data-testid="calibrate-form"
-          className="fixed z-40 rounded-md border border-white/20 bg-surface-2 p-2 text-xs text-slate-100 shadow-lg"
+          className="glass-hud fixed z-40 rounded-none border border-ink p-2 text-xs text-ink"
           style={{ left: formPos.left, top: formPos.top, width: FORM_W }}
           onPointerDown={(e) => e.stopPropagation()}
           onSubmit={(e) => { e.preventDefault(); submit() }}
@@ -123,18 +123,18 @@ export function CalibrateOverlay() {
               aria-label="Real distance in cm"
               value={text}
               onChange={(e) => { setText(e.target.value); setError(null) }}
-              className={`mt-1 h-8 w-full rounded border bg-transparent px-2 text-sm ${error ? 'border-red-500' : 'border-white/20'}`}
+              className={`mt-1 h-8 w-full rounded-none border bg-paper px-2 font-mono text-sm text-ink ${error ? 'border-danger' : 'border-ink'}`}
             />
           </label>
-          <p data-testid="calibrate-scale" className="mt-1 text-slate-400">
+          <p data-testid="calibrate-scale" className="mt-1 font-mono text-ink-3">
             Measured {Math.round(measuredPx * 10) / 10} px
             {liveScale !== null && <> · = {liveScale.toFixed(2)} cm/px</>}
           </p>
-          {error && <p role="alert" className="mt-1 text-red-400">{error}</p>}
+          {error && <p role="alert" className="mt-1 text-danger">{error}</p>}
           <div className="mt-2 flex gap-2">
-            <button type="submit" className="rounded bg-orange-700 px-2 py-1 text-white">Apply</button>
-            <button type="button" className="rounded border border-white/20 px-2 py-1" onClick={() => { setPts([]); setText(''); setError(null) }}>Redo</button>
-            <button type="button" className="rounded border border-white/20 px-2 py-1" onClick={finish}>Cancel</button>
+            <button type="submit" className="flex min-h-8 items-center justify-center rounded-none border border-accent bg-accent px-2 text-center leading-none text-white pointer-coarse:min-h-11">Apply</button>
+            <button type="button" className="flex min-h-8 items-center justify-center rounded-none border border-ink px-2 text-center leading-none pointer-coarse:min-h-11" onClick={() => { setPts([]); setText(''); setError(null) }}>Redo</button>
+            <button type="button" className="flex min-h-8 items-center justify-center rounded-none border border-ink px-2 text-center leading-none pointer-coarse:min-h-11" onClick={finish}>Cancel</button>
           </div>
         </form>,
         document.body,

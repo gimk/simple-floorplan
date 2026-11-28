@@ -1,26 +1,55 @@
 // Backdrops of the 3D Views mode. Imported ONLY by View3D.tsx so that 'three' stays in the lazy 3D chunk.
-// 'dark' / 'light': solid colour + studio lights. 'daylight' / 'city': a procedural equirectangular panorama
-// used as scene.background and, pre-filtered by PMREMGenerator, as scene.environment (image-based lighting).
+// 'light' (default) is the Béton & Verre concrete studio: one seamless vertical cyclorama
+// (#F3F4F4 -> #E2E4E5 at the horizon, floor plane #ECEDEE) under one warm key light.
+// 'dark' is kept for older saves and stays a flat dark room with its original studio lights.
+// 'daylight' / 'city': a procedural equirectangular panorama used as scene.background and, pre-filtered by
+// PMREMGenerator, as scene.environment (image-based lighting).
 // No fog, no sky dome mesh, no ground mesh, no 3D city meshes: everything is painted into one canvas texture.
 import * as THREE from 'three'
 import type { ViewBackdrop } from '../../shell/uiStore'
+import { DARK_ROOM, STUDIO_FLOOR, STUDIO_HORIZON, STUDIO_TOP } from './backdropStudio'
 
 const TEX_W = 2048
 const TEX_H = 1024
+/** Vertical resolution of the studio cyclorama: the only axis that carries the gradient. */
+const STUDIO_TEX_H = 512
 
-const SOLID = { dark: '#12161b', light: '#f4f5f7' } as const
-
-/** Page colour shown behind the canvas (before WebGL paints). */
-export function backdropCssColor(b: ViewBackdrop): string {
-  if (b === 'dark' || b === 'light') return SOLID[b]
-  return b === 'daylight' ? '#8fc4ee' : '#b9cfe3'
+/** Seamless vertical cyclorama: concrete gradient up to the horizon, then the floor plane. */
+function makeStudioTexture(): THREE.CanvasTexture | null {
+  const cv = document.createElement('canvas')
+  cv.width = 4
+  cv.height = STUDIO_TEX_H
+  const ctx = cv.getContext('2d')
+  if (!ctx) return null
+  const mid = STUDIO_TEX_H / 2
+  const sky = ctx.createLinearGradient(0, 0, 0, mid)
+  sky.addColorStop(0, STUDIO_TOP)
+  sky.addColorStop(1, STUDIO_HORIZON)
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, cv.width, mid)
+  // The horizon itself is the studio floor turning away: blend into it over ~1/10 of the half sphere,
+  // so the eye finds no line where the wall meets the ground.
+  const floor = ctx.createLinearGradient(0, mid, 0, STUDIO_TEX_H)
+  floor.addColorStop(0, STUDIO_HORIZON)
+  floor.addColorStop(0.18, STUDIO_FLOOR)
+  floor.addColorStop(1, STUDIO_FLOOR)
+  ctx.fillStyle = floor
+  ctx.fillRect(0, mid, cv.width, STUDIO_TEX_H - mid)
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.mapping = THREE.EquirectangularReflectionMapping
+  tex.needsUpdate = true
+  return tex
 }
 
 /** Lights that the backdrop re-tunes. */
 export type BackdropLights = { hemi: THREE.HemisphereLight; sun: THREE.DirectionalLight; fill: THREE.DirectionalLight }
 
 type LightPreset = { hemi: number; hemiSky: number; hemiGround: number; sun: number; sunColor: number; fill: number }
-const STUDIO: LightPreset = { hemi: 1.0, hemiSky: 0xffffff, hemiGround: 0x8890a0, sun: 1.5, sunColor: 0xffffff, fill: 0.4 }
+/** Light concrete studio: one warm key (#FFF4E6, 2.4) and a neutral hemisphere fill (#FFFFFF / #C9CED2). */
+const STUDIO: LightPreset = { hemi: 1.15, hemiSky: 0xffffff, hemiGround: 0xc9ced2, sun: 2.4, sunColor: 0xfff4e6, fill: 0.35 }
+/** The legacy dark backdrop keeps the neutral studio lights it was tuned with. */
+const DARK_STUDIO: LightPreset = { hemi: 1.0, hemiSky: 0xffffff, hemiGround: 0x8890a0, sun: 1.5, sunColor: 0xffffff, fill: 0.4 }
 const DAYLIGHT: LightPreset = { hemi: 0.35, hemiSky: 0xcfe6ff, hemiGround: 0xb59f80, sun: 1.7, sunColor: 0xfff1d8, fill: 0.15 }
 const CITY: LightPreset = { hemi: 0.4, hemiSky: 0xd6e4f2, hemiGround: 0x9a9aa0, sun: 1.6, sunColor: 0xfff4e4, fill: 0.2 }
 
@@ -243,7 +272,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
   let pmrem: THREE.PMREMGenerator | null = null
   let bgTex: THREE.CanvasTexture | null = null
   let envRT: THREE.WebGLRenderTarget | null = null
-  let current: ViewBackdrop = 'dark'
+  let current: ViewBackdrop = 'light'
 
   const releaseMaps = () => {
     bgTex?.dispose()
@@ -270,9 +299,24 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
     })
   }
 
-  const solid = (kind: 'dark' | 'light') => {
+  /** Legacy dark backdrop: a flat colour room with the neutral lights it was designed with. */
+  const darkRoom = () => {
     releaseMaps()
-    scene.background = new THREE.Color(SOLID[kind])
+    scene.background = new THREE.Color(DARK_ROOM)
+    scene.environment = null
+    scene.backgroundBlurriness = 0
+    scene.environmentIntensity = 1
+    tune(DARK_STUDIO)
+  }
+
+  /** Béton & Verre studio: the concrete cyclorama behind the model, lit by one warm key. */
+  const studio = () => {
+    releaseMaps()
+    const tex = makeStudioTexture()
+    if (tex) {
+      bgTex = tex
+      scene.background = tex
+    } else scene.background = new THREE.Color(STUDIO_FLOOR)
     scene.environment = null
     scene.backgroundBlurriness = 0
     scene.environmentIntensity = 1
@@ -283,14 +327,19 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
     apply(kind) {
       current = kind
       scene.fog = null
-      if (kind === 'dark' || kind === 'light') {
-        solid(kind)
+      if (kind === 'light') {
+        studio()
+        material()
+        return
+      }
+      if (kind === 'dark') {
+        darkRoom()
         material()
         return
       }
       const sunDir = lights.sun.position.clone().sub(lights.sun.target.position).normalize()
       const tex = makePanorama(kind, sunDir)
-      if (!tex) { solid('light'); material(); return }
+      if (!tex) { studio(); material(); return }
       releaseMaps()
       bgTex = tex
       if (!pmrem) pmrem = new THREE.PMREMGenerator(renderer)

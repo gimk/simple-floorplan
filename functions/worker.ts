@@ -520,6 +520,7 @@ const PROJECT_DOC_DEFS = {
       rotationDeg: { type: 'number' },
       color: { type: 'string' },
       heightCm: { type: 'number', exclusiveMinimum: 0 },
+      elevationCm: { type: 'number', minimum: 0, maximum: 1000, description: 'Height of the item bottom above the floor, in cm. Omitted = 0.' },
       showDirection: { type: 'boolean', description: 'Draw a front-direction arrow near the local -Y edge.' },
       cornerRadiusCm: { type: 'number', minimum: 0, description: 'Border radius of a rect item, for all 4 corners. Ignored for circle.' },
       cornerRadiiCm: {

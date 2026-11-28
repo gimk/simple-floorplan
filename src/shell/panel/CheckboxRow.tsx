@@ -21,7 +21,7 @@ export function CheckboxRow({ label, checked, onChange, id, name, disabled, desc
   const inputId = id ?? auto
   return (
     <div className={className}>
-      <label htmlFor={inputId} className="relative flex min-h-9 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+      <label htmlFor={inputId} className="relative flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink pointer-coarse:min-h-11">
         <input
           id={inputId}
           name={name}
@@ -29,7 +29,7 @@ export function CheckboxRow({ label, checked, onChange, id, name, disabled, desc
           checked={checked}
           disabled={disabled}
           onChange={(e) => onChange(e.target.checked)}
-          className="h-4 w-4 shrink-0 cursor-pointer accent-orange-700 disabled:cursor-not-allowed pointer-coarse:h-5 pointer-coarse:w-5"
+          className="h-4 w-4 shrink-0 cursor-pointer rounded-none accent-ink disabled:cursor-not-allowed pointer-coarse:h-5 pointer-coarse:w-5"
         />
         <span className="min-w-0">{label}</span>
       </label>
@@ -46,7 +46,7 @@ export function SwitchRow({ label, checked, onChange, id, name, disabled, descri
   const inputId = id ?? auto
   return (
     <div className={className}>
-      <label htmlFor={inputId} className="relative flex min-h-9 cursor-pointer items-center gap-2 text-sm pointer-coarse:min-h-11">
+      <label htmlFor={inputId} className="relative flex min-h-8 cursor-pointer items-center gap-2 text-sm text-ink pointer-coarse:min-h-11">
         <input
           id={inputId}
           name={name}
@@ -60,11 +60,11 @@ export function SwitchRow({ label, checked, onChange, id, name, disabled, descri
         />
         <span
           aria-hidden="true"
-          className="relative h-5 w-9 shrink-0 rounded-full bg-black/30 transition-colors peer-checked:bg-orange-700 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-orange-500 peer-disabled:opacity-50 dark:bg-white/35 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:after:translate-x-4"
+          className="relative h-3.5 w-7 shrink-0 rounded-none border border-ink bg-paper peer-checked:bg-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:opacity-50 after:absolute after:left-px after:top-px after:h-2.5 after:w-2.5 after:rounded-none after:bg-ink after:content-[''] peer-checked:after:translate-x-3.5 peer-checked:after:bg-paper"
         />
         <span className="min-w-0">{label}</span>
       </label>
-      {description && <p className={`mt-0.5 pl-11 ${MUTED}`}>{description}</p>}
+      {description && <p className={`mt-0.5 pl-9 ${MUTED}`}>{description}</p>}
     </div>
   )
 }

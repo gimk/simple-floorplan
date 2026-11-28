@@ -56,7 +56,7 @@ export function Segmented({ options, value, onChange, ariaLabel, disabled, class
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className={`flex overflow-hidden rounded-md border border-white/30 ${className ?? ''}`}
+      className={`flex divide-x divide-rule rounded-none border border-rule ${className ?? ''}`}
     >
       {options.map((o) => {
         const active = o.value === value
@@ -70,11 +70,11 @@ export function Segmented({ options, value, onChange, ariaLabel, disabled, class
             tabIndex={o.value === checked ? 0 : -1}
             disabled={disabled || o.disabled}
             onClick={() => onChange(o.value)}
-            className={`min-h-9 min-w-0 flex-1 truncate text-center pointer-coarse:min-h-11 ${
+            className={`flex min-h-8 min-w-0 flex-1 items-center justify-center rounded-none border-t-2 text-center leading-none pointer-coarse:min-h-11 ${
               size === 'sm' ? 'px-1 text-xs' : 'px-2 text-sm'
-            } ${active ? 'bg-orange-700 font-medium text-white' : 'hover:bg-white/10 disabled:opacity-50'}`}
+            } ${active ? 'border-t-accent bg-ink font-medium text-paper' : 'border-t-transparent bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press disabled:opacity-50'}`}
           >
-            {o.label}
+            <span className="min-w-0 truncate">{o.label}</span>
           </button>
         )
       })}

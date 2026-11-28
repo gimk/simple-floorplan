@@ -5,7 +5,7 @@ import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { useDoc } from '../../model/store'
-import type { ViewProjection } from '../../model/types'
+import type { Selection, ViewProjection } from '../../model/types'
 import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { DEFAULT_WALL_OUTER_COLOR, buildScene, clipSpanToHeight, computeWallTargetHeights, wallPieceFootprint, wallSideOffsets } from './buildScene'
@@ -13,9 +13,11 @@ import type { FloorMeshData, Pt, SceneData, WallPieceData, WallSegmentData } fro
 import type { FurniturePartData } from './furnitureSolids'
 import { PRESET_FOV, computePresetPose } from './cameraPresets'
 import type { CameraSnapshot, View3DHandle } from './cameraPresets'
-import { backdropCssColor, createBackdropController } from './backdrops'
+import { createBackdropController } from './backdrops'
+import { backdropCssColor, resolveBackdrop } from './backdropStudio'
 import type { BackdropController } from './backdrops'
 import { FLOOR_TILE_CM, floorBaseColor, disposeAll, getFloorTexture } from './floorTextures'
+import { selectionKeys } from './selectionTargets'
 
 const FOV = PRESET_FOV
 const FLY_MS = 450
@@ -27,7 +29,12 @@ const START_ELEV = (88 * Math.PI) / 180
 const AZIMUTH = 0.55
 const MIN_SCALE = 0.001
 const THRESHOLD_Y = 0.05
-const EDGE_OPACITY = 0.2
+const EDGE_OPACITY = 0.16
+// Béton & Verre 3D studio (DESIGN.md, "3D studio"). Ink poche at the cutaway top edge, glass, leaves
+// and the one signal accent; nothing glows, so the selection material carries no emissive.
+const INK = 0x17191b
+const GLASS = 0xbfd3da
+const SIGNAL = 0xd93a12
 const THUMB_WIDTH = 320
 const THUMB_HEIGHT = 180
 
@@ -37,7 +44,12 @@ const range = (ms: number, from: number, to: number) => easeOut((ms - from) / (t
 /** A running camera flight: eased from one pose to another (ortho also eases the visible half-height). */
 type Flight = { t0: number; fromPos: THREE.Vector3; toPos: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; fromVis: number; toVis: number }
 
-type Api = { setProjection: (p: ViewProjection) => void; setBackdrop: (b: ViewBackdrop) => void; setShadows: (on: boolean) => void }
+type Api = {
+  setProjection: (p: ViewProjection) => void
+  setBackdrop: (b: ViewBackdrop) => void
+  setShadows: (on: boolean) => void
+  setSelection: (s: Selection) => void
+}
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
 /** Floor-plane outline of a floor or threshold as a Shape in (x, -z), so rotateX(-PI/2) lays it on XZ facing +Y. */
@@ -187,9 +199,41 @@ function wallPieceGeometry(
   return geo
 }
 
+/**
+ * The horizontal segments at the top of an edge outline: the cut edge of a cutaway wall.
+ * Drawn as a solid ink line over the wall, so the 3D cut echoes the ink poche of the 2D plan.
+ * Null when the geometry has no horizontal top segment.
+ */
+function topEdgeGeometry(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  const edges = new THREE.EdgesGeometry(g, 1)
+  const src = edges.getAttribute('position')
+  const top: number[] = []
+  let maxY = -Infinity
+  for (let i = 0; i < src.count; i++) maxY = Math.max(maxY, src.getY(i))
+  for (let i = 0; i + 1 < src.count; i += 2) {
+    if (src.getY(i) >= maxY - 1e-3 && src.getY(i + 1) >= maxY - 1e-3) {
+      top.push(src.getX(i), src.getY(i), src.getZ(i), src.getX(i + 1), src.getY(i + 1), src.getZ(i + 1))
+    }
+  }
+  edges.dispose()
+  if (top.length === 0) return null
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.Float32BufferAttribute(top, 3))
+  return out
+}
+
 /** A wall solid or glass pane that is clipped (not squashed) to the current wall height. */
 type ClipPart = { meshes: THREE.Object3D[]; y0: number; y1: number }
-type WallEntry = { group: THREE.Group; data: WallSegmentData; parts: ClipPart[]; ratio: number }
+/** One painted wall solid plus the three materials it had before a selection repaint. */
+type PaintedMesh = { mesh: THREE.Mesh; mats: THREE.Material[] }
+type WallEntry = {
+  group: THREE.Group
+  data: WallSegmentData
+  parts: ClipPart[]
+  ratio: number
+  /** The wall solids that the selection can repaint (never the frames, glass or ink top lines). */
+  painted: PaintedMesh[]
+}
 
 // Fence (balcony railing) sizes in cm: a top handrail, a bottom rail, end posts and thin balusters.
 const FENCE_TOP_RAIL_H = 4
@@ -214,6 +258,18 @@ function applyWallHeight(part: ClipPart, height: number) {
 }
 type PostEntry = { group: THREE.Group; wallIds: [string, string] }
 
+/** Material options for a solid or glowing furniture part (translucent glass uses `glassMat`). */
+export function furniturePartMaterialOptions(
+  p: Pick<FurniturePartData, 'color' | 'emissive'>,
+): THREE.MeshStandardMaterialParameters {
+  return p.emissive
+    ? { emissive: p.color, emissiveIntensity: 0.9, roughness: 0.4 }
+    : { roughness: 0.7 }
+}
+
+/** One furniture item: its pivot group, its id and the solid parts the selection can repaint. */
+type FurnitureEntry = { id: string; group: THREE.Group; painted: { mesh: THREE.Mesh; mat: THREE.Material }[] }
+
 type Built = {
   scene: THREE.Scene
   sun: THREE.DirectionalLight
@@ -222,6 +278,11 @@ type Built = {
   walls: WallEntry[]
   posts: PostEntry[]
   furniture: THREE.Group[]
+  /** Same items as `furniture`, with the data the selection needs. */
+  furnitureEntries: FurnitureEntry[]
+  /** Vermilion materials of the selection (disposed with the scene). */
+  selWallMats: THREE.Material[]
+  selFurnMat: THREE.Material
   dispose: () => void
 }
 
@@ -231,9 +292,9 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
 
   // Lights.
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x8890a0, 1.0)
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xc9ced2, 1.15)
   scene.add(hemi)
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5)
+  const sun = new THREE.DirectionalLight(0xfff4e6, 2.4)
   sun.position.set(b.centerX + R * 0.8, R * 1.8, b.centerZ + R * 0.5)
   sun.target.position.set(b.centerX, 0, b.centerZ)
   sun.castShadow = shadows
@@ -245,8 +306,9 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.6
+  sun.shadow.radius = 3
   scene.add(sun, sun.target)
-  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.4)
+  const fill = new THREE.DirectionalLight(0xdfe8ff, 0.35)
   fill.position.set(b.centerX - R, R * 0.8, b.centerZ - R * 0.6)
   fill.target.position.set(b.centerX, 0, b.centerZ)
   scene.add(fill, fill.target)
@@ -259,10 +321,16 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
   }
   const std = (color: string, extra: THREE.MeshStandardMaterialParameters = {}) =>
     mat(`std|${color}|${JSON.stringify(extra)}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...extra }))
-  const edgeMat = mat('edge', () => new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: EDGE_OPACITY }))
+  const edgeMat = mat('edge', () => new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: EDGE_OPACITY }))
+  // Ink poche of the 2D plan: the cut top of a cutaway wall is a solid ink line.
+  const inkMat = mat('edge-ink', () => new THREE.LineBasicMaterial({ color: INK }))
   const glassMat = mat('glass', () => new THREE.MeshStandardMaterial({
-    color: 0x9fd3ff, transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.1, depthWrite: false,
+    color: GLASS, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0, depthWrite: false,
   }))
+  // Vermilion marks the selection, matte: no emissive, no glow, no outline halo.
+  const selWallMat = mat('sel-wall', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.95, metalness: 0 }))
+  const selFurnMat = mat('sel-furn', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.7, metalness: 0 }))
+  const selWallMats = [selWallMat, selWallMat, selWallMat]
   const geometries: THREE.BufferGeometry[] = []
   const geo = <T extends THREE.BufferGeometry>(g: T): T => { geometries.push(g); return g }
 
@@ -300,10 +368,13 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
     const zc = (s * (o0 + o1)) / 2
     // Push wall faces back a little so the edge lines never z-fight with them.
     const pushBack = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }
-    const inner = std(w.innerColor, pushBack), outer = std(w.outerColor, pushBack)
+    // Matte concrete (roughness 0.95): the studio has no reflection, only a soft diffuse falloff.
+    const concrete = { ...pushBack, roughness: 0.95 }
+    const inner = std(w.innerColor, concrete), outer = std(w.outerColor, concrete)
     // Face away from the room: the paint of the room on the other side of a shared wall, else the outer paint.
-    const opposite = w.oppositeColor ? std(w.oppositeColor, pushBack) : outer
+    const opposite = w.oppositeColor ? std(w.oppositeColor, concrete) : outer
     const parts: ClipPart[] = []
+    const painted: PaintedMesh[] = []
     const mats = [outer, inner, opposite]
     // A fence bar (rail, post or baluster): a small box centred at (x, y) that clips on its own span.
     const bar = (bw: number, bh: number, bd: number, x: number, y: number, m: THREE.Material) => {
@@ -316,7 +387,7 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
     }
     if (w.kind === 'fence') {
       // Balcony railing: a handrail, a bottom rail, end posts and thin balusters, no solid slab.
-      const railMat = std(w.innerColor, pushBack)
+      const railMat = std(w.innerColor, concrete)
       const railDepth = Math.min(12, Math.max(3, w.thicknessCm * 1.5))
       const dirX = w.lengthCm > 1e-6 ? dx / w.lengthCm : 1
       const dirZ = w.lengthCm > 1e-6 ? dz / w.lengthCm : 0
@@ -369,7 +440,17 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
         const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g)), edgeMat)
         lines.position.copy(mesh.position)
         group.add(lines)
-        parts.push({ meshes: [mesh, lines], y0: p.y0, y1: p.y1 })
+        const meshes: THREE.Object3D[] = [mesh, lines]
+        // Ink poche on the cutaway top edge: a solid ink line over the soft outline.
+        const topGeo = topEdgeGeometry(g)
+        if (topGeo) {
+          const ink = new THREE.LineSegments(geo(topGeo), inkMat)
+          ink.position.copy(mesh.position)
+          group.add(ink)
+          meshes.push(ink)
+        }
+        painted.push({ mesh, mats })
+        parts.push({ meshes, y0: p.y0, y1: p.y1 })
       }
     }
     // Window and door models (frames, glass, leaves, handles, sliding panels). Each part clips to the wall height
@@ -394,7 +475,7 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
         parts.push({ meshes, y0: p.y0, y1: p.y1 })
       }
     }
-    const entry: WallEntry = { group, data: w, parts, ratio: MIN_SCALE }
+    const entry: WallEntry = { group, data: w, parts, ratio: MIN_SCALE, painted }
     for (const part of parts) applyWallHeight(part, MIN_SCALE * w.heightCm)
     scene.add(group)
     walls.push(entry)
@@ -418,17 +499,23 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
 
   // Furniture: a pivot group on the floor; each part mesh sits at its item-local position.
   const furniture: THREE.Group[] = []
+  const furnitureEntries: FurnitureEntry[] = []
   for (const f of data.furniture) {
     const group = new THREE.Group()
     group.position.set(f.x, 0, f.z)
     group.rotation.y = f.rotationY
+    const painted: FurnitureEntry['painted'] = []
     for (const p of f.parts) {
       const g = geo(partGeometry(p))
-      const mesh = new THREE.Mesh(g, p.translucent ? glassMat : std(p.color, { roughness: 0.7 }))
+      const partMat = p.translucent
+        ? glassMat
+        : std(p.color, furniturePartMaterialOptions(p))
+      const mesh = new THREE.Mesh(g, partMat)
       mesh.position.set(p.cx, p.cy, p.cz)
-      mesh.castShadow = !p.translucent
-      mesh.receiveShadow = true
+      mesh.castShadow = !p.translucent && !p.emissive
+      mesh.receiveShadow = !p.emissive
       group.add(mesh)
+      if (!p.translucent) painted.push({ mesh, mat: partMat })
       // Blueprint look: an edge outline on every part.
       const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g, 30)), edgeMat)
       lines.position.copy(mesh.position)
@@ -437,10 +524,11 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
     group.scale.y = MIN_SCALE
     scene.add(group)
     furniture.push(group)
+    furnitureEntries.push({ id: f.id, group, painted })
   }
 
   return {
-    scene, sun, hemi, fill, walls, posts, furniture,
+    scene, sun, hemi, fill, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -458,6 +546,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const viewProjection = useUi((s) => s.viewProjection)
   const viewBackdrop = useUi((s) => s.viewBackdrop)
   const viewShadows = useUi((s) => s.viewShadows)
+  const selection = useUi((s) => s.selection)
 
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
@@ -468,8 +557,11 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const apiRef = useRef<Api | null>(null)
   const wallModeRef = useRef(wallViewMode)
   const projectionRef = useRef(viewProjection)
-  const backdropRef = useRef(viewBackdrop)
+  // Legacy 'dark' resolves to the light concrete studio: the studio is the only studio the UI offers.
+  const backdrop = resolveBackdrop(viewBackdrop)
+  const backdropRef = useRef(backdrop)
   const shadowsRef = useRef(viewShadows)
+  const selectionRef = useRef(selection)
   const savedCamera = useRef<SavedCamera | null>(null)
 
   useEffect(() => { wallModeRef.current = wallViewMode }, [wallViewMode])
@@ -478,9 +570,15 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     apiRef.current?.setProjection(viewProjection)
   }, [viewProjection])
   useEffect(() => {
-    backdropRef.current = viewBackdrop
-    apiRef.current?.setBackdrop(viewBackdrop)
-  }, [viewBackdrop])
+    backdropRef.current = backdrop
+    apiRef.current?.setBackdrop(backdrop)
+  }, [backdrop])
+
+  // The 2D selection paints the matching 3D bodies in vermilion (no renderer rebuild).
+  useEffect(() => {
+    selectionRef.current = selection
+    apiRef.current?.setSelection(selection)
+  }, [selection])
 
   // Shadows toggle live: no renderer rebuild, only the shadow flags and a material recompile.
   useEffect(() => {
@@ -626,7 +724,23 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         else if (m) m.needsUpdate = true
       })
     }
-    apiRef.current = { setProjection, setBackdrop, setShadows }
+    /**
+     * Paint the selected walls and furniture in vermilion, everything else in its own material.
+     * Matte, no emissive and no outline: Beton & Verre never glows.
+     */
+    const setSelection = (sel: Selection) => {
+      const keys = selectionKeys(sel, artboardId)
+      for (const w of built.walls) {
+        const hit = keys.walls.has(w.data.id) || keys.rooms.has(w.data.roomId)
+        for (const p of w.painted) p.mesh.material = hit ? built.selWallMats : p.mats
+      }
+      for (const f of built.furnitureEntries) {
+        const hit = keys.furniture.has(f.id)
+        for (const p of f.painted) p.mesh.material = hit ? built.selFurnMat : p.mat
+      }
+    }
+    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection }
+    setSelection(selectionRef.current)
     const half = Math.tan((FOV * Math.PI) / 360)
 
     /** Set the height of every wall (and the corner posts that follow them) from a ratio per wall. */
@@ -873,15 +987,15 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       ref={containerRef}
       data-testid="views-3d-canvas"
       className="absolute inset-0 overflow-hidden"
-      style={{ background: backdropCssColor(viewBackdrop), touchAction: 'none' }}
+      style={{ background: backdropCssColor(backdrop), touchAction: 'none' }}
     >
       {contextLost && !webglFailed && (
-        <div data-testid="views-3d-contextlost" role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-slate-400">
+        <div data-testid="views-3d-contextlost" role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-ink-3">
           The 3D view paused because the graphics context was lost. It resumes on its own.
         </div>
       )}
       {webglFailed && (
-        <div data-testid="views-3d-nowebgl" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-slate-400">
+        <div data-testid="views-3d-nowebgl" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-ink-3">
           The 3D view needs WebGL, which is not available in this browser.
         </div>
       )}

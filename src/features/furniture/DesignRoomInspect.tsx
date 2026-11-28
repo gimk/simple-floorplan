@@ -2,7 +2,8 @@
 // the name, the measured area, the floor colour of the room, and the furniture that sits in it
 // (front-most first, with the two stack steps). The geometry of the room is read-only here: walls
 // and dimensions belong to Plan mode.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Units: cm, m².
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
+// sidebar primitives in src/shell/panel. Units: cm, m².
 import { useId, useState } from 'react'
 import { Armchair, ChevronDown, ChevronUp, PaintBucket, Paintbrush, Plus, Square } from 'lucide-react'
 import { pointInPolygon } from '../../model/geometry'
@@ -25,7 +26,7 @@ export type DesignRoomInspectProps = {
   roomId: string
 }
 
-/** One floor swatch: the colour circle, or a diagonal slash when the room has no fill. */
+/** One floor swatch: the colour square, or a diagonal slash when the room has no fill. */
 export function FloorSwatch({
   label,
   color,
@@ -45,16 +46,12 @@ export function FloorSwatch({
       title={color ? label : `${label} — no fill`}
       onClick={onPick}
       style={color ? { backgroundColor: color } : undefined}
-      className={`relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-black/20 pointer-coarse:h-10 pointer-coarse:w-10 dark:border-white/25 ${
-        color ? '' : 'bg-slate-200 dark:bg-slate-800'
-      } ${
-        active
-          ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-white dark:ring-orange-400 dark:ring-offset-[#161b21]'
-          : 'hover:opacity-80'
-      }`}
+      className={`relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-none border border-rule pointer-coarse:h-11 pointer-coarse:w-11 ${
+        color ? '' : 'bg-slab-inset'
+      } ${active ? 'outline outline-2 outline-offset-1 outline-ink' : 'hover:border-ink'}`}
     >
       {!color && (
-        <svg viewBox="0 0 32 32" aria-hidden="true" className="h-full w-full text-slate-500 dark:text-slate-400">
+        <svg viewBox="0 0 32 32" aria-hidden="true" className="h-full w-full text-ink-4">
           <line x1="6" y1="26" x2="26" y2="6" stroke="currentColor" strokeWidth="2" />
         </svg>
       )}
@@ -130,7 +127,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
 
   return (
     <>
-      <PanelSection title="Room" icon={<Square size={14} aria-hidden="true" />}>
+      <PanelSection title="Room" icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <BackLink
           name={artboard.name.trim() === '' ? 'Untitled artboard' : artboard.name}
           onClick={() => selectArtboard(artboard.id)}
@@ -147,7 +144,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
         </FieldRow>
 
         <FieldRow label="Area">
-          <span className="font-mono text-sm tabular-nums text-slate-900 dark:text-slate-100">
+          <span className="font-mono text-sm tabular-nums text-ink">
             {`${formatM2(roomAreaM2(room))} m²`}
           </span>
         </FieldRow>
@@ -162,7 +159,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
         </button>
       </PanelSection>
 
-      <PanelSection title="Floor color" icon={<PaintBucket size={14} aria-hidden="true" />}>
+      <PanelSection title="Floor color" icon={<PaintBucket size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-5 gap-2" role="group" aria-label="Floor color">
           {FLOOR_SWATCHES.map((swatch) => {
             const active =
@@ -190,10 +187,10 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                 type="button"
                 aria-pressed={active}
                 onClick={() => setRoomFloorPattern(artboard.id, room.id, p.id)}
-                className={`min-h-7 rounded-full border px-2 text-xs font-medium pointer-coarse:min-h-10 ${
+                className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-2 text-center leading-none text-xs font-medium pointer-coarse:min-h-11 ${
                   active
-                    ? 'border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-300'
-                    : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                    ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
+                    : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
                 }`}
               >
                 {p.label}
@@ -222,10 +219,10 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                     type="button"
                     aria-pressed={active}
                     onClick={() => setRoomFloorPatternAngle(artboard.id, room.id, a)}
-                    className={`min-h-7 rounded-full border px-1 text-xs font-medium pointer-coarse:min-h-10 ${
+                    className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-1 text-center leading-none font-mono text-xs font-medium tabular-nums pointer-coarse:min-h-11 ${
                       active
-                        ? 'border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-300'
-                        : 'border-black/15 text-slate-700 hover:bg-black/5 dark:border-white/20 dark:text-slate-200 dark:hover:bg-white/10'
+                        ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
+                        : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
                     }`}
                   >
                     {`${a}°`}
@@ -237,7 +234,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
         )}
       </PanelSection>
 
-      <PanelSection title="Wall paint" icon={<Paintbrush size={14} aria-hidden="true" />}>
+      <PanelSection title="Wall paint" icon={<Paintbrush size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <ul className="flex flex-col gap-1" aria-label="Walls of this room">
           {roomWalls(room).map((w) => {
             const paint = room.wallColors?.[String(w.index)]
@@ -248,17 +245,20 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                   type="button"
                   aria-expanded={open}
                   onClick={() => setWallIndex(open ? null : w.index)}
-                  className={`flex min-h-9 items-center gap-2 rounded-md border px-2 py-1 text-left text-sm pointer-coarse:min-h-11 ${
-                    open ? 'border-orange-500' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/10'
+                  className={`flex min-h-8 items-center gap-2 rounded-none border px-2 py-1 text-left text-sm pointer-coarse:min-h-11 ${
+                    open ? 'border-ink bg-accent-tint' : 'border-transparent hover:bg-slab-hover active:bg-slab-press'
                   }`}
                 >
                   <span
                     aria-hidden="true"
                     style={paint ? { backgroundColor: paint } : undefined}
-                    className="h-3.5 w-3.5 shrink-0 rounded-full border border-white/25"
+                    className="h-3.5 w-3.5 shrink-0 rounded-none border border-rule"
                   />
-                  <span className="text-slate-800 dark:text-slate-100">
-                    {`Wall ${w.index + 1} · ${formatLengthCm(w.lengthCm, artboard.precisionCm)} cm`}
+                  <span className="min-w-0 truncate text-ink-2">
+                    Wall <span className="font-mono tabular-nums">{w.index + 1}</span>
+                    <span className="font-mono tabular-nums">
+                      {` · ${formatLengthCm(w.lengthCm, artboard.precisionCm)} cm`}
+                    </span>
                   </span>
                 </button>
                 {open && (
@@ -287,12 +287,12 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
         </ul>
       </PanelSection>
 
-      <PanelSection title="Furniture" icon={<Armchair size={14} aria-hidden="true" />}>
+      <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
         {listed.length === 0 ? (
           <>
             <EmptyHint>No furniture in this room yet.</EmptyHint>
             <button type="button" className={BTN} onClick={addFirstItem}>
-              <Plus size={14} aria-hidden="true" />
+              <Plus size={14} strokeWidth={1.25} aria-hidden="true" />
               Add furniture
             </button>
           </>
@@ -307,28 +307,26 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                     aria-label={`Select ${item.name}`}
                     title={`Select ${item.name}`}
                     onClick={() => selectItem(item)}
-                    className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-transparent px-2 py-1 text-left transition-colors hover:bg-black/5 pointer-coarse:min-h-11 dark:hover:bg-white/10"
+                    className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-none border border-transparent px-2 py-1 text-left hover:bg-slab-hover active:bg-slab-press pointer-coarse:min-h-11"
                   >
                     <span
                       aria-hidden="true"
                       style={{ backgroundColor: item.color }}
-                      className={`h-4 w-4 shrink-0 border border-white/25 ${
-                        item.shape === 'circle' ? 'rounded-full' : 'rounded-[4px]'
-                      }`}
+                      className="h-4 w-4 shrink-0 rounded-none border border-rule"
                     />
-                    <span className="truncate text-sm font-medium leading-tight text-slate-800 dark:text-slate-100">
+                    <span className="truncate text-sm font-medium leading-tight text-ink">
                       {item.name}
                     </span>
                   </button>
                   <IconButton
                     label={`Bring ${item.name} forward`}
-                    icon={<ChevronUp size={14} aria-hidden="true" />}
+                    icon={<ChevronUp size={14} strokeWidth={1.25} aria-hidden="true" />}
                     disabled={index === topIndex}
                     onClick={() => reorderFurniture(artboard.id, item.id, 'forward')}
                   />
                   <IconButton
                     label={`Send ${item.name} backward`}
-                    icon={<ChevronDown size={14} aria-hidden="true" />}
+                    icon={<ChevronDown size={14} strokeWidth={1.25} aria-hidden="true" />}
                     disabled={index <= 0}
                     onClick={() => reorderFurniture(artboard.id, item.id, 'backward')}
                   />

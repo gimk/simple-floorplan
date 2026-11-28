@@ -2,7 +2,8 @@
 //   - one room: breadcrumb back to the artboard, editable name, area + perimeter, the wall list
 //     with one exact-length field per wall, and Delete Room.
 //   - two or more rooms: room count, combined area, Merge Rooms and Delete Selected.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Units: cm, m, m².
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
+// sidebar primitives in src/shell/panel. Units: cm, m, m².
 import { useId } from 'react'
 import { Layers, Merge, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
@@ -88,7 +89,7 @@ function FenceBadge() {
   return (
     <span
       data-testid="wall-fence-badge"
-      className="shrink-0 rounded-full border border-slate-400/40 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-600 dark:border-slate-500/50 dark:text-slate-300"
+      className="shrink-0 rounded-none border border-rule px-1.5 py-0.5 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-3"
     >
       Fence
     </span>
@@ -124,7 +125,7 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
   return (
     <PanelSection
       title="Room"
-      icon={<Square size={14} aria-hidden="true" />}
+      icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}
       className={className}
     >
       <BackToArtboard artboard={artboard} />
@@ -173,15 +174,15 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
               {walls.map((wall) => {
                 const on = wall.index === activeWall
                 return (
-                  <li key={wall.index} className={`flex items-center gap-2 rounded-md border px-1 py-0.5 ${on ? ROW_ON : ROW_OFF}`}>
+                  <li key={wall.index} className={`flex items-center gap-2 rounded-none border px-1 py-0.5 ${on ? ROW_ON : ROW_OFF}`}>
                     <button
                       type="button"
                       aria-pressed={on}
                       aria-label={`Select wall ${wall.index + 1}`}
                       onClick={() => selectWall(artboard.id, room.id, wall.index)}
-                      className="flex min-h-9 w-14 shrink-0 items-center rounded-md px-1 text-left text-sm text-slate-800 hover:bg-black/5 dark:text-slate-100 dark:hover:bg-white/10 pointer-coarse:min-h-11"
+                      className="flex min-h-8 w-14 shrink-0 items-center rounded-none px-1 text-left text-sm text-ink hover:bg-slab-hover active:bg-slab-press pointer-coarse:min-h-11"
                     >
-                      Wall {wall.index + 1}
+                      Wall <span className="font-mono tabular-nums">{wall.index + 1}</span>
                     </button>
                     {isFenceWall(room, wall.index) && <FenceBadge />}
                     <NumberField
@@ -249,7 +250,7 @@ function MultiRoomCard({
   return (
     <PanelSection
       title="Rooms"
-      icon={<Layers size={14} aria-hidden="true" />}
+      icon={<Layers size={14} strokeWidth={1.25} aria-hidden="true" />}
       className={className}
     >
       <BackToArtboard artboard={artboard} />
@@ -268,9 +269,9 @@ function MultiRoomCard({
               type="button"
               title="Select only this room"
               onClick={() => selectRoom(artboard.id, room.id)}
-              className={`${ROW} ${ROW_OFF} flex min-h-9 w-full items-center justify-between gap-2 text-left hover:bg-black/5 dark:hover:bg-white/10 pointer-coarse:min-h-11`}
+              className={`${ROW} ${ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
             >
-              <span className="truncate text-sm text-slate-800 dark:text-slate-100">
+              <span className="truncate text-sm text-ink">
                 {room.name.trim() === '' ? 'Untitled room' : room.name}
               </span>
               <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>
@@ -288,7 +289,7 @@ function MultiRoomCard({
         disabled={!canMerge}
         title={canMerge ? 'Merge the selected rooms into one' : mergeHint}
       >
-        <Merge size={14} aria-hidden="true" />
+        <Merge size={14} strokeWidth={1.25} aria-hidden="true" />
         Merge Rooms
       </button>
       {!canMerge && <EmptyHint>{mergeHint}</EmptyHint>}

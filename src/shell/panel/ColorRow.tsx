@@ -20,7 +20,7 @@ export function ColorRow({ label, colors, value, onChange, noCustom, disabled, c
   const current = value?.toLowerCase()
   const isCustom = !!current && !colors.some((c) => c.toLowerCase() === current)
   return (
-    <div role="group" aria-label={label} className={`flex flex-wrap items-center gap-2 ${className ?? ''}`}>
+    <div role="group" aria-label={label} className={`flex flex-wrap items-center gap-1.5 ${className ?? ''}`}>
       {colors.map((c) => {
         const active = c.toLowerCase() === current
         return (
@@ -33,8 +33,8 @@ export function ColorRow({ label, colors, value, onChange, noCustom, disabled, c
             disabled={disabled}
             onClick={() => onChange(c)}
             style={{ backgroundColor: c }}
-            className={`h-7 w-7 shrink-0 rounded-full border border-black/20 disabled:opacity-50 dark:border-white/30 ${
-              active ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-white dark:ring-offset-surface-1' : ''
+            className={`h-8 w-8 shrink-0 rounded-none border border-rule disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:w-11 ${
+              active ? 'outline outline-2 outline-offset-1 outline-ink' : 'hover:border-ink'
             }`}
           />
         )
@@ -43,12 +43,12 @@ export function ColorRow({ label, colors, value, onChange, noCustom, disabled, c
         <label
           htmlFor={pickerId}
           title="Custom color"
-          className={`relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-dashed border-black/40 text-slate-600 focus-within:outline-2 focus-within:outline-orange-500 dark:border-white/40 dark:text-slate-300 ${
-            isCustom ? 'ring-2 ring-orange-500 ring-offset-2 ring-offset-white dark:ring-offset-surface-1' : ''
+          className={`relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-none border border-dashed border-rule bg-paper text-ink-2 hover:border-ink focus-within:outline-2 focus-within:outline-ink pointer-coarse:h-11 pointer-coarse:w-11 ${
+            isCustom ? 'outline outline-2 outline-offset-1 outline-ink' : ''
           }`}
           style={isCustom ? { backgroundColor: value ?? undefined } : undefined}
         >
-          {!isCustom && <Plus size={14} aria-hidden="true" />}
+          {!isCustom && <Plus size={14} strokeWidth={1.25} aria-hidden="true" />}
           <input
             id={pickerId}
             type="color"

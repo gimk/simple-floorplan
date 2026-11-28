@@ -27,7 +27,7 @@ describe('smoke', () => {
     )
     // The frame itself keeps `pointer-events="none"`, so a click inside the frame still reaches
     // the rooms and the empty background.
-    expect(html).toContain('rx="4" stroke-width="1" pointer-events="none"')
+    expect(html).toContain('stroke="#111315" stroke-width="1" pointer-events="none"')
     // Edge and corner hit zones (Plan mode, select tool).
     for (const zone of ['right', 'left', 'bottom', 'top', 'tl', 'tr', 'corner', 'bl']) {
       expect(html).toContain(`data-testid="artboard-resize-${zone}-`)

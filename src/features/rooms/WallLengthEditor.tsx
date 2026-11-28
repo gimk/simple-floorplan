@@ -86,11 +86,11 @@ export function WallLengthEditor({ artboardId, roomId, edgeIndex, clientX, clien
       role="group"
       aria-label="Wall length"
       data-testid="wall-length-editor"
-      className="fixed z-50 rounded-lg border border-white/20 bg-surface-2 px-2 py-1.5 shadow-xl"
+      className="glass-hud fixed z-50 rounded-none border border-ink px-2 py-1.5"
       style={{ left: pos.left, top: pos.top, transform: 'translateX(-50%)' }}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className="mb-1 text-xs font-semibold text-slate-200">Wall {edgeIndex + 1}</div>
+      <div className="mb-1 font-mono text-xs font-semibold uppercase text-ink">Wall {edgeIndex + 1}</div>
       <div className="flex items-center gap-1.5">
         <input
           ref={ref}
@@ -104,14 +104,14 @@ export function WallLengthEditor({ artboardId, roomId, edgeIndex, clientX, clien
             if (e.key === 'Enter') { e.preventDefault(); finish(true); ref.current?.focus() }
             else if (e.key === 'Escape') { e.preventDefault(); finish(false) }
           }}
-          className={`w-20 rounded-md border bg-white/5 px-2 py-1 text-sm text-slate-100 ${
-            error ? 'border-red-400 focus:border-red-400' : 'border-white/20 focus:border-orange-400'
+          className={`w-20 rounded-none border bg-paper px-2 py-1 font-mono text-sm text-ink ${
+            error ? 'border-danger focus:border-danger' : 'border-ink focus:border-accent'
           }`}
         />
-        <span className="text-xs text-slate-300">cm</span>
+        <span className="font-mono text-xs text-ink-3">cm</span>
       </div>
-      {error && <p role="alert" className="mt-1 text-xs text-red-400">{error}</p>}
-      <p className="mt-1 text-xs text-slate-400">Enter apply · Esc cancel</p>
+      {error && <p role="alert" className="mt-1 text-xs text-danger">{error}</p>}
+      <p className="mt-1 text-xs text-ink-3">Enter apply · Esc cancel</p>
     </div>
   )
 }

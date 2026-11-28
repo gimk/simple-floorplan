@@ -539,6 +539,23 @@ describe('duplicateFurniture', () => {
     expect(duplicateFurniture(artboardId, 'nope')).toBeNull()
     expect(duplicateFurniture('nope', id)).toBeNull()
   })
+
+  it('preserves elevationCm when duplicating', () => {
+    const artboardId = s().doc.artboards[0].id
+    const id = addFurniture(artboardId, {
+      name: 'Wall Cabinet',
+      shape: 'rect',
+      xCm: 100,
+      yCm: 100,
+      widthCm: 80,
+      depthCm: 35,
+      rotationDeg: 0,
+      color: '#4b5563',
+      elevationCm: 140,
+    })
+    const copyId = duplicateFurniture(artboardId, id)!
+    expect(s().doc.artboards[0].furniture.find((f) => f.id === copyId)?.elevationCm).toBe(140)
+  })
 })
 
 describe('Alt-drag duplicate', () => {

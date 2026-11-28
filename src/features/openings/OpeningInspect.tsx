@@ -2,7 +2,8 @@
 // breadcrumb back to the artboard, the kind (door / window / opening), the style variant, the width
 // in cm, the height and sill in cm (used by the 3D view), the hinge and swing flips (only where the
 // style has them) and Delete.
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Units: cm.
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
+// primitives in src/shell/panel. Units: cm.
 import { Copy, DoorOpen, Frame, RectangleHorizontal, RotateCcw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { openingHeightCm, openingSillCm } from '../../model/defaults'
@@ -21,7 +22,6 @@ import {
   SelectField,
   ROW,
   ROW_OFF,
-  ROW_ON,
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { selectArtboard } from '../artboards/selection'
@@ -59,9 +59,9 @@ const OPENING_COLOR_VALUES: readonly string[] = OPENING_COLORS.map((c) => c.colo
 const MIN_OPENING_HEIGHT_CM = 10
 
 const KIND_ICON: Record<OpeningKind, ReactNode> = {
-  door: <DoorOpen size={14} aria-hidden="true" />,
-  window: <Frame size={14} aria-hidden="true" />,
-  opening: <RectangleHorizontal size={14} aria-hidden="true" />,
+  door: <DoorOpen size={14} strokeWidth={1.25} aria-hidden="true" />,
+  window: <Frame size={14} strokeWidth={1.25} aria-hidden="true" />,
+  opening: <RectangleHorizontal size={14} strokeWidth={1.25} aria-hidden="true" />,
 }
 
 const KIND_OPTIONS = [
@@ -129,7 +129,9 @@ function PickButton({ label, active, onClick, hinge, swing }: { label: string; a
       title={label}
       aria-pressed={active}
       onClick={onClick}
-      className={`${ROW} flex min-h-11 items-center justify-center ${active ? `${ROW_ON} text-orange-700 dark:text-orange-300` : `${ROW_OFF} text-slate-600 hover:bg-black/5 dark:text-slate-300 dark:hover:bg-white/10`}`}
+      className={`${ROW} flex min-h-8 items-center justify-center pointer-coarse:min-h-11 ${
+        active ? 'border-accent bg-accent-tint text-accent' : `${ROW_OFF} text-ink-3 hover:text-ink-2`
+      }`}
     >
       <SwingDiagram hinge={hinge} swing={swing} />
     </button>
@@ -277,7 +279,7 @@ export function OpeningInspect({ artboardId, openingId, className }: OpeningInsp
           />
           {opening.color !== undefined && (
             <button type="button" className={BTN} onClick={() => updateOpening(artboard.id, opening.id, { color: undefined })}>
-              <RotateCcw size={14} aria-hidden="true" />
+              <RotateCcw size={14} strokeWidth={1.25} aria-hidden="true" />
               Reset to default
             </button>
           )}
@@ -381,7 +383,7 @@ export function OpeningInspect({ artboardId, openingId, className }: OpeningInsp
       )}
 
       <button type="button" className={BTN} onClick={duplicate} title={`Duplicate this ${KIND_LABEL[kind].toLowerCase()} next to the original`}>
-        <Copy size={14} aria-hidden="true" />
+        <Copy size={14} strokeWidth={1.25} aria-hidden="true" />
         Duplicate
       </button>
 

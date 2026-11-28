@@ -3,12 +3,26 @@
 import type { Artboard } from '../../model/types'
 import { renderArtboardSvg, slugFilename } from './artboardSvg'
 import type { ExportOptions } from './artboardSvg'
+import { CANVAS_PAPER } from '../../shell/canvasTokens'
 
 /** Page background of the exported picture (kept in step with the renderer). */
-const BG = '#12161b'
+const BG = CANVAS_PAPER
 
 /** PNG scale factor: 2x the SVG pixel size, so the picture stays sharp on paper and on screen. */
 const PNG_SCALE = 2
+
+/** Font faces the exported picture uses; loaded before the canvas draw so the PNG never falls back. */
+const EXPORT_FONT_FACES = ['600 13px "Archivo Variable"', '400 11px "IBM Plex Mono"', '500 11px "IBM Plex Mono"']
+
+async function loadExportFonts(): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts?.load) return
+  try {
+    await Promise.all(EXPORT_FONT_FACES.map((face) => document.fonts.load(face)))
+    await document.fonts.ready
+  } catch {
+    // A missing font only changes the look; the PNG is still built.
+  }
+}
 
 const svgBlob = (svg: string): Blob => new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
 
@@ -44,6 +58,7 @@ export async function renderArtboardPngBlob(artboard: Artboard, opts?: ExportOpt
   const { svg, widthPx, heightPx } = renderArtboardSvg(artboard, opts)
   const url = URL.createObjectURL(svgBlob(svg))
   try {
+    await loadExportFonts()
     const img = new Image()
     img.decoding = 'sync'
     await new Promise<void>((resolve, reject) => {

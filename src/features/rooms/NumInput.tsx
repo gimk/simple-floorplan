@@ -55,7 +55,7 @@ export function NumInput({ value, onCommit, testId, id, ariaLabel, unit = 'cm', 
           else if (e.key === 'Escape') { e.preventDefault(); set(null); setBad(false); ref.current?.blur() }
         }}
       />
-      {unit && <span aria-hidden="true" className="shrink-0 pr-2 text-xs text-slate-400">{unit}</span>}
+      {unit && <span aria-hidden="true" className="shrink-0 pr-2 font-mono text-xs text-ink-3">{unit}</span>}
     </div>
   )
 }

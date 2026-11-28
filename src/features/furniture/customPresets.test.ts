@@ -76,4 +76,18 @@ describe('customPresets model', () => {
     saveCustomPresets([{ ...base, id: 'custom-x', model: 'spaceship' as never }])
     expect(loadCustomPresets()).toEqual([])
   })
+
+  it('saves and loads elevationCm on a custom preset', () => {
+    const p = useCustomPresets.getState().addPreset({ ...base, elevationCm: 145 })
+    expect(p.elevationCm).toBe(145)
+    expect(loadCustomPresets()).toEqual([p])
+    expect(loadCustomPresets()[0].elevationCm).toBe(145)
+  })
+
+  it('drops a stored preset with an out-of-range elevationCm', () => {
+    saveCustomPresets([{ ...base, id: 'custom-bad', elevationCm: -5 }])
+    expect(loadCustomPresets()).toEqual([])
+    saveCustomPresets([{ ...base, id: 'custom-bad2', elevationCm: 1200 }])
+    expect(loadCustomPresets()).toEqual([])
+  })
 })

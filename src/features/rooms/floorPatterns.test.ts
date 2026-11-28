@@ -50,9 +50,9 @@ const shifted = (b: Box, dx: number, dy: number): Box => ({
 
 describe('constants', () => {
   it('has the Design and Plan floor constants', () => {
-    expect(DESIGN_FLOOR_BASE).toBe('#161b21')
-    expect(DESIGN_FLOOR_TINT_OPACITY).toBe(0.42)
-    expect(PLAN_FLOOR_OPACITY).toBe(0.28)
+    expect(DESIGN_FLOOR_BASE).toBe('#FAFAFA')
+    expect(DESIGN_FLOOR_TINT_OPACITY).toBe(0.5)
+    expect(PLAN_FLOOR_OPACITY).toBe(0.22)
   })
 })
 
@@ -155,7 +155,7 @@ describe('patternSvg', () => {
   it('works with 4 args: no transform, translucent Plan base', () => {
     const svg = patternSvg('a', 'tile', '#112233', 1)
     expect(svg).not.toContain('patternTransform')
-    expect(svg).toContain('fill="#112233" fill-opacity="0.28"')
+    expect(svg).toContain('fill="#112233" fill-opacity="0.22"')
     expect(svg).not.toContain(DESIGN_FLOOR_BASE)
   })
   it('adds patternTransform for an angle', () => {
@@ -166,7 +166,7 @@ describe('patternSvg', () => {
     const svg = patternSvg('a', 'stone', '#112233', 1, 0, { opaqueBase: true })
     expect(svg).toContain(`fill="${DESIGN_FLOOR_BASE}" />`)
     expect(svg).toContain(`fill-opacity="${DESIGN_FLOOR_TINT_OPACITY}"`)
-    expect(svg).not.toContain('fill-opacity="0.28" />')
+    expect(svg).not.toContain('fill-opacity="0.22" />')
   })
   it('isPatterned', () => {
     expect(isPatterned('solid')).toBe(false)

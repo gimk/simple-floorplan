@@ -18,9 +18,13 @@ import { pickArtboard } from '../artboards/frame'
 import { snapPoint } from './snap'
 import { wallThicknessOf } from './walls'
 import type { SnapGuide } from './snap'
-import { CANVAS_BG, CANVAS_DANGER, CANVAS_HALO, CANVAS_SELECT, CANVAS_SELECT_FILL_HOVER } from '../../shell/canvasTokens'
+import {
+  CANVAS_DANGER, CANVAS_DANGER_FILL, CANVAS_HALO, CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_SELECT, CANVAS_SELECT_FILL,
+  CANVAS_SELECT_HOVER, CANVAS_SNAP,
+} from '../../shell/canvasTokens'
 
 const ORANGE = CANVAS_SELECT
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
 export function RoomToolsOverlay() {
   const mode = useUi((s) => s.mode)
@@ -54,7 +58,7 @@ function Guides({ guides }: { guides: SnapGuide[] }) {
     <>
       {tag && (
         <text
-          x={tag.at.x + px(8)} y={tag.at.y - px(8)} fontSize={px(10)} fill="#fdba74" opacity={0.85}
+          x={tag.at.x + px(8)} y={tag.at.y - px(8)} fontSize={px(10)} fill={CANVAS_LABEL_2} fontFamily={FONT_MONO}
           stroke={CANVAS_HALO} strokeWidth={px(2.5)} paintOrder="stroke" pointerEvents="none"
         >
           {tag.text}
@@ -62,9 +66,9 @@ function Guides({ guides }: { guides: SnapGuide[] }) {
       )}
       {guides.map((g, i) =>
         g.kind === 'line' && g.b ? (
-          <line key={i} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke={ORANGE} strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} />
+          <line key={i} x1={g.a.x} y1={g.a.y} x2={g.b.x} y2={g.b.y} stroke={CANVAS_SNAP} strokeWidth={px(1)} strokeDasharray={`${px(4)} ${px(3)}`} />
         ) : (
-          <circle key={i} cx={g.a.x} cy={g.a.y} r={px(4)} fill="none" stroke={ORANGE} strokeWidth={px(1.5)} />
+          <rect key={i} x={g.a.x - px(3.5)} y={g.a.y - px(3.5)} width={px(7)} height={px(7)} fill="none" stroke={CANVAS_SNAP} strokeWidth={px(1)} />
         ),
       )}
     </>
@@ -75,7 +79,7 @@ function Tag({ x, y, text }: { x: number; y: number; text: string }) {
   const { px } = useViewport()
   return (
     <text
-      x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={px(12)} fill="#f1f5f9"
+      x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={px(12)} fill={CANVAS_LABEL} fontFamily={FONT_MONO}
       stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke" pointerEvents="none"
     >
       {text}
@@ -342,14 +346,14 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
           <polygon
             key={r.id} data-testid="cutout-target"
             points={r.vertices.map((v) => `${v.x},${v.y}`).join(' ')}
-            fill="rgba(248,113,113,0.18)" stroke="#f87171" strokeWidth={px(2)}
+            fill={CANVAS_DANGER_FILL} stroke={CANVAS_DANGER} strokeWidth={px(1)}
           />
         ))}
         {rectBox && (
           <>
             <rect
               x={rectBox.x} y={rectBox.y} width={rectBox.w} height={rectBox.h}
-              fill={tool === 'cutout' ? 'rgba(248,113,113,0.15)' : 'rgba(251,146,60,0.12)'}
+              fill={tool === 'cutout' ? CANVAS_DANGER_FILL : CANVAS_SELECT_FILL}
               stroke={color} strokeWidth={px(1)} strokeDasharray={tool === 'cutout' ? `${px(5)} ${px(3)}` : undefined}
             />
             <Tag x={rectBox.x + rectBox.w / 2} y={rectBox.y + rectBox.h + px(14)} text={`${fmtCm(rectBox.w)} × ${fmtCm(rectBox.h)} cm${tool === 'rect' ? ` · ${(rectBox.w * rectBox.h / 10000).toFixed(2).replace('.', ',')} m²` : ''}${tooSmall ? ` · min ${MIN_ROOM_SIDE_CM}` : ''}`} />
@@ -362,7 +366,12 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
               fill="none" stroke={ORANGE} strokeWidth={px(1)} strokeLinejoin="round"
             />
             {points.map((p, i) => (
-              <circle key={i} cx={p.x} cy={p.y} r={px(i === 0 && points.length >= 3 ? (nearClose ? 9 : 5) : 3)} fill={i === 0 && nearClose ? CANVAS_SELECT_FILL_HOVER : CANVAS_BG} stroke={ORANGE} strokeWidth={px(1.5)} />
+              <rect
+                key={i}
+                x={p.x - px(i === 0 && points.length >= 3 ? (nearClose ? 6 : 4) : 3)} y={p.y - px(i === 0 && points.length >= 3 ? (nearClose ? 6 : 4) : 3)}
+                width={px(2 * (i === 0 && points.length >= 3 ? (nearClose ? 6 : 4) : 3))} height={px(2 * (i === 0 && points.length >= 3 ? (nearClose ? 6 : 4) : 3))}
+                fill={i === 0 && nearClose ? CANVAS_SELECT_HOVER : CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
+              />
             ))}
             {nearClose && <Tag x={points[0].x} y={points[0].y - px(18)} text="Close" />}
             {cursor && last && seg && seg.distCm > 0.5 && (

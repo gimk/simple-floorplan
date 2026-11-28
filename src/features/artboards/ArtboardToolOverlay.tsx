@@ -92,7 +92,7 @@ function Surface() {
           />
           <text
             x={rect.x + rect.w / 2} y={rect.y + rect.h + px(14)} textAnchor="middle" dominantBaseline="central"
-            fontSize={px(12)} fill={CANVAS_LABEL} stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke"
+            fontSize={px(12)} fill={CANVAS_LABEL} fontFamily="'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace" stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke"
           >
             {`${fmtCm(rect.w)} × ${fmtCm(rect.h)} cm`}
           </text>

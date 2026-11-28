@@ -301,7 +301,7 @@ describe('OpeningShape (canvas)', () => {
   it('draws a sliding window as two staggered sashes, in the window colour', () => {
     const html = shape({ kind: 'window', variant: 'sliding', hinge: undefined, swing: undefined })
     expect(countOf(html, 'Z"')).toBe(2)
-    expect(html).toContain('stroke="#7dd3fc"')
+    expect(html).toContain('stroke="#111315"')
     // The plain window keeps its triple-line frame.
     const standard = shape({ kind: 'window', hinge: undefined, swing: undefined })
     expect(countOf(standard, 'Z"')).toBe(0)

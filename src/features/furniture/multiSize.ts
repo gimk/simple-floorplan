@@ -4,25 +4,26 @@
 // [MIN_FURNITURE_CM, MAX_FURNITURE_CM], a height is positive (or absent = the default height), and a
 // circle item stays round (widthCm === depthCm). A "mixed" field shows nothing, so the card can ask
 // for one value that then lands on every selected item. Units: cm.
-import { furnitureHeightCm } from '../../model/defaults'
+import { furnitureElevationCm, furnitureHeightCm } from '../../model/defaults'
 import type { FurnitureItem } from '../../model/types'
 import { MAX_FURNITURE_CM, MIN_FURNITURE_CM } from './geometry'
 
-/** The 3 size fields the multi card edits. */
-export type SizeField = 'width' | 'depth' | 'height'
+/** The 4 size/elevation fields the multi card edits. */
+export type SizeField = 'width' | 'depth' | 'height' | 'elevation'
 
 /** The size part of one item. A null patch means "this item already holds the wanted value". */
-export type SizePatch = Partial<Pick<FurnitureItem, 'widthCm' | 'depthCm' | 'heightCm'>>
+export type SizePatch = Partial<Pick<FurnitureItem, 'widthCm' | 'depthCm' | 'heightCm' | 'elevationCm'>>
 
 /** True when every item is a circle, so the card shows one Diameter field instead of Width + Depth. */
 export function allCircles(items: readonly Pick<FurnitureItem, 'shape'>[]): boolean {
   return items.length > 0 && items.every((f) => f.shape === 'circle')
 }
 
-/** Size of one item in one field, cm: its width, its depth, or its effective height (default 80). */
+/** Size of one item in one field, cm: its width, its depth, its effective height (default 80), or its elevation (default 0). */
 export function sizeOf(item: FurnitureItem, field: SizeField): number {
   if (field === 'width') return item.widthCm
   if (field === 'depth') return item.depthCm
+  if (field === 'elevation') return furnitureElevationCm(item)
   return furnitureHeightCm(item)
 }
 
@@ -46,9 +47,11 @@ export const clampSizeCm = (value: number): number =>
  * height is positive, and an empty height means "back to the default height".
  */
 export function isSizeValueValid(field: SizeField, value: number | null): boolean {
-  if (value === null) return field === 'height'
+  if (value === null) return field === 'height' || field === 'elevation'
   if (!Number.isFinite(value)) return false
-  return field === 'height' ? value > 0 : true
+  if (field === 'height') return value > 0
+  if (field === 'elevation') return value >= 0 && value <= 1000
+  return true
 }
 
 /**
@@ -62,6 +65,11 @@ export function sizePatch(item: FurnitureItem, field: SizeField, value: number |
   if (field === 'height') {
     if (value === null) return item.heightCm === undefined ? null : { heightCm: undefined }
     return furnitureHeightCm(item) === value ? null : { heightCm: value }
+  }
+
+  if (field === 'elevation') {
+    if (value === null) return item.elevationCm === undefined ? null : { elevationCm: undefined }
+    return furnitureElevationCm(item) === value ? null : { elevationCm: value }
   }
 
   const next = clampSizeCm(value as number)

@@ -19,12 +19,15 @@ import type { OpeningSymbolArc, OpeningSymbolPath, WallSnap } from './geometry'
 import { openingHitEndpoints, openingHitWidth } from './hit'
 import { hostWallIn } from './sync'
 
+import { CANVAS_HALO, CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_PAPER, CANVAS_SELECT, CANVAS_STROKE } from '../../shell/canvasTokens'
+
 export type { Opening }
 
-const ORANGE = '#fb923c'
-const BG = '#09090b'
-const LINE = 'rgba(241,245,249,0.95)'
-const SKY = '#7dd3fc'
+const ORANGE = CANVAS_SELECT
+/** Paper-white cut through the ink poche walls. */
+const BG = CANVAS_PAPER
+const LINE = CANVAS_STROKE
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 const DRAG_THRESHOLD_PX = 3
 const RAD = Math.PI / 180
 
@@ -76,7 +79,7 @@ function OpeningShapeImpl({ op, selected = false, ghost = false, wall = null, st
   const { px } = useViewport()
   const { start, end } = openingEndpoints(op)
   const color = selected ? ORANGE : ghost ? ORANGE : LINE
-  const line = op.kind === 'window' && !selected && !ghost ? SKY : color
+  const line = color
   const rad = (op.angleDeg * Math.PI) / 180
   const nx = -Math.sin(rad), ny = Math.cos(rad)
   const tick = px(4)
@@ -97,7 +100,7 @@ function OpeningShapeImpl({ op, selected = false, ghost = false, wall = null, st
     </>
   )
   // Thick wall: the SVG masks of RoomsLayer already cut the wall body and both room border lines out
-  // of the opening, so the page below (grid, reference images) shows through. A dark eraser line
+  // of the opening, so the page below (grid, reference images) shows through. A paper-white eraser line
   // there would paint a black bar over that page: it is only needed for thin walls. The masks work by
   // artboard, so a flush opening (effective thickness 0) on a thick-wall artboard needs no eraser.
   const eraseGap = ghost || !(strokeMasked ?? (wall !== null && wall.thicknessCm > 0))
@@ -128,12 +131,11 @@ function OpeningShapeImpl({ op, selected = false, ghost = false, wall = null, st
           fill="none"
           stroke={color}
           strokeWidth={px(1)}
-          strokeDasharray={`${px(4)} ${px(3)}`}
-          opacity={0.8}
+          opacity={0.7}
         />
       ))}
       </g>
-      {ticks(op.kind === 'window' && !selected && !ghost ? SKY : color)}
+      {ticks(color)}
     </g>
   )
 }
@@ -267,7 +269,7 @@ function OpeningsLayerImpl({ artboard }: { artboard: Artboard }) {
       if (dupId) select(dupId)
     })
   }
-  const onHandleDown = (e: ReactPointerEvent<SVGCircleElement>, op: Opening, which: 'start' | 'end') => {
+  const onHandleDown = (e: ReactPointerEvent<SVGRectElement>, op: Opening, which: 'start' | 'end') => {
     if (e.button !== 0 || !interactive) return
     start(e, (p) => {
       const cur = live(op.id)
@@ -313,14 +315,14 @@ function OpeningsLayerImpl({ artboard }: { artboard: Artboard }) {
         return (
           <g key={`h-${op.id}`}>
             {([['start', a], ['end', b]] as const).map(([which, pt]) => (
-              <circle
-                key={which} cx={pt.x} cy={pt.y} r={px(5)} fill="#12161b" stroke={ORANGE} strokeWidth={px(1.5)}
+              <rect
+                key={which} x={pt.x - px(3.5)} y={pt.y - px(3.5)} width={px(7)} height={px(7)} fill={CANVAS_HANDLE_FILL} stroke={ORANGE} strokeWidth={px(1)}
                 style={{ cursor: 'ew-resize' }} onPointerDown={(e) => onHandleDown(e, op, which)} {...gp}
               />
             ))}
             <text
-              x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill={ORANGE}
-              stroke="#12161b" strokeWidth={px(3)} paintOrder="stroke" pointerEvents="none"
+              x={lx} y={ly} textAnchor="middle" dominantBaseline="central" fontSize={px(11)} fill={CANVAS_LABEL} fontFamily={FONT_MONO}
+              stroke={CANVAS_HALO} strokeWidth={px(3)} paintOrder="stroke" pointerEvents="none"
             >
               {formatLengthCm(op.widthCm, artboard.precisionCm)} cm
             </text>

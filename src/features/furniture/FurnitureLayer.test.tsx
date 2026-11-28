@@ -51,7 +51,7 @@ const itemSelected = (html: string, id: string): boolean => {
   // before the first non-interactive element (the arrow or the label group).
   const next = html.indexOf('pointer-events="none"', start)
   const own = html.slice(start, next < 0 ? undefined : next)
-  return [...own.matchAll(/<(?:rect|ellipse|path)[^>]*>/g)].some((m) => m[0].includes('stroke="#fb923c"'))
+  return [...own.matchAll(/<(?:rect|ellipse|path)[^>]*>/g)].some((m) => m[0].includes('stroke="#D93A12"'))
 }
 
 describe('FurnitureLayer with a furniture group', () => {
@@ -145,7 +145,7 @@ describe('FurnitureLayer resize handles', () => {
     // Corners stay on top: every edge strip comes before the first white (corner) handle.
     const handles = html.slice(html.indexOf('data-testid="furniture-handles"'))
     const lastEdge = Math.max(...['-1:0', '1:0', '0:-1', '0:1'].map((k) => handles.indexOf(`data-edge-handle="${k}"`)))
-    const firstWhite = handles.indexOf('fill="#fff"')
+    const firstWhite = handles.indexOf('fill="#FFFFFF"')
     expect(lastEdge).toBeGreaterThan(-1)
     expect(firstWhite).toBeGreaterThan(-1)
     expect(lastEdge).toBeLessThan(firstWhite)
@@ -200,9 +200,9 @@ describe('FurnitureLayer resize handles', () => {
     for (const key of ['-1:0', '1:0', '0:-1', '0:1']) {
       expect(edgeTag(handles, key)).toContain('fill="transparent"')
     }
-    // 4 white corner rects + 1 white rotate circle.
-    expect(handles.match(/fill="#fff"/g)).toHaveLength(5)
-    expect(handles).toContain('<circle')
+    // 4 white corner rects + 1 white square rotate handle.
+    expect(handles.match(/fill="#FFFFFF"/g)).toHaveLength(5)
+    expect(handles).not.toContain('<circle')
   })
 })
 /** Markup of the radius handle circle of one corner. */
@@ -231,9 +231,9 @@ describe('FurnitureLayer corner radius handles', () => {
     expect(radiusTag(html, 3)).toContain('cx="-38"')
     expect(radiusTag(html, 3)).toContain('cy="13"')
     // A small white circle with the selection ring, and a plain cursor (no resize).
-    expect(radiusTag(html, 0)).toContain('r="4"')
-    expect(radiusTag(html, 0)).toContain('fill="#fff"')
-    expect(radiusTag(html, 0)).toContain('stroke="#fb923c"')
+    expect(radiusTag(html, 0)).toContain('r="3.5"')
+    expect(radiusTag(html, 0)).toContain('fill="#FFFFFF"')
+    expect(radiusTag(html, 0)).toContain('stroke="#D93A12"')
     expect(radiusTag(html, 0)).toContain('cursor:default')
 
     // Drawn last in the handle group, so they take the click over the edges and corners.

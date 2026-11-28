@@ -48,6 +48,7 @@ export const furnitureSchema = z.object({
   rotationDeg: num,
   color: z.string(),
   heightCm: num.positive().optional(),
+  elevationCm: num.min(0).max(1000).optional(),
   showDirection: z.boolean().optional(),
   cornerRadiusCm: z.number().min(0).optional(),
   cornerRadiiCm: z.tuple([z.number().min(0), z.number().min(0), z.number().min(0), z.number().min(0)]).optional(),

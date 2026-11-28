@@ -123,7 +123,7 @@ export function NumberField({
           placeholder={placeholder}
           disabled={disabled}
           value={text}
-          className={`${INPUT_BARE} tabular-nums ${inputClassName ?? ''}`}
+          className={`${INPUT_BARE} font-mono tabular-nums ${inputClassName ?? ''}`}
           onFocus={(e) => {
             setDraft(shown)
             e.currentTarget.select()
@@ -156,7 +156,7 @@ export function NumberField({
           }}
         />
         {unit && (
-          <span aria-hidden="true" className="shrink-0 pr-2 text-xs text-slate-400">
+          <span aria-hidden="true" className="shrink-0 pr-2 font-mono text-xs text-ink-3">
             {unit}
           </span>
         )}

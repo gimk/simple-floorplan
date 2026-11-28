@@ -19,6 +19,7 @@ function isPreset(v: unknown): v is FurniturePreset {
     isNum(p.depthCm) &&
     typeof p.color === 'string' &&
     isNum(p.heightCm) &&
+    (p.elevationCm === undefined || (isNum(p.elevationCm) && p.elevationCm >= 0 && p.elevationCm <= 1000)) &&
     (p.showDirection === undefined || typeof p.showDirection === 'boolean') &&
     (p.layer === undefined || p.layer === 'top' || p.layer === 'bottom') &&
     (p.model === undefined || isFurnitureModel(p.model))

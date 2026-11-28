@@ -1,6 +1,5 @@
 // Label left, control right. Wraps to a full-width control on very narrow panels.
-// Label = 12 px medium slate-300, hint = 12 px regular slate-400 (L2/L3 of the design audit):
-// one step of hierarchy between the two, both readable on the dark surface.
+// Label = 12 px medium ink-2, hint = 12 px regular ink-3: one step of hierarchy between the two.
 import type { ReactNode } from 'react'
 import { HINT, LABEL } from './styles'
 

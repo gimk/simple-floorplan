@@ -3,7 +3,8 @@
 //     place-opening tool with that kind; a second click on the active item goes back to Select.
 //   - "Reference Images": the canvas images of the project, one click to select one, plus a
 //     compact "Upload image / PDF" button (the upload itself belongs to the shell).
-// Dark UI, built from the shared sidebar primitives in src/shell/panel. Units: cm.
+// Beton & Verre (light, 0 px radius, no shadows), built from the shared sidebar primitives in
+// src/shell/panel. Units: cm.
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { DoorOpen, Eye, EyeOff, Frame, ImagePlus, Lock, LockOpen, RectangleHorizontal } from 'lucide-react'
@@ -40,20 +41,20 @@ const PICKERS: readonly PickerItem[] = [
     label: 'Door',
     detail: `${DEFAULT_OPENING_WIDTH_CM.door} cm`,
     styles: 'Standard · French · Pocket · Bypass',
-    icon: <DoorOpen size={16} aria-hidden="true" />,
+    icon: <DoorOpen size={16} strokeWidth={1.25} aria-hidden="true" />,
   },
   {
     kind: 'window',
     label: 'Window',
     detail: `${DEFAULT_OPENING_WIDTH_CM.window} cm`,
     styles: 'Fixed · Sliding · Casement · Double',
-    icon: <Frame size={16} aria-hidden="true" />,
+    icon: <Frame size={16} strokeWidth={1.25} aria-hidden="true" />,
   },
   {
     kind: 'opening',
     label: 'Opening',
     detail: `${DEFAULT_OPENING_WIDTH_CM.opening} cm`,
-    icon: <RectangleHorizontal size={16} aria-hidden="true" />,
+    icon: <RectangleHorizontal size={16} strokeWidth={1.25} aria-hidden="true" />,
   },
 ]
 
@@ -80,14 +81,14 @@ function PickerButton({ item, armed }: { item: PickerItem; armed: boolean }) {
         aria-label={`Place ${item.label.toLowerCase()}`}
         title={`Place: ${item.label} (default ${item.detail})`}
         onClick={() => pick(item.kind, armed)}
-        className={`${ROW} flex min-h-9 w-full items-center gap-2 text-left pointer-coarse:min-h-11 ${
-          armed ? ROW_ON : `${ROW_OFF} hover:bg-black/5 dark:hover:bg-white/10`
+        className={`${ROW} flex min-h-8 w-full items-center gap-2 text-left pointer-coarse:min-h-11 ${
+          armed ? ROW_ON : ROW_OFF
         }`}
       >
-        <span className="shrink-0 text-slate-600 dark:text-slate-300">{item.icon}</span>
+        <span className="shrink-0 text-ink-3">{item.icon}</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm text-slate-800 dark:text-slate-100">{item.label}</span>
-          {item.styles && <span className={`truncate ${MUTED}`}>{item.styles}</span>}
+          <span className={`truncate text-sm text-ink ${armed ? 'font-medium' : ''}`}>{item.label}</span>
+          {item.styles && <span className={`leading-snug break-words ${MUTED}`}>{item.styles}</span>}
         </span>
         <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>{item.detail}</span>
       </button>
@@ -187,7 +188,7 @@ function AddRoomForm() {
           <button type="button" data-testid="add-polygon-submit" className={BTN} onClick={submitPolygon}>Add polygon room</button>
         </div>
       </details>
-      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </PanelSection>
   )
 }
@@ -232,7 +233,7 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
             <EmptyHint>No reference image yet. Trace a scan or a photo of your plan.</EmptyHint>
             {onUploadImage ? (
               <button type="button" className={BTN_PRIMARY} onClick={onUploadImage}>
-                <ImagePlus size={14} aria-hidden="true" />
+                <ImagePlus size={14} strokeWidth={1.25} aria-hidden="true" />
                 Upload image
               </button>
             ) : (
@@ -253,8 +254,8 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
                       aria-label={`Select reference image ${name}`}
                       title={img.locked ? 'This image is locked' : 'Select this image'}
                       onClick={() => selectImage(img.id)}
-                      className={`${ROW} flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left ${
-                        on ? ROW_ON : `${ROW_OFF} hover:bg-black/5 dark:hover:bg-white/10`
+                      className={`${ROW} flex min-h-8 min-w-0 flex-1 items-center gap-2 text-left pointer-coarse:min-h-11 ${
+                        on ? ROW_ON : ROW_OFF
                       }`}
                     >
                       <img
@@ -262,21 +263,21 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
                         alt=""
                         width={32}
                         height={32}
-                        className={`h-8 w-8 shrink-0 rounded border border-black/10 bg-black/5 object-cover dark:border-white/10 ${img.visible ? '' : 'opacity-40'}`}
+                        className={`h-8 w-8 shrink-0 rounded-none border border-rule bg-slab-inset object-cover ${img.visible ? '' : 'opacity-40'}`}
                       />
-                      <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-100">{name}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{name}</span>
                       {!img.visible && <span className={`shrink-0 ${MUTED}`}>hidden</span>}
                     </button>
                     <IconButton
                       label={img.visible ? `Hide ${name}` : `Show ${name}`}
                       pressed={!img.visible}
-                      icon={img.visible ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+                      icon={img.visible ? <Eye size={16} strokeWidth={1.25} aria-hidden="true" /> : <EyeOff size={16} strokeWidth={1.25} aria-hidden="true" />}
                       onClick={() => useDoc.getState().updateRefImage(img.id, { visible: !img.visible })}
                     />
                     <IconButton
                       label={img.locked ? `Unlock ${name}` : `Lock ${name}`}
                       pressed={img.locked}
-                      icon={img.locked ? <Lock size={16} aria-hidden="true" /> : <LockOpen size={16} aria-hidden="true" />}
+                      icon={img.locked ? <Lock size={16} strokeWidth={1.25} aria-hidden="true" /> : <LockOpen size={16} strokeWidth={1.25} aria-hidden="true" />}
                       onClick={() => useDoc.getState().updateRefImage(img.id, { locked: !img.locked })}
                     />
                   </li>
@@ -291,7 +292,7 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
               disabled={!onUploadImage}
               title={onUploadImage ? 'Upload an image or a PDF page as a reference image' : 'Image upload is not available in this view'}
             >
-              <ImagePlus size={14} aria-hidden="true" />
+              <ImagePlus size={14} strokeWidth={1.25} aria-hidden="true" />
               Upload image / PDF
             </button>
             {!onUploadImage && <EmptyHint>Image upload is not available in this view.</EmptyHint>}

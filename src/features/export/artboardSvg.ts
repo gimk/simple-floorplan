@@ -15,7 +15,10 @@ import {
 } from '../rooms/walls'
 import type { OpeningWall } from '../rooms/walls'
 import { doorArcGeometry, openingEndpoints, openingSymbol, openingVariant } from '../openings/geometry'
-import { CANVAS_BG } from '../../shell/canvasTokens'
+import {
+  CANVAS_FURNITURE_DETAIL, CANVAS_FURNITURE_FILL, CANVAS_FURNITURE_STROKE, CANVAS_HALO,
+  CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_PAPER, CANVAS_ROOM_DEFAULT, CANVAS_STROKE,
+} from '../../shell/canvasTokens'
 
 export type ExportOptions = {
   /** Draw the furniture of the artboard. Default: true. */
@@ -26,12 +29,17 @@ export type ExportOptions = {
   projectTitle?: string
 }
 
-const BG = CANVAS_BG
-const LINE = '#e4e4e7'
-const TEXT = 'rgba(241,245,249,0.9)'
-const TEXT_DIM = 'rgba(203,213,225,0.7)'
-const WALL_LABEL = 'rgba(226,232,240,0.9)'
-const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+// White paper sheet, ink linework, no selection colour (an export never shows a selection).
+const BG = CANVAS_PAPER
+const LINE = CANVAS_STROKE
+const ROOM_OUTLINE = '#111315'
+const ROOM_OUTLINE_OPACITY = 0.4
+const TEXT = CANVAS_LABEL
+const TEXT_DIM = CANVAS_LABEL_2
+const WALL_LABEL = CANVAS_LABEL_2
+const HALO = CANVAS_HALO
+const FONT = "'Archivo Variable', Archivo, 'Helvetica Neue', Arial, sans-serif"
+const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 
 /** Header band above the drawing, in cm (holds the project title, the artboard name and the area). */
 const HEADER_BAND_CM = 44
@@ -211,13 +219,13 @@ function fenceSvg(room: Room, ctx: Ctx, indent: string): string[] {
     out.push(`${indent}<g data-wall-kind="fence" data-fence="${esc(room.id)}:${i}">`)
     out.push(
       `${indent}  <line x1="${num(a.x)}" y1="${num(a.y)}" x2="${num(b.x)}" y2="${num(b.y)}" ` +
-        `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1.5))}" stroke-dasharray="${num(ctx.u(6))} ${num(ctx.u(4))}" />`,
+        `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1))}" stroke-dasharray="${num(ctx.u(6))} ${num(ctx.u(4))}" />`,
     )
     if (normal) {
       const ox = normal.x * FENCE_THICKNESS_CM, oy = normal.y * FENCE_THICKNESS_CM
       out.push(
         `${indent}  <line x1="${num(a.x + ox)}" y1="${num(a.y + oy)}" x2="${num(b.x + ox)}" y2="${num(b.y + oy)}" ` +
-          `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1.25))}" />`,
+          `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1))}" />`,
       )
       const posts = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 60))
       for (let k = 0; k <= posts; k++) {
@@ -225,7 +233,7 @@ function fenceSvg(room: Room, ctx: Ctx, indent: string): string[] {
         const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t
         out.push(
           `${indent}  <line x1="${num(x)}" y1="${num(y)}" x2="${num(x + ox)}" y2="${num(y + oy)}" ` +
-            `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1.5))}" />`,
+            `stroke="${FENCE_COLOR}" stroke-width="${num(ctx.u(1))}" />`,
         )
       }
     }
@@ -245,8 +253,8 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
   if (pattern) {
     out.push(`    <defs>${patternSvg(pid, pattern, esc(room.fill ?? DEFAULT_PATTERN_FILL), ctx.u(1), room.floorPatternAngleDeg)}</defs>`)
   }
-  const fillOpacity = room.fill && !pattern ? ' fill-opacity="0.28"' : ''
-  const fillValue = pattern ? `url(#${pid})` : esc(room.fill ?? 'rgba(255,255,255,0.04)')
+  const fillOpacity = room.fill && !pattern ? ' fill-opacity="0.22"' : ''
+  const fillValue = pattern ? `url(#${pid})` : esc(room.fill ?? CANVAS_ROOM_DEFAULT)
   const paintLines: string[] = []
   for (let i = 0; i < v.length; i++) {
     const paint = room.wallColors?.[String(i)]
@@ -257,7 +265,7 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
         `stroke="${esc(paint)}" stroke-width="${num(ctx.u(2.5))}" />`,
     )
   }
-  const strokeAttrs = `fill="none" stroke="${LINE}" stroke-width="${num(ctx.u(1.5))}" stroke-linejoin="round"`
+  const strokeAttrs = `fill="none" stroke="${ROOM_OUTLINE}" stroke-opacity="${ROOM_OUTLINE_OPACITY}" stroke-width="${num(ctx.u(1))}" stroke-linejoin="round"`
   const strokePolygon = `      <polygon points="${pts}" ${strokeAttrs} />`
   const fences = fenceEdges(room)
   // A room with fences strokes one polyline per solid run (no line along a fence) and adds a railing.
@@ -288,7 +296,7 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
   } else {
     out.push(
       `    <polygon data-room="${esc(room.id)}" points="${pts}" fill="${fillValue}"${fillOpacity} ` +
-        `stroke="${LINE}" stroke-width="${num(ctx.u(1.5))}" stroke-linejoin="round" />`,
+        `stroke="${ROOM_OUTLINE}" stroke-opacity="${ROOM_OUTLINE_OPACITY}" stroke-width="${num(ctx.u(1))}" stroke-linejoin="round" />`,
       ...paintLines.map((l) => l.slice(2)),
     )
   }
@@ -302,9 +310,11 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
   const c = labelPoint([v])
   out.push(
     `    <text x="${num(c.x)}" y="${num(c.y - ctx.u(2))}" text-anchor="middle" font-family="${FONT}" ` +
-      `font-size="${num(ctx.u(13))}" font-weight="600" fill="${TEXT}">${esc(room.name)}</text>`,
-    `    <text x="${num(c.x)}" y="${num(c.y + ctx.u(13))}" text-anchor="middle" font-family="${FONT}" ` +
-      `font-size="${num(ctx.u(11))}" fill="${TEXT_DIM}">${esc(fmtCm(round(roomAreaM2(room), 2)))} m²</text>`,
+      `font-size="${num(ctx.u(13))}" font-weight="600" fill="${TEXT}" stroke="${HALO}" ` +
+      `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(room.name)}</text>`,
+    `    <text x="${num(c.x)}" y="${num(c.y + ctx.u(13))}" text-anchor="middle" font-family="${FONT_MONO}" ` +
+      `font-size="${num(ctx.u(11))}" fill="${TEXT_DIM}" stroke="${HALO}" ` +
+      `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(fmtCm(round(roomAreaM2(room), 2)))} m²</text>`,
   )
   if (!ctx.includeWallLabels) return out
   const s = signedArea(v) >= 0 ? 1 : -1
@@ -326,8 +336,8 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
     const text = `${fmtCm(round(lengthCm, 1))} cm`
     out.push(
       `    <text transform="translate(${num(lx)} ${num(ly)}) rotate(${num(rot)})" text-anchor="middle" ` +
-        `dominant-baseline="central" font-family="${FONT}" font-size="${num(ctx.u(11))}" fill="${WALL_LABEL}" ` +
-        `stroke="${BG}" stroke-width="${num(ctx.u(3))}" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text>`,
+        `dominant-baseline="central" font-family="${FONT_MONO}" font-size="${num(ctx.u(11))}" fill="${WALL_LABEL}" ` +
+        `stroke="${HALO}" stroke-width="${num(ctx.u(3))}" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text>`,
     )
   }
   return out
@@ -399,7 +409,8 @@ function strokeMaskSvg(artboard: Artboard, ctx: Ctx): string[] {
 /** Furniture: rounded shape with a front-edge tick (local -Y) or ellipse, fill at 0.78, name in the middle. */
 function furnitureSvg(f: FurnitureItem, ctx: Ctx): string[] {
   const w = f.widthCm, d = f.depthCm
-  const common = `fill="${esc(f.color)}" fill-opacity="0.78" stroke="${LINE}" stroke-opacity="0.45" stroke-width="${num(ctx.u(1))}"`
+  const common = `fill="${CANVAS_FURNITURE_FILL}" stroke="${CANVAS_FURNITURE_STROKE}" stroke-width="${num(ctx.u(1))}"`
+  const wash = `fill="${esc(f.color)}" fill-opacity="0.16" stroke="none"`
   const out: string[] = [
     `    <g data-furniture="${esc(f.id)}" transform="translate(${num(f.xCm)} ${num(f.yCm)}) rotate(${num(f.rotationDeg)})">`,
   ]
@@ -407,15 +418,17 @@ function furnitureSvg(f: FurnitureItem, ctx: Ctx): string[] {
   const parts = planSymbolParts(f, { mirror: true })
   if (parts.length === 0 && f.shape === 'circle') {
     out.push(`      <ellipse cx="0" cy="0" rx="${num(w / 2)}" ry="${num(d / 2)}" ${common} />`)
+    out.push(`      <ellipse cx="0" cy="0" rx="${num(w / 2)}" ry="${num(d / 2)}" ${wash} />`)
   } else if (parts.length === 0) {
     // One radius per corner (a path, because SVG rect only carries a single rx/ry pair).
     out.push(`      <path d="${roundedRectPath(w, d, furnitureCornerRadiiCm(f))}" ${common} />`)
+    out.push(`      <path d="${roundedRectPath(w, d, furnitureCornerRadiiCm(f))}" ${wash} />`)
   }
   // Top-down plan symbol of the 3D model, as on the canvas (the export draws no flip transform, so the parts carry the mirror).
   if (parts.length > 0) {
     out.push(`      <g opacity="0.78">`)
     for (const p of parts) {
-      const style = `fill="${esc(p.color)}" fill-opacity="${p.translucent ? 0.25 : 1}" stroke="#f4f4f5" stroke-opacity="0.35" stroke-width="${num(ctx.u(1))}"`
+      const style = `fill="${esc(p.color)}" fill-opacity="${p.translucent ? 0.25 : 1}" stroke="${CANVAS_FURNITURE_STROKE}" stroke-opacity="0.5" stroke-width="${num(ctx.u(1))}"`
       if (p.kind === 'ellipse') out.push(`        <ellipse cx="${num(p.x)}" cy="${num(p.y)}" rx="${num(p.w / 2)}" ry="${num(p.h / 2)}" ${style} />`)
       else {
         const t = `translate(${num(p.x)} ${num(p.y)})${p.rotationDeg ? ` rotate(${num(p.rotationDeg)})` : ''}`
@@ -430,15 +443,15 @@ function furnitureSvg(f: FurnitureItem, ctx: Ctx): string[] {
   if (arrow) {
     out.push(
       `      <path d="M ${num(arrow.left.x)} ${num(arrow.left.y)} L ${num(arrow.tip.x)} ${num(arrow.tip.y)} ` +
-        `L ${num(arrow.right.x)} ${num(arrow.right.y)}" fill="none" stroke="#f4f4f5" stroke-opacity="0.55" ` +
-        `stroke-width="${num(ctx.u(1.5))}" stroke-linecap="round" stroke-linejoin="round" />`,
+        `L ${num(arrow.right.x)} ${num(arrow.right.y)}" fill="none" stroke="${CANVAS_FURNITURE_DETAIL}" ` +
+        `stroke-width="${num(ctx.u(1))}" stroke-linecap="butt" stroke-linejoin="miter" />`,
     )
   }
   const fontSize = Math.min(ctx.u(11), d * 0.55, w * 0.35)
   if (fontSize > 0) {
     out.push(
       `      <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" ` +
-        `font-size="${num(fontSize)}" font-weight="600" fill="rgba(250,250,250,0.95)" stroke="${BG}" ` +
+        `font-size="${num(fontSize)}" font-weight="600" fill="${TEXT}" stroke="${HALO}" ` +
         `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(f.name)}</text>`,
     )
   }
@@ -508,7 +521,7 @@ function openingSvg(op: Opening, ctx: Ctx, wall: OpeningWall | null): string[] {
     out.push(
       `      <path d="M ${num(a.from.x)} ${num(a.from.y)} A ${num(a.radius)} ${num(a.radius)} 0 0 ` +
         `${a.sweepFlag} ${num(a.to.x)} ${num(a.to.y)}" fill="none" stroke="${LINE}" ` +
-        `stroke-width="${num(ctx.u(1))}" stroke-opacity="0.8" />`,
+        `stroke-width="${num(ctx.u(1))}" stroke-opacity="0.7" />`,
     )
   }
   if (shift) out.push('      </g>')
@@ -527,23 +540,23 @@ function headerSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, 
   if (projectTitle) {
     out.push(
       `    <text x="${num(left)}" y="${num(sheetY + HEADER_BAND_CM * 0.34)}" font-family="${FONT}" ` +
-        `font-size="${num(smallSize)}" fill="${TEXT_DIM}" letter-spacing="${num(u(0.8))}">${esc(projectTitle)}</text>`,
+        `font-family="${FONT_MONO}" font-size="${num(smallSize)}" fill="${TEXT_DIM}" letter-spacing="${num(u(0.8))}">${esc(projectTitle)}</text>`,
     )
   }
   out.push(
     `    <text x="${num(left)}" y="${num(sheetY + HEADER_BAND_CM * (projectTitle ? 0.78 : 0.68))}" font-family="${FONT}" ` +
-      `font-size="${num(nameSize)}" font-weight="700" fill="#f4f4f5">${esc(a.name)}</text>`,
+      `font-size="${num(nameSize)}" font-weight="700" fill="${TEXT}">${esc(a.name)}</text>`,
     `    <text x="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" y="${num(sheetY + HEADER_BAND_CM * 0.68)}" ` +
-      `text-anchor="end" font-family="${FONT}" font-size="${num(smallSize)}" fill="${TEXT_DIM}">` +
+      `text-anchor="end" font-family="${FONT_MONO}" font-size="${num(smallSize)}" fill="${TEXT_DIM}">` +
       `${esc(fmtCm(round(a.rooms.reduce((sum, r) => sum + roomAreaM2(r), 0), 2)))} m²</text>`,
     `    <line x1="${num(left)}" y1="${num(sheetY + HEADER_BAND_CM)}" x2="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" ` +
-      `y2="${num(sheetY + HEADER_BAND_CM)}" stroke="${LINE}" stroke-opacity="0.14" stroke-width="${num(u(1))}" />`,
+      `y2="${num(sheetY + HEADER_BAND_CM)}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
   )
   return out
 }
 
 /**
- * Standalone SVG 1.1 picture of one artboard: dark page, header with the name and the total area,
+ * Standalone SVG 1.1 picture of one artboard: white paper sheet with a 1px ink frame, header with the name and the total area,
  * rooms with their fill and labels, furniture, then the openings on top of the walls.
  * Returns the markup and the pixel size of the picture.
  */
@@ -573,9 +586,12 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
     wallLabelSeen: new Set<string>(),
   }
 
+  const frameInset = ctx.u(0.5)
   const body: string[] = []
   body.push(
     `    <rect x="${num(sheetX)}" y="${num(sheetY)}" width="${num(sheetW)}" height="${num(sheetH)}" fill="${BG}" />`,
+    `    <rect x="${num(sheetX + frameInset)}" y="${num(sheetY + frameInset)}" width="${num(sheetW - 2 * frameInset)}" height="${num(sheetH - 2 * frameInset)}" ` +
+      `fill="none" stroke="${LINE}" stroke-width="${num(ctx.u(1))}" />`,
     ...headerSvg(artboard, sheetX, sheetW, sheetY, opts.projectTitle, ctx.u),
   )
   body.push(...wallLayerSvg(artboard, ctx))
