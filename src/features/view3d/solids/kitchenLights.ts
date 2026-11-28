@@ -196,8 +196,85 @@ function trackLight(c: Ctx, s: Shades) {
   }
 }
 
+/**
+ * Wall pegboard: back panel flush at +z (wall side) with a frame, three hanging pans (faces to -z, handles up to pegs),
+ * three hanging utensils, a hanging cutting board, and a small shelf with spice jars and a utensil pot.
+ */
+function pegboard(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const t = clamp(D * 0.1, MIN_SIZE, 1.2) // panel thickness
+  const zb = D / 2 - t // front face of the panel
+  const fw = clamp(Math.min(W, H) * 0.035, MIN_SIZE, 3) // frame width
+  const fd = clamp(D * 0.08, MIN_SIZE, 1) // frame depth, in front of the panel
+  const room = Math.max(MIN_SIZE, D - t) // depth in front of the panel
+  const hang = clamp(room * 0.18, MIN_SIZE, 2.2) // thickness of a hanging pan
+  const disc = (cx: number, cy: number, z: number, dia: number, th: number, color: string) =>
+    cyl(c, cx, cy - dia / 2, z, dia, th, dia, color, { rotationX: Math.PI / 2 }) // disc facing -z
+  const peg = (x: number, y: number) => {
+    const pl = Math.min(room * 0.6, hang + 1.2), pd = clamp(Math.min(W, H) * 0.012, MIN_SIZE, 0.9)
+    disc(x, y, zb - pl / 2, pd, pl, s.metal)
+  }
+  box(c, 0, 0, D / 2 - t / 2, W, H, t, s.base) // panel
+  // frame: bottom, top, left, right strips
+  span(c, -W / 2, W / 2, 0, fw, zb - fd, zb, s.dark)
+  span(c, -W / 2, W / 2, H - fw, H, zb - fd, zb, s.dark)
+  span(c, -W / 2, -W / 2 + fw, fw, H - fw, zb - fd, zb, s.dark)
+  span(c, W / 2 - fw, W / 2, fw, H - fw, zb - fd, zb, s.dark)
+
+  const pegY = H * 0.9
+  const dL = Math.min(W * 0.3, H * 0.38)
+  // pans: [x, diameter]
+  const pans: [number, number][] = [[-W * 0.3, dL], [-W * 0.015, dL * 0.8], [W * 0.2, dL * 0.6]]
+  for (const [x, d] of pans) {
+    const hl = d * 0.4, cy = pegY - hl - d / 2
+    const hw = clamp(d * 0.12, MIN_SIZE, 2.5), ht = Math.min(1, hang * 0.5)
+    box(c, x, cy + d * 0.4, zb - ht / 2, hw, hl + d * 0.1, ht, s.deep) // handle
+    disc(x, cy, zb - hang / 2, d, hang, s.metal) // pan body
+    disc(x, cy, zb - hang - 0.1, d * 0.8, 0.3, s.deep) // cooking surface
+    peg(x, pegY + 0.2)
+  }
+
+  // utensils: handle from the peg down, head at the bottom
+  const uy1 = H * 0.6, uw = clamp(W * 0.012, MIN_SIZE, 1.2), ut = Math.min(0.8, hang * 0.5)
+  const ux = [W * 0.345, W * 0.4, W * 0.445]
+  for (const x of ux) { box(c, x, uy1, zb - ut / 2, uw, pegY - uy1, ut, s.metal); peg(x, pegY + 0.2) }
+  const hh = H * 0.1, hw2 = clamp(W * 0.04, MIN_SIZE, 5)
+  disc(ux[0], uy1 - hh * 0.5, zb - ut / 2, hw2, ut, s.metal) // ladle bowl
+  disc(ux[0], uy1 - hh * 0.5, zb - ut - 0.1, hw2 * 0.7, 0.3, s.deep) // ladle hollow
+  box(c, ux[1], uy1 - hh, zb - ut / 2, hw2 * 0.9, hh, ut, s.dark) // spatula blade
+  box(c, ux[1], uy1 - hh * 0.6, zb - ut - 0.1, hw2 * 0.4, hh * 0.3, 0.3, s.deep) // blade slot
+  cyl(c, ux[2], uy1 - hh, zb - ut, hw2 * 0.8, hh, hw2 * 0.8, s.light, { rotationX: 0 }) // whisk head
+  box(c, ux[2], uy1 - hh * 0.5, zb - ut - 0.1, hw2 * 0.9, 0.3, 0.3, s.metal) // whisk wire ring
+
+  // hanging cutting board with a hole at its top
+  const cbX = W * 0.39, cbW = W * 0.15, cbY0 = H * 0.26, cbY1 = H * 0.45, cbT = Math.min(1.2, hang * 0.6)
+  box(c, cbX, cbY0, zb - cbT / 2, cbW, cbY1 - cbY0, cbT, s.light)
+  disc(cbX, cbY1 - cbW * 0.12, zb - cbT - 0.1, clamp(cbW * 0.12, MIN_SIZE, 1.5), 0.3, s.deep)
+  peg(cbX, cbY1 - cbW * 0.12)
+
+  // shelf with brackets, spice jars and a utensil pot
+  const shY = H * 0.2, shT = clamp(H * 0.016, MIN_SIZE, 1), shD = Math.min(room * 0.6, 5)
+  const shX0 = -W / 2 + fw, shX1 = W / 2 - fw
+  span(c, shX0, shX1, shY, shY + shT, zb - shD, zb, s.dark)
+  for (const x of [shX0 + (shX1 - shX0) * 0.1, shX1 - (shX1 - shX0) * 0.1]) {
+    span(c, x - 0.4, x + 0.4, Math.max(0, shY - H * 0.06), shY, zb - shD * 0.8, zb, s.metal)
+  }
+  const jd = clamp(Math.min(shD * 0.8, W * 0.055), MIN_SIZE, 4.5), jh = H * 0.12, lid = Math.max(MIN_SIZE, jh * 0.18)
+  const lidCols = [s.dark, s.metal, s.deep, s.dark, s.metal]
+  for (let i = 0; i < 5; i++) {
+    const x = -W * 0.1 + i * jd * 1.25
+    cyl(c, x, shY + shT, zb - shD / 2, jd, jh - lid, jd, s.light) // jar
+    cyl(c, x, shY + shT + jh - lid, zb - shD / 2, jd * 1.02, lid, jd * 1.02, lidCols[i]) // lid
+  }
+  const px = -W * 0.38, pd2 = clamp(shD * 0.8, MIN_SIZE, 4.5), ph = H * 0.1
+  cyl(c, px, shY + shT, zb - shD / 2, pd2, ph, pd2, s.base) // pot
+  for (const [dx, dh] of [[-0.25, 0.1], [0, 0.14], [0.25, 0.08]]) {
+    box(c, px + dx * pd2, shY + shT + ph, zb - shD / 2, clamp(pd2 * 0.18, MIN_SIZE, 1), H * dh, clamp(pd2 * 0.18, MIN_SIZE, 1), s.metal)
+  }
+}
+
 /** Builders of this group, keyed by model id. */
 export const KITCHEN_LIGHTS_BUILDERS = {
   wallCabinet, tallUnit, rangeHood, barStool, bench, kitchenTrolley,
-  floorLamp, tableLamp, pendantLight, ceilingLight, wallLight, chandelier, trackLight,
+  floorLamp, tableLamp, pendantLight, ceilingLight, wallLight, chandelier, trackLight, pegboard,
 } satisfies Record<string, (c: Ctx, s: Shades) => void>

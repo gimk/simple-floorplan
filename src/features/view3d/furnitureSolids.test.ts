@@ -15,7 +15,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   bed: 'bed', 'single-bed': 'bed', 'bed-140': 'bed', 'bed-180': 'bed', 'baby-cot': 'cot', 'bedside-table': 'pedestal',
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
-  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage',
+  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
   'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
@@ -26,7 +26,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
   recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
   'extending-table': 'table', 'console-table': 'table',
-  'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
+  'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
   'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
   bidet: 'bidet', 'towel-rail': 'towelRail', 'vanity-unit': 'vanityUnit', 'corner-bath': 'cornerBath', 'shower-screen': 'showerScreen',
   tv: 'tv', radiator: 'radiator', fireplace: 'fireplace', piano: 'piano', 'grand-piano': 'grandPiano',
@@ -49,8 +49,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 103 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(103)
+  it('covers all 105 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(105)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 

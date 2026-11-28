@@ -221,7 +221,64 @@ function filingCabinet(c: Ctx, s: Shades) {
 }
 
 /** Builders of this group, keyed by model id. */
+/** Toy chest: short feet, a trimmed wooden box with recessed front panels (-z), side carry handles,
+ *  an overhanging lid with a front notch and clasp, two back hinges (+z) and a few toys on the lid. */
+function toyChest(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const toyH = clamp(H * 0.2, 4, 14)
+  const lt = clamp(H * 0.07, 3, 5) // lid thickness
+  const fh = clamp(H * 0.07, 2.5, 5) // foot height
+  const lidTop = H - toyH
+  const lidY0 = lidTop - lt
+  const ins = clamp(W * 0.04, 2, 4), insZ = clamp(D * 0.04, 2, 3)
+  const bx = W / 2 - ins, bz = D / 2 - insZ // half size of the body
+  const bh = lidY0 - fh
+  // Feet at the four corners.
+  const fw = clamp(Math.min(W, D) * 0.08, 3, 6)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(c, sx * (bx - fw / 2), 0, sz * (bz - fw / 2), fw, fh, fw, s.dark)
+  }
+  // Main body, corner posts and front rails.
+  span(c, -bx, bx, fh, lidY0, -bz, bz, s.base)
+  const pw = clamp(Math.min(W, D) * 0.06, 2.5, 5)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(c, sx * (bx - pw / 2 + 0.6), fh, sz * (bz - pw / 2 + 0.6), pw, bh, pw, s.dark)
+  }
+  const iw = 2 * (bx - pw)
+  const rh = clamp(bh * 0.12, 2, 4)
+  for (const y of [fh, lidY0 - rh]) box(c, 0, y, -bz, iw, rh, 1.2, s.dark)
+  // Recessed front panels (two) and one panel on each end.
+  const py0 = fh + rh + 1, ph = bh - 2 * rh - 2
+  for (const sx of [-1, 1]) box(c, sx * iw / 4, py0, -bz, iw / 2 - 1.5, ph, 0.8, s.light)
+  const sw = Math.max(4, 2 * (bz - pw) - 3)
+  for (const sx of [-1, 1]) box(c, sx * bx, py0, 0, 0.8, ph, sw, s.light)
+  // Side carry handles: two mounts and a grip bar on each end.
+  const gt = 1.2, glen = clamp(D * 0.28, 8, 16)
+  const gy = fh + bh * 0.62
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) box(c, sx * (bx + (ins - 0.2) / 2), gy - gt / 2, sz * (glen / 2 - 0.75), ins - 0.2, gt, 1.5, s.metal)
+    cyl(c, sx * (W / 2 - 0.3 - gt / 2), gy - gt / 2, 0, gt, glen, gt, s.metal, { rotationX: Math.PI / 2 })
+  }
+  // Overhanging lid (a little short at the front for the notch), notch tab and clasp.
+  span(c, -W / 2, W / 2, lidY0, lidTop, -D / 2 + 0.9, D / 2, s.base)
+  box(c, 0, lidY0 + lt * 0.15, -D / 2 + 0.85, 14, lt * 0.7, 0.3, s.deep)
+  const cy0 = Math.max(fh + 1, lidY0 - 6)
+  box(c, 0, cy0, -bz - 0.6 - 0.3, 5, lidY0 + lt * 0.5 - cy0, 0.6, s.metal)
+  box(c, 0, cy0 + 1, -bz - 0.6 - 0.75, 1.4, 2, 0.3, s.deep)
+  // Two hinges along the back.
+  for (const sx of [-1, 1]) box(c, sx * W * 0.3, lidY0 - 3, D / 2 - 0.6, 6, 3 + lt * 0.6, 1.2, s.metal)
+  // Toys on the lid: 3 stacked blocks (left), a ball (right) and a small can (middle).
+  const b = Math.min(toyH / 2, D * 0.14, W * 0.1)
+  const lx = -W * 0.3
+  box(c, lx - b * 0.55, lidTop, D * 0.05, b, b, b, s.deep)
+  box(c, lx + b * 0.55, lidTop, D * 0.05, b, b, b, s.light)
+  box(c, lx, lidTop + b, D * 0.05, b, b, b, s.dark, { rotationY: 0.35 })
+  const d = Math.min(toyH * 0.9, D * 0.2, W * 0.12)
+  rbox(c, W * 0.28, lidTop, -D * 0.05, d, d, d, shade(s.light, 1.25), [d / 2, d / 2, d / 2, d / 2])
+  cyl(c, W * 0.08, lidTop, D * 0.08, b * 1.1, toyH * 0.7, b * 1.1, s.deep)
+}
+
 export const ROOMS_BUILDERS = {
   bunkBed, dressingTable, changingTable, mirrorWardrobe, bidet, towelRail, vanityUnit, cornerBath,
-  showerScreen, lDesk, monitor, filingCabinet,
+  showerScreen, lDesk, monitor, filingCabinet, toyChest,
 } satisfies Record<string, (c: Ctx, s: Shades) => void>

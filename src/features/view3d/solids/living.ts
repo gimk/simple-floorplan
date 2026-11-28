@@ -182,19 +182,47 @@ function radiator(c: Ctx, s: Shades) {
 /** Potted plant: pot with a dark soil disk, a short trunk, and overlapping foliage blobs. */
 function plant(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const potH = H * 0.3, potD = Math.min(W, D) * 0.6
-  cyl(c, 0, 0, 0, potD, potH, potD, s.deep)
-  cyl(c, 0, potH * 0.88, 0, potD * 0.94, potH * 0.09, potD * 0.94, s.base)
-  cyl(c, 0, potH - 1.5, 0, potD * 0.86, 1.5, potD * 0.86, shade(s.deep, 0.6))
-  cyl(c, 0, potH - 2, 0, Math.min(W, D) * 0.07, H * 0.3, Math.min(W, D) * 0.07, shade(s.dark, 0.8))
-  // Foliage: widest in the middle, from 30% H up to H.
-  const blobs: [number, number, number, number, string][] = [
-    [0.28, 0.28, W * 0.7, D * 0.7, s.dark],
-    [0.44, 0.32, W * 0.95, D * 0.95, s.base],
-    [0.66, 0.24, W * 0.78, D * 0.78, s.light],
-    [0.82, 0.18, W * 0.5, D * 0.5, s.base],
+  const m = Math.min(W, D)
+  const potH = H * 0.26, potD = m * 0.56
+  const rimH = potH * 0.14
+  // Pot: narrow tapered body, a wider rim, a dark soil disk just under the rim edge.
+  cyl(c, 0, 0, 0, potD * 0.72, potH - rimH, potD * 0.72, s.deep)
+  cyl(c, 0, potH * 0.45, 0, potD * 0.88, potH * 0.41, potD * 0.88, s.deep)
+  cyl(c, 0, potH - rimH, 0, potD, rimH, potD, s.base)
+  cyl(c, 0, potH - rimH * 0.5, 0, potD * 0.86, rimH * 0.6, potD * 0.86, shade(s.deep, 0.5))
+  // Thin stems rising from the soil, each ending under a leaf tier.
+  const stemT = clamp(m * 0.03, 0.6, 2)
+  const stemCol = shade(s.dark, 0.75)
+  const stems: [number, number, number][] = [[0, 0, 1], [0.35, 0.5, 0.62], [-0.3, 0.4, 0.5], [0.1, -0.4, 0.4]]
+  for (const [fx, fz, f] of stems) {
+    box(c, fx * m * 0.12, potH, fz * m * 0.12, stemT, (H - potH) * f, stemT, stemCol)
+  }
+  // Leaf blades: flat ellipses tilted up from the horizontal, in tiers that shrink going up.
+  const blade = clamp(H * 0.006, 0.5, 1.2)
+  const leaf = (angle: number, h: number, len: number, wid: number, tilt: number, col: string) => {
+    const dist = Math.min(m * 0.5 - 0.5, len * 0.5 * Math.cos(tilt) + m * 0.04)
+    const ey = Math.cos(tilt) * blade + Math.sin(tilt) * len
+    const cy = h + Math.sin(tilt) * len * 0.5
+    cyl(c, dist * Math.sin(angle), cy - ey / 2, dist * Math.cos(angle), wid, blade, len, col,
+      { rotationX: -tilt, rotationY: angle })
+  }
+  const tiers: { y: number; n: number; len: number; tilt: number; col: string }[] = [
+    { y: 0.32, n: 6, len: 0.5, tilt: 0.35, col: s.dark },
+    { y: 0.46, n: 6, len: 0.46, tilt: 0.6, col: s.base },
+    { y: 0.62, n: 5, len: 0.4, tilt: 0.85, col: s.light },
+    { y: 0.76, n: 4, len: 0.32, tilt: 1.05, col: s.base },
   ]
-  for (const [y0, sy, sx, sz, col] of blobs) cyl(c, 0, H * y0, 0, sx, H * sy, sz, col)
+  tiers.forEach((t, i) => {
+    const len = m * t.len, wid = clamp(len * 0.42, 1.5, 14)
+    for (let k = 0; k < t.n; k++) {
+      const angle = ((k + (i % 2) * 0.5) / t.n) * Math.PI * 2 + i * 0.4
+      leaf(angle, H * t.y + (k % 2) * H * 0.03, len, wid, t.tilt + (k % 2) * 0.12, k % 3 === 0 ? s.light : t.col)
+    }
+  })
+  // Upright leaves at the centre reach the full height.
+  const topLen = H * 0.22
+  leaf(0.5, H * 0.86, topLen, clamp(m * 0.1, 1.5, 8), 1.35, s.light)
+  leaf(3.6, H * 0.84, topLen, clamp(m * 0.1, 1.5, 8), 1.45, s.base)
 }
 
 /** Builders of this group, keyed by model id. */

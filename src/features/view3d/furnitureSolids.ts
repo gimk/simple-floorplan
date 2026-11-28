@@ -90,7 +90,7 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   bed: 'bed', 'single-bed': 'bed', 'bed-140': 'bed', 'bed-180': 'bed', 'baby-cot': 'cot', 'bedside-table': 'pedestal',
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
-  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage',
+  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
   'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
@@ -98,7 +98,7 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
   recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
   'extending-table': 'table', 'console-table': 'table',
-  'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
+  'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
   'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
   bidet: 'bidet', 'towel-rail': 'towelRail', 'vanity-unit': 'vanityUnit', 'corner-bath': 'cornerBath', 'shower-screen': 'showerScreen',
   tv: 'tv', radiator: 'radiator', fireplace: 'fireplace', piano: 'piano', 'grand-piano': 'grandPiano',
@@ -164,6 +164,7 @@ export function furnitureArchetype(
   if (has('wall cabinet', 'wall unit')) return 'wallCabinet'
   if (has('tall unit', 'oven column')) return 'tallUnit'
   if (has('filing cabinet')) return 'filingCabinet'
+  if (has('toy chest', 'toy box')) return 'toyChest'
   if (has('chest of drawers', 'sideboard')) return 'lowStorage'
   if (has('towel rail', 'towel radiator')) return 'towelRail'
   if (has('radiator')) return 'radiator'
@@ -189,6 +190,7 @@ export function furnitureArchetype(
   if (has('ironing board')) return 'ironingBoard'
   if (has('laundry basket')) return 'laundryBasket'
   if (has('floor lamp')) return 'floorLamp'
+  if (has('pegboard')) return 'pegboard'
   if (has('pendant')) return 'pendantLight'
   if (has('ceiling light')) return 'ceilingLight'
   if (has('wall light', 'sconce')) return 'wallLight'

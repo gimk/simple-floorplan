@@ -76,11 +76,11 @@ export const FURNITURE_MODELS = [
   'pedestal', 'tallStorage', 'bookshelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
   'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug',
   'personStand', 'personWalk', 'personSit', 'personSitFloor',
-  'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'bench', 'barStool',
+  'toyChest', 'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'bench', 'barStool',
   'piano', 'grandPiano', 'fireplace', 'tv', 'radiator', 'wallCabinet', 'tallUnit', 'rangeHood', 'kitchenTrolley',
   'bidet', 'towelRail', 'vanityUnit', 'cornerBath', 'showerScreen', 'lDesk', 'monitor', 'filingCabinet',
   'coatRack', 'boiler', 'ironingBoard', 'laundryBasket',
-  'floorLamp', 'tableLamp', 'pendantLight', 'ceilingLight', 'wallLight', 'chandelier', 'trackLight',
+  'floorLamp', 'tableLamp', 'pendantLight', 'ceilingLight', 'wallLight', 'chandelier', 'trackLight', 'pegboard',
   'sunLounger', 'parasol', 'barbecue', 'bicycle', 'treadmill', 'exerciseBike', 'plant',
   'box',
 ] as const

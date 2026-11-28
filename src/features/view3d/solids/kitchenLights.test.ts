@@ -5,6 +5,7 @@ import { KITCHEN_LIGHTS_BUILDERS } from './kitchenLights'
 /** Typical size in cm: W x D x H, from the task table. */
 const TYPICAL: Record<string, [number, number, number]> = {
   wallCabinet: [60, 35, 70],
+  pegboard: [80, 12, 60],
   tallUnit: [60, 60, 210],
   rangeHood: [60, 50, 70],
   barStool: [38, 38, 75],

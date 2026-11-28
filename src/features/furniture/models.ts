@@ -60,6 +60,7 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'bookshelf', label: 'Bookshelf', category: 'Storage' },
   { value: 'lowStorage', label: 'Chest / sideboard', category: 'Storage' },
   { value: 'mirrorWardrobe', label: 'Mirror wardrobe', category: 'Storage' },
+  { value: 'toyChest', label: 'Toy chest', category: 'Storage' },
   { value: 'tvUnit', label: 'TV unit', category: 'Storage' },
   { value: 'tallStorage', label: 'Wardrobe / tall cabinet', category: 'Storage' },
   // Kitchen
@@ -72,6 +73,7 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'sink', label: 'Sink unit', category: 'Kitchen' },
   { value: 'tallUnit', label: 'Tall unit (oven)', category: 'Kitchen' },
   { value: 'wallCabinet', label: 'Wall cabinet', category: 'Kitchen' },
+  { value: 'pegboard', label: 'Pegboard', category: 'Kitchen' },
   // Bathroom
   { value: 'bathtub', label: 'Bathtub', category: 'Bathroom' },
   { value: 'bidet', label: 'Bidet', category: 'Bathroom' },

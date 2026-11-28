@@ -16,6 +16,7 @@ const SIZES: Record<keyof typeof ROOMS_BUILDERS, [number, number, number]> = {
   lDesk: [160, 140, 75],
   monitor: [60, 20, 45],
   filingCabinet: [40, 60, 70],
+  toyChest: [80, 45, 55],
 }
 
 const EPS = 1e-6
