@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { FURNITURE_PRESETS } from '../furniture/presets'
-import { FURNITURE_MODELS, type FurnitureItem } from '../../model/types'
+import { FURNITURE_MODELS, type FurnitureItem, type FurnitureModel } from '../../model/types'
 import { RUG_LIFT_CM, RUG_MAX_HEIGHT_CM } from './buildScene'
 import { deriveShades, furnitureArchetype, furnitureParts, partFootprint } from './furnitureSolids'
-import type { FurnitureArchetype } from './furnitureSolids'
+import type { FurnitureArchetype, FurniturePartData } from './furnitureSolids'
+
+/**
+ * How far the parts of a model may rise above the item height (the sink tap, the cooker burners).
+ * The item height stays the worktop height for every kitchen base unit.
+ */
+const OVER_TOP_CM: Partial<Record<FurnitureArchetype, number>> = { sink: 30, cooker: 2 }
 
 const EXPECTED: Record<string, FurnitureArchetype> = {
   bed: 'bed', 'single-bed': 'bed', 'bed-140': 'bed', 'bed-180': 'bed', 'baby-cot': 'cot', 'bedside-table': 'pedestal',
@@ -58,6 +64,8 @@ describe('furnitureSolids', () => {
       const parts = furnitureParts(f, h, radii)
       expect(parts.length).toBeGreaterThanOrEqual(1)
       const lift = h <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
+      // A tap or a burner may rise above the item height; no other part may.
+      const over = OVER_TOP_CM[kind] ?? 0
       for (const part of parts) {
         expect(part.color).toMatch(/^#[0-9a-f]{6}$/)
         // A rotated part on X mixes y and z sizes for its vertical extent.
@@ -67,7 +75,7 @@ describe('furnitureSolids', () => {
         expect(part.cx - fx / 2).toBeGreaterThanOrEqual(-p.widthCm / 2 - EPS)
         expect(part.cx + fx / 2).toBeLessThanOrEqual(p.widthCm / 2 + EPS)
         expect(part.cy - ey / 2).toBeGreaterThanOrEqual(lift - EPS)
-        expect(part.cy + ey / 2).toBeLessThanOrEqual(lift + h + EPS)
+        expect(part.cy + ey / 2).toBeLessThanOrEqual(lift + h + over + EPS)
         expect(part.cz - ez / 2).toBeGreaterThanOrEqual(-p.depthCm / 2 - EPS)
         expect(part.cz + ez / 2).toBeLessThanOrEqual(p.depthCm / 2 + EPS)
         expect(part.sx).toBeGreaterThan(0)
@@ -205,6 +213,7 @@ describe('furnitureSolids', () => {
           const parts = furnitureParts(f, h, radii)
           expect(parts.length).toBeGreaterThanOrEqual(1)
           const lift = h <= RUG_MAX_HEIGHT_CM ? RUG_LIFT_CM : 0
+          const over = OVER_TOP_CM[EXPECTED[p.id]] ?? 0
           for (const q of parts) {
             for (const v of [q.cx, q.cy, q.cz, q.sx, q.sy, q.sz]) expect(Number.isFinite(v)).toBe(true)
             const rx = q.rotationX ?? 0
@@ -213,7 +222,7 @@ describe('furnitureSolids', () => {
             expect(q.cx - fx / 2).toBeGreaterThanOrEqual(-w / 2 - EPS)
             expect(q.cx + fx / 2).toBeLessThanOrEqual(w / 2 + EPS)
             expect(q.cy - ey / 2).toBeGreaterThanOrEqual(lift - EPS)
-            expect(q.cy + ey / 2).toBeLessThanOrEqual(lift + h + EPS)
+            expect(q.cy + ey / 2).toBeLessThanOrEqual(lift + h + over + EPS)
             expect(q.cz - ez / 2).toBeGreaterThanOrEqual(-d / 2 - EPS)
             expect(q.cz + ez / 2).toBeLessThanOrEqual(d / 2 + EPS)
           }
@@ -295,6 +304,68 @@ describe('furnitureSolids', () => {
         if (inside) expect(`${id}: part ${i} and ${j} intersect`).toBe('')
       }
     }
+  })
+  describe('kitchen base units: the worktop is at the item height', () => {
+    const W = 60, D = 60, H = 90
+    const unit = (model: FurnitureModel): FurnitureItem => ({
+      id: model, name: model, shape: 'rect', xCm: 0, yCm: 0, widthCm: W, depthCm: D,
+      rotationDeg: 0, color: '#6b8fb5', heightCm: H, model,
+    })
+    const partsOf = (model: FurnitureModel) => furnitureParts(unit(model), H, radii)
+    const top = (q: FurniturePartData) => q.cy + q.sy / 2
+    /** The highest part that covers at least 80% of the width by depth: the worktop. */
+    const worktop = (parts: FurniturePartData[]) => {
+      const wide = parts.filter((q) => q.sx * q.sz >= 0.8 * W * D)
+      expect(wide.length).toBeGreaterThanOrEqual(1)
+      return wide.reduce((a, b) => (top(b) > top(a) ? b : a))
+    }
+
+    it('counter, sink and cooker have their worktop surface at H', () => {
+      for (const model of ['counter', 'sink', 'cooker'] as const) {
+        expect(top(worktop(partsOf(model)))).toBeCloseTo(H, 2)
+        expect(Math.abs(top(worktop(partsOf(model))) - H)).toBeLessThanOrEqual(0.01)
+      }
+    })
+
+    it('sink: the basin is sunk in the worktop and the tap rises above it, near the back', () => {
+      const parts = partsOf('sink')
+      // The dark basin plate sits in the worktop: its top is 1 mm above H (no z-fighting), its bottom not deeper than its thickness.
+      const basin = parts.filter((q) => q.kind === 'roundedBox')
+      expect(basin).toHaveLength(1)
+      expect(top(basin[0])).toBeCloseTo(H + 0.1)
+      expect(basin[0].sy).toBeCloseTo(1.5)
+      // The tap is above the worktop, at most 30 cm above it, and at the back (+z).
+      const tap = parts.filter((q) => q.kind !== 'roundedBox' && top(q) > H + EPS)
+      expect(tap.length).toBeGreaterThanOrEqual(1)
+      for (const q of tap) expect(top(q)).toBeLessThanOrEqual(H + 30 + EPS)
+      expect(Math.max(...tap.map(top))).toBeGreaterThan(H)
+      expect(Math.max(...tap.map(top))).toBeLessThanOrEqual(120)
+      const riser = tap.filter((q) => q.kind === 'cylinder')
+      expect(riser).toHaveLength(1)
+      expect(riser[0].cz).toBeGreaterThan(0)
+      expect(Math.max(...tap.map((q) => q.cz))).toBeGreaterThan(0)
+    })
+
+    it('cooker: the hob top is at H and the burners rise at most 2 cm above it', () => {
+      const parts = partsOf('cooker')
+      const burners = parts.filter((q) => q.kind === 'cylinder')
+      expect(burners).toHaveLength(4)
+      for (const q of burners) {
+        expect(top(q)).toBeGreaterThanOrEqual(H - EPS)
+        expect(top(q)).toBeLessThanOrEqual(H + 2 + EPS)
+      }
+      // Every part of the cooker is at or below the burners.
+      for (const q of parts) expect(top(q)).toBeLessThanOrEqual(H + 2 + EPS)
+    })
+
+    it('a part without overTop stays clamped inside the height', () => {
+      // At H = 3 the 4 cm sink worktop is clamped inside the item; only the tap uses its overTop.
+      const low = furnitureParts(unit('sink'), 3, radii)
+      expect(top(worktop(low))).toBeCloseTo(3)
+      for (const q of low) expect(top(q)).toBeLessThanOrEqual(3 + 30 + EPS)
+      // The dishwasher and the freezer are base units with no overTop part.
+      for (const q of partsOf('appliance')) expect(top(q)).toBeLessThanOrEqual(H + EPS)
+    })
   })
 })
 

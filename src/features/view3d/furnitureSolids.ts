@@ -213,7 +213,11 @@ export type Ctx = {
   /** The item's own corner radii (rect tables use them for a rounded top). */
   radii: Radii
 }
-export type Extra = { radii?: Radii; rotationX?: number; rotationY?: number; translucent?: boolean; emissive?: boolean }
+export type Extra = {
+  radii?: Radii; rotationX?: number; rotationY?: number; translucent?: boolean; emissive?: boolean
+  /** How far this part may rise above the item height (a tap above a worktop). The item height stays the worktop height. */
+  overTop?: number
+}
 
 export const MIN_SIZE = 0.2
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -222,6 +226,8 @@ const pos = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0)
 /** Add a part. cx/cz are in unflipped item-local cm, y0 is the bottom above the item floor. Mirrors, then clamps inside the box. */
 function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number, sx: number, sy: number, sz: number, color: string, extra: Extra = {}) {
   const rx = extra.rotationX ?? 0
+  // The top of the allowed zone for this part: the item height, plus its own overTop if it has one.
+  const ceil = Math.max(0, c.H + (extra.overTop ?? 0))
   // Extents along the item axes (a rotated part on X mixes sy and sz).
   let ex = Math.min(c.W, Math.max(MIN_SIZE, sx))
   let sy0 = Math.max(MIN_SIZE, sy)
@@ -232,10 +238,10 @@ function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number
     const csx = Math.abs(Math.cos(rx)), snx = Math.abs(Math.sin(rx))
     ey = csx * sy0 + snx * sz0
     ez = snx * sy0 + csx * sz0
-    const k = Math.min(1, ey > 0 ? c.H / ey : 1, ez > 0 ? c.D / ez : 1)
+    const k = Math.min(1, ey > 0 ? ceil / ey : 1, ez > 0 ? c.D / ez : 1)
     sy0 *= k; sz0 *= k; ey *= k; ez *= k
   } else {
-    ey = Math.min(c.H, sy0)
+    ey = Math.min(ceil, sy0)
     ez = Math.min(c.D, sz0)
     sy0 = ey; sz0 = ez
   }
@@ -252,7 +258,7 @@ function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number
   const hw = c.W / 2, hd = c.D / 2
   const px = clamp(c.flipX ? -cx : cx, -hw + fx / 2, hw - fx / 2)
   const pz = clamp(c.flipY ? -cz : cz, -hd + fz / 2, hd - fz / 2)
-  const by = clamp(y0, 0, Math.max(0, c.H - ey))
+  const by = clamp(y0, 0, Math.max(0, ceil - ey))
   const part: FurniturePartData = {
     kind, cx: px, cy: c.lift + by + ey / 2, cz: pz,
     sx: ex, sy: sy0, sz: sz0, color,
@@ -545,19 +551,23 @@ function counter(c: Ctx, s: Shades) {
 
 function sink(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const hc = H - 10
-  counterBody(c, s, hc)
-  rbox(c, 0, hc, -D * 0.05, W * 0.55, 1.5, D * 0.5, s.deep, [4, 4, 4, 4])
-  cyl(c, 0, hc, D / 2 - 5, 3, 10, 3, s.metal)
+  // The worktop top is the item height H, the same as a counter. The basin is a dark plate sunk into it,
+  // and the tap and its spout rise above H (overTop), so the height stays the worktop height.
+  counterBody(c, s, H)
+  // 1 mm above the worktop, so the two top faces do not flicker (z-fighting).
+  rbox(c, 0, H - 1.4, -D * 0.05, W * 0.55, 1.5, D * 0.5, s.deep, [4, 4, 4, 4], { overTop: 0.1 })
+  const tz = D / 2 - 5
+  cyl(c, 0, H, tz, 3, 25, 3, s.metal, { overTop: 30 })
+  box(c, 0, H + 25 - 2.5, tz - 6, 3, 2.5, 12, s.metal, { overTop: 30 })
 }
 
 function cooker(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  span(c, -W / 2, W / 2, 0, H - 3, -D / 2 + FR, D / 2, s.base)
+  span(c, -W / 2, W / 2, 0, H - 2, -D / 2 + FR, D / 2, s.base)
   box(c, 0, H * 0.18, -D / 2 + FR / 2, W - 8, H * 0.5, FR, s.dark)
-  box(c, 0, H - 3, 0, W, 2, D, s.dark)
+  box(c, 0, H - 2, 0, W, 2, D, s.dark)
   const bd = Math.min(W, D) * 0.26
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(c, sx * W * 0.22, H - 1, sz * D * 0.22, bd, 1, bd, s.metal)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(c, sx * W * 0.22, H, sz * D * 0.22, bd, 1, bd, s.metal, { overTop: 2 })
 }
 
 function appliance(c: Ctx, s: Shades) {

@@ -122,7 +122,7 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { id: 'base-cabinet-60', name: 'Base Cabinet 60', shape: 'rect', widthCm: 60, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true },
   { id: 'sink-unit', name: 'Sink Unit', shape: 'rect', widthCm: 80, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true },
   { id: 'cooker', name: 'Cooker', shape: 'rect', widthCm: 60, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true },
-  { id: 'dishwasher', name: 'Dishwasher', shape: 'rect', widthCm: 60, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 85, showDirection: true },
+  { id: 'dishwasher', name: 'Dishwasher', shape: 'rect', widthCm: 60, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true },
   { id: 'fridge', name: 'Fridge', shape: 'rect', widthCm: 60, depthCm: 65, color: DEFAULT_PRESET_COLOR, heightCm: 185, showDirection: true },
   { id: 'american-fridge', name: 'American Fridge', shape: 'rect', widthCm: 90, depthCm: 70, color: DEFAULT_PRESET_COLOR, heightCm: 180, showDirection: true },
   { id: 'kitchen-island', name: 'Kitchen Island', shape: 'rect', widthCm: 180, depthCm: 90, color: DEFAULT_PRESET_COLOR, heightCm: 90 },
@@ -131,7 +131,7 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { id: 'range-hood', name: 'Range Hood', shape: 'rect', widthCm: 60, depthCm: 50, color: DEFAULT_PRESET_COLOR, heightCm: 70, elevationCm: 155, showDirection: true, model: 'rangeHood' },
   { id: 'corner-cabinet', name: 'Corner Cabinet', shape: 'rect', widthCm: 90, depthCm: 90, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true, model: 'counter' },
   { id: 'kitchen-trolley', name: 'Kitchen Trolley', shape: 'rect', widthCm: 45, depthCm: 40, color: DEFAULT_PRESET_COLOR, heightCm: 85, model: 'kitchenTrolley' },
-  { id: 'freezer', name: 'Freezer', shape: 'rect', widthCm: 60, depthCm: 65, color: DEFAULT_PRESET_COLOR, heightCm: 85, showDirection: true, model: 'appliance' },
+  { id: 'freezer', name: 'Freezer', shape: 'rect', widthCm: 60, depthCm: 65, color: DEFAULT_PRESET_COLOR, heightCm: 90, showDirection: true, model: 'appliance' },
   // Bathroom
   { id: 'bathtub', name: 'Bathtub', shape: 'rect', widthCm: 170, depthCm: 75, color: DEFAULT_PRESET_COLOR, heightCm: 60 },
   { id: 'shower-tray', name: 'Shower 90x90', shape: 'rect', widthCm: 90, depthCm: 90, color: DEFAULT_PRESET_COLOR, heightCm: 200 },

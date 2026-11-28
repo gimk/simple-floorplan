@@ -93,6 +93,14 @@ describe('presets and swatches', () => {
     expect(byId.get('rug')).toMatchObject({ widthCm: 200, depthCm: 300 })
   })
 
+  it('kitchen appliances line up with a 90 cm counter, bathroom ones stay at 85 cm', () => {
+    const byId = new Map(FURNITURE_PRESETS.map((p) => [p.id, p]))
+    expect(byId.get('dishwasher')?.heightCm).toBe(90)
+    expect(byId.get('freezer')?.heightCm).toBe(90)
+    expect(byId.get('washing-machine')?.heightCm).toBe(85)
+    expect(byId.get('dryer')?.heightCm).toBe(85)
+  })
+
   it('layers the three rug presets at the bottom of the stack and leaves the others on top', () => {
     const byId = new Map(FURNITURE_PRESETS.map((p) => [p.id, p]))
     const rugIds = ['rug', 'rug-160', 'round-rug']
