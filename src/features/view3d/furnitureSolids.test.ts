@@ -346,6 +346,33 @@ describe('people figures', () => {
     expect(parts.some((q) => Math.abs(q.cy + q.sy / 2 - 45) <= 2)).toBe(true)
   })
 
+  it('a seated person at a dining chair keeps the body above the seat in front of the backrest', () => {
+    // A 50 cm deep dining chair at the same centre and rotation has its backrest front face at z = +21.
+    const backrestFrontZ = 21
+    for (const id of ['man-sit', 'woman-sit'] as const) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
+      const above = parts.filter((q) => {
+        const rx = q.rotationX ?? 0
+        const ey = rx ? Math.abs(Math.cos(rx)) * q.sy + Math.abs(Math.sin(rx)) * q.sz : q.sy
+        return q.cy - ey / 2 >= 45 - EPS
+      })
+      expect(above.length).toBeGreaterThanOrEqual(4)
+      for (const q of above) {
+        const rx = q.rotationX ?? 0
+        const ey = rx ? Math.abs(Math.cos(rx)) * q.sy + Math.abs(Math.sin(rx)) * q.sz : q.sy
+        const { x: fx, z: ez } = partFootprint(q)
+        expect(q.cz + ez / 2).toBeLessThanOrEqual(backrestFrontZ + EPS)
+        expect(q.cx - fx / 2).toBeGreaterThanOrEqual(-p.widthCm / 2 - EPS)
+        expect(q.cx + fx / 2).toBeLessThanOrEqual(p.widthCm / 2 + EPS)
+        expect(q.cy - ey / 2).toBeGreaterThanOrEqual(-EPS)
+        expect(q.cy + ey / 2).toBeLessThanOrEqual(p.heightCm + EPS)
+        expect(q.cz - ez / 2).toBeGreaterThanOrEqual(-p.depthCm / 2 - EPS)
+        expect(q.cz + ez / 2).toBeLessThanOrEqual(p.depthCm / 2 + EPS)
+      }
+    }
+  })
+
   it('personSitFloor has no part higher than H', () => {
     const p = FURNITURE_PRESETS.find((x) => x.id === 'child-sit')!
     const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)

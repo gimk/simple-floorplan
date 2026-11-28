@@ -588,15 +588,21 @@ function personMetrics(c: Ctx, S: number): PersonMetrics {
   }
 }
 
-function personUpperBody(c: Ctx, s: Shades, m: PersonMetrics, pelvisY0: number, cz: number) {
+/**
+ * Upper body from the pelvis up, centred on `cz`. With `maxBackZ`, the block moves forward only as far as
+ * needed so no part's back face passes it (a seated person must clear the backrest behind it).
+ */
+function personUpperBody(c: Ctx, s: Shades, m: PersonMetrics, pelvisY0: number, cz: number, maxBackZ?: number) {
+  const depth = Math.max(m.pelvisD, m.torsoD, m.neckD, m.headD)
+  const z = maxBackZ === undefined ? cz : cz - Math.max(0, cz + depth / 2 - maxBackZ)
   const pr = Math.min(m.pelvisW, m.pelvisD) * 0.25
   const tr = Math.min(m.torsoW, m.torsoD) * 0.28
-  rbox(c, 0, pelvisY0, cz, m.pelvisW, m.pelvisH, m.pelvisD, s.dark, [pr, pr, pr, pr])
+  rbox(c, 0, pelvisY0, z, m.pelvisW, m.pelvisH, m.pelvisD, s.dark, [pr, pr, pr, pr])
   const torsoY0 = pelvisY0 + m.pelvisH
-  rbox(c, 0, torsoY0, cz, m.torsoW, m.torsoH, m.torsoD, s.base, [tr, tr, tr, tr])
+  rbox(c, 0, torsoY0, z, m.torsoW, m.torsoH, m.torsoD, s.base, [tr, tr, tr, tr])
   const neckY0 = torsoY0 + m.torsoH
-  cyl(c, 0, neckY0, cz, m.neckW, m.neckH, m.neckD, s.light)
-  cyl(c, 0, neckY0 + m.neckH, cz, m.headW, m.headH, m.headD, s.light)
+  cyl(c, 0, neckY0, z, m.neckW, m.neckH, m.neckD, s.light)
+  cyl(c, 0, neckY0 + m.neckH, z, m.headW, m.headH, m.headD, s.light)
 }
 
 function swingLimb(c: Ctx, cx: number, jointY: number, jointZ: number, len: number, thick: number, angle: number, color: string) {
@@ -640,11 +646,14 @@ function personWalk(c: Ctx, s: Shades) {
   personUpperBody(c, s, m, m.legH, 0)
 }
 
+/** Back of a seated person, item-local z: 1 cm in front of the backrest of a 50 cm deep dining chair at the same centre. */
+const SEATED_BACK_Z = 20
+
 function personSit(c: Ctx, s: Shades) {
   const seatY = Math.min(45, c.H * 0.45)
   const S = Math.max(MIN_SIZE, (c.H - seatY) / 0.52)
   const m = personMetrics(c, S)
-  const pelvisZ = c.D / 2 - m.pelvisD / 2 - 2
+  const pelvisZ = Math.min(c.D / 2 - m.pelvisD / 2 - 2, SEATED_BACK_Z - m.pelvisD / 2)
   const thighT = Math.min(seatY * 0.4, Math.max(4, m.legW))
   const thighY0 = Math.max(0, seatY - thighT)
   const thighLen = Math.min(c.D * 0.58, m.legH * 0.52)
@@ -660,7 +669,7 @@ function personSit(c: Ctx, s: Shades) {
     cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, shoulderY - elbowY, m.armW, s.base)
     rbox(c, sx * (m.armX * 0.85), seatY, (pelvisZ + kneeZ) / 2, m.armW * 0.9, m.armW * 0.8, Math.max(m.armW, thighLen * 0.65), s.light, [2, 2, 2, 2])
   }
-  personUpperBody(c, s, m, seatY, pelvisZ)
+  personUpperBody(c, s, m, seatY, pelvisZ, SEATED_BACK_Z)
 }
 
 function personSitFloor(c: Ctx, s: Shades) {
