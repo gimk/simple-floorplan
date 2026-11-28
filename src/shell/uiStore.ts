@@ -94,7 +94,7 @@ export const useUi = create<UiState>((set) => ({
   viewSimpleFurniture: false,
   walkMode: false,
   walkEyeHeightCm: 165,
-  walkFovDeg: 65,
+  walkFovDeg: 50,
   walkPointerLocked: false,
   set: (patch) => set(patch),
 }))

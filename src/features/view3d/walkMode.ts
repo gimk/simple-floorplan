@@ -10,15 +10,15 @@ export const MIN_WALK_EYE_HEIGHT_CM = 40
 /** Space kept between the eye and the ceiling, in cm. */
 export const CEILING_CLEARANCE_CM = 15
 /** Vertical field of view of the walk camera, in degrees. */
-export const DEFAULT_WALK_FOV_DEG = 65
+export const DEFAULT_WALK_FOV_DEG = 50
 /** Narrowest walk field of view, in degrees. */
 export const MIN_WALK_FOV_DEG = 30
 /** Widest walk field of view, in degrees. */
 export const MAX_WALK_FOV_DEG = 110
 /** Walking speed of the eye on the floor plane, in cm/s. */
-export const WALK_SPEED_CM_S = 280
+export const WALK_SPEED_CM_S = 130
 /** Multiplier of the walking speed while the sprint key is held. */
-export const WALK_SPRINT_MULT = 1.8
+export const WALK_SPRINT_MULT = 1.6
 /** Free-look sensitivity, in radians of turn per pixel of mouse travel. */
 export const MOUSE_SENSITIVITY_RAD_PER_PX = 0.0022
 /** Pitch limit, in radians: just short of straight up or straight down. */

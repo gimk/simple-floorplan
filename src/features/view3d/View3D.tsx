@@ -281,6 +281,8 @@ type Built = {
   sun: THREE.DirectionalLight
   hemi: THREE.HemisphereLight
   fill: THREE.DirectionalLight
+  /** Ceiling slabs over rooms and thresholds; shown only in walk mode. */
+  ceilingGroup: THREE.Group
   walls: WallEntry[]
   posts: PostEntry[]
   furniture: THREE.Group[]
@@ -292,7 +294,7 @@ type Built = {
   dispose: () => void
 }
 
-function buildThreeScene(data: SceneData, shadows: boolean): Built {
+function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number): Built {
   const scene = new THREE.Scene()
   const b = data.bounds
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
@@ -360,6 +362,22 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
     m.receiveShadow = true
     scene.add(m)
   }
+
+  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts no shadow, so the sun
+  // still lights the rooms. Lit from below by the hemisphere ground colour; a small emissive keeps it bright
+  // under every backdrop.
+  const ceilingGroup = new THREE.Group()
+  ceilingGroup.visible = false
+  const ceilingMat = mat('ceiling', () => new THREE.MeshStandardMaterial({
+    color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
+  }))
+  for (const poly of [...data.floors, ...data.thresholds]) {
+    const m = new THREE.Mesh(geo(flatGeometry(poly.vertices, undefined, undefined, ceilingHeightCm)), ceilingMat)
+    m.castShadow = false
+    m.receiveShadow = false
+    ceilingGroup.add(m)
+  }
+  scene.add(ceilingGroup)
 
   // Walls: a pivot group at the wall start, on the floor. Scaling its y animates the height.
   const walls: WallEntry[] = []
@@ -534,7 +552,7 @@ function buildThreeScene(data: SceneData, shadows: boolean): Built {
   }
 
   return {
-    scene, sun, hemi, fill, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat,
+    scene, sun, hemi, fill, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -617,7 +635,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const container = containerRef.current
     if (!container || !scene) return
     setContextLost(false)
-    const built = buildThreeScene(scene, shadowsRef.current)
+    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current)
     const b = scene.bounds
     const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
     const dist = (R / Math.sin((FOV * Math.PI) / 360)) * 0.9
@@ -804,6 +822,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
           zoom: ortho.zoom,
         }
         walkActive = true
+        built.ceilingGroup.visible = true
         camera = persp
         controls.object = persp
         controls.enabled = false
@@ -819,6 +838,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       }
       if (!walkActive) return
       walkActive = false
+      built.ceilingGroup.visible = false
       pressedCodes.clear()
       isDraggingLook = false
       if (document.pointerLockElement === canvas) document.exitPointerLock()

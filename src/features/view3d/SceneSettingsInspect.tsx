@@ -111,7 +111,7 @@ export function SceneSettingsInspect() {
             </div>
           </div>
           <RangeField
-            label="Field of view"
+            label="Vertical FOV"
             value={walkFovDeg}
             min={MIN_WALK_FOV_DEG}
             max={MAX_WALK_FOV_DEG}
