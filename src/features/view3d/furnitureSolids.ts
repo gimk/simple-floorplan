@@ -714,14 +714,19 @@ function personStand(c: Ctx, s: Shades) {
 
 function personWalk(c: Ctx, s: Shades) {
   const m = personMetrics(c, c.H)
-  const a = (22 * Math.PI) / 180
   const thighH = m.legH * 0.5, shinH = Math.max(0, m.legH * 0.5 - m.footH)
-  const shoulderY = m.legH + m.pelvisH + m.torsoH * 0.95
+  // Cap the stride angle so both feet fit inside D without clamping behind the ankle.
+  const maxStride = Math.max(0, c.D / 2 - m.footL * 0.68)
+  const legLen = thighH + shinH
+  const sinA = legLen > 0 ? Math.min(Math.sin((22 * Math.PI) / 180), maxStride / legLen) : 0
+  const a = Math.asin(sinA)
+  const hipY = m.footH + legLen * Math.cos(a)
+  const shoulderY = hipY + m.pelvisH + m.torsoH * 0.95
   for (const sx of [-1, 1]) {
     const legA = sx < 0 ? a : -a
-    const armA = -legA
-    swingLimb(c, sx * m.legX, m.legH, 0, thighH, m.legW, legA, s.dark)
-    const kneeY = m.legH - thighH * Math.cos(legA), kneeZ = -thighH * Math.sin(legA)
+    const armA = -legA * 1.2
+    swingLimb(c, sx * m.legX, hipY, 0, thighH, m.legW, legA, s.dark)
+    const kneeY = hipY - thighH * Math.cos(legA), kneeZ = -thighH * Math.sin(legA)
     swingLimb(c, sx * m.legX, kneeY, kneeZ, shinH, m.legW * 0.85, legA, s.dark)
     const ankleZ = kneeZ - shinH * Math.sin(legA)
     box(c, sx * m.legX, 0, ankleZ - m.footL * 0.18, m.footW, m.footH, m.footL, s.dark)
@@ -729,7 +734,7 @@ function personWalk(c: Ctx, s: Shades) {
     const elbowY = shoulderY - m.upperArmH * Math.cos(armA), elbowZ = -m.upperArmH * Math.sin(armA)
     swingLimb(c, sx * m.armX, elbowY, elbowZ, m.forearmH, m.armW * 0.85, armA, s.light)
   }
-  personUpperBody(c, s, m, m.legH, 0)
+  personUpperBody(c, s, m, hipY, 0)
 }
 
 /** Back of a seated person, item-local z: 1 cm in front of the backrest of a 50 cm deep dining chair at the same centre. */
@@ -740,22 +745,35 @@ function personSit(c: Ctx, s: Shades) {
   const S = Math.max(MIN_SIZE, (c.H - seatY) / 0.52)
   const m = personMetrics(c, S)
   const pelvisZ = Math.min(c.D / 2 - m.pelvisD / 2 - 2, SEATED_BACK_Z - m.pelvisD / 2)
+  const depth = Math.max(m.pelvisD, m.torsoD, m.neckD, m.headD)
+  const bodyZ = pelvisZ - Math.max(0, pelvisZ + depth / 2 - SEATED_BACK_Z)
   const thighT = Math.min(seatY * 0.4, Math.max(4, m.legW))
   const thighY0 = Math.max(0, seatY - thighT)
-  const thighLen = Math.min(c.D * 0.58, m.legH * 0.52)
-  const kneeZ = pelvisZ - thighLen
-  const thighCz = (pelvisZ + kneeZ) / 2
-  const shinH = Math.max(0, thighY0 - m.footH)
+  // Keep the knee far enough back that the foot fits inside -D/2 without clamping behind the ankle.
+  const minKneeZ = -c.D / 2 + m.footL * 0.68
+  const kneeZ = Math.max(minKneeZ, bodyZ - Math.min(c.D * 0.58, m.legH * 0.52))
+  const thighSpan = Math.max(thighT, bodyZ - kneeZ + thighT * 0.5)
+  const thighCz = (bodyZ + kneeZ) / 2
+  const shinH = Math.max(0, seatY - thighT * 0.35 - m.footH)
   const shoulderY = seatY + m.pelvisH + m.torsoH * 0.95
-  const elbowY = Math.max(seatY, shoulderY - m.upperArmH)
+  const forearmT = m.armW * 0.85
+  const elbowY = seatY + Math.max(2, m.pelvisH * 0.5)
+  const forearmLen = Math.max(m.armW, m.forearmH * 0.95)
+  const handL = m.armW * 0.95
+  const handH = forearmT * 0.75
+  const thighR = Math.min(m.legW, thighT) * 0.42
   for (const sx of [-1, 1]) {
-    rbox(c, sx * m.legX, thighY0, thighCz, m.legW, thighT, thighLen, s.dark, [2, 2, 2, 2])
+    rbox(c, sx * m.legX, thighY0, thighCz, m.legW, thighT, thighSpan, s.dark, [thighR, thighR, thighR, thighR])
     cyl(c, sx * m.legX, m.footH, kneeZ, m.legW * 0.85, shinH, m.legW * 0.85, s.dark)
-    box(c, sx * m.legX, 0, kneeZ - m.footL * 0.25, m.footW, m.footH, m.footL, s.dark)
-    cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, shoulderY - elbowY, m.armW, s.base)
-    rbox(c, sx * (m.armX * 0.85), seatY, (pelvisZ + kneeZ) / 2, m.armW * 0.9, m.armW * 0.8, Math.max(m.armW, thighLen * 0.65), s.light, [2, 2, 2, 2])
+    box(c, sx * m.legX, 0, kneeZ - m.footL * 0.18, m.footW, m.footH, m.footL, s.dark)
+    // Shoulder -> upper arm -> forearm -> hand chain, overlapping at elbow and wrist.
+    cyl(c, sx * m.armX, elbowY, bodyZ, m.armW, Math.max(MIN_SIZE, shoulderY - elbowY), m.armW, s.base)
+    const forearmCz = bodyZ - forearmLen / 2 + m.armW * 0.25
+    cyl(c, sx * m.armX * 0.92, elbowY, forearmCz, forearmT, forearmLen, forearmT, s.light, { rotationX: Math.PI / 2 })
+    const handCz = forearmCz - forearmLen / 2 - handL * 0.3
+    rbox(c, sx * m.armX * 0.92, elbowY + (forearmT - handH) / 2, handCz, forearmT, handH, handL, s.light, [1.5, 1.5, 1.5, 1.5])
   }
-  personUpperBody(c, s, m, seatY, pelvisZ, SEATED_BACK_Z)
+  personUpperBody(c, s, m, seatY, bodyZ, SEATED_BACK_Z)
 }
 
 function personSitFloor(c: Ctx, s: Shades) {
@@ -763,17 +781,29 @@ function personSitFloor(c: Ctx, s: Shades) {
   const m = personMetrics(c, S)
   const pelvisZ = c.D / 2 - m.pelvisD / 2 - 1
   const legT = Math.min(c.H * 0.25, Math.max(3.5, m.legW))
-  const legLen = Math.min(Math.max(MIN_SIZE, c.D - m.pelvisD - m.footH - 2), m.legH * 0.92)
-  const legStartZ = pelvisZ - m.pelvisD * 0.25
-  const ankleZ = legStartZ - legLen
+  const shinT = legT * 0.88
+  const maxLegLen = Math.max(MIN_SIZE, pelvisZ - (-c.D / 2 + m.footH / 2))
+  const legLen = Math.min(maxLegLen, m.legH * 0.9)
+  const kneeZ = pelvisZ - legLen * 0.52
+  const ankleZ = pelvisZ - legLen
+  const footUpH = Math.min(c.H, m.footL * 0.85)
   const shoulderY = m.pelvisH + m.torsoH * 0.95
-  const elbowY = Math.max(legT, shoulderY - m.upperArmH)
+  const elbowY = Math.max(legT + 1, shoulderY - m.upperArmH * 1.15)
+  const forearmAngle = 1.15
+  const forearmT = m.armW * 0.85
+  const handW = forearmT
+  const handH = forearmT * 0.65
+  const handL = m.armW * 0.95
   for (const sx of [-1, 1]) {
-    rbox(c, sx * m.legX, 0, legStartZ - legLen * 0.26, m.legW, legT, legLen * 0.52, s.dark, [2, 2, 2, 2])
-    rbox(c, sx * m.legX, 0, legStartZ - legLen * 0.76, m.legW * 0.88, legT * 0.9, legLen * 0.48, s.dark, [2, 2, 2, 2])
-    box(c, sx * m.legX, 0, ankleZ - m.footH / 2, m.footW, Math.min(c.H, m.footL * 0.75), m.footH, s.dark)
-    cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, shoulderY - elbowY, m.armW, s.base)
-    rbox(c, sx * (m.armX * 0.85), legT, legStartZ - m.forearmH * 0.3, m.armW * 0.85, m.armW * 0.8, m.forearmH * 0.8, s.light, [2, 2, 2, 2])
+    cyl(c, sx * m.legX, 0, (pelvisZ + kneeZ) / 2, legT, legLen * 0.54, legT, s.dark, { rotationX: Math.PI / 2 })
+    cyl(c, sx * m.legX, (legT - shinT) * 0.1, (kneeZ + ankleZ) / 2, shinT, legLen * 0.5, shinT, s.dark, { rotationX: Math.PI / 2 })
+    box(c, sx * m.legX, 0, ankleZ, m.footW, footUpH, m.footH, s.dark)
+    // Shoulder -> upper arm -> angled forearm -> hand resting near the thighs/floor.
+    cyl(c, sx * m.armX, elbowY, pelvisZ, m.armW, Math.max(MIN_SIZE, shoulderY - elbowY), m.armW, s.base)
+    swingLimb(c, sx * m.armX * 0.94, elbowY, pelvisZ, m.forearmH, forearmT, forearmAngle, s.light)
+    const handY = elbowY - m.forearmH * Math.cos(forearmAngle)
+    const handZ = pelvisZ - m.forearmH * Math.sin(forearmAngle)
+    rbox(c, sx * m.armX * 0.94, Math.max(0, handY - handH / 2), handZ - handL * 0.2, handW, handH, handL, s.light, [1.5, 1.5, 1.5, 1.5])
   }
   personUpperBody(c, s, m, 0, pelvisZ)
 }
