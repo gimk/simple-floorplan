@@ -1,6 +1,7 @@
-// Flip (Shift+H horizontal, Shift+V vertical). One item: the flipX / flipY flag of the item toggles,
-// nothing else changes. Two or more items: their centres mirror across the centre of the selection
-// bounds and each rotation follows the mirror (see `flippedAngle`). One undo step either way.
+// Flip (Shift+H horizontal, Shift+V vertical). A flip is a mirror on a screen axis, so the item keeps
+// its centre: the flag of that axis toggles and the rotation becomes 360 - deg (see `flippedAngle`).
+// Two or more items: their centres also mirror across the centre of the selection bounds. One undo
+// step either way.
 // Units: cm and degrees. Pure math first, then the store action App.tsx calls.
 import { useDoc } from '../../model/store'
 import type { Artboard, FurnitureItem, Selection } from '../../model/types'
@@ -14,12 +15,14 @@ import { selectionArtboardId } from './selectionActions'
 export type FlipAxis = 'x' | 'y'
 
 /**
- * Rotation of an item after a mirror: 360 - deg for a horizontal flip, 180 - deg for a vertical one,
- * normalized to [0, 360) and rounded to 0.1 degree. A horizontal mirror of a box drawn at `deg` is the
- * same box drawn at `-deg`; a vertical one keeps the box across the horizontal axis, so 180 - deg.
+ * Rotation of an item after a mirror on a screen axis. The item is drawn as
+ * `translate(x y) rotate(deg) scale(flipX ? -1 : 1, flipY ? -1 : 1)`, and M · R(deg) = R(-deg) · M
+ * for M = scale(-1, 1) as well as for M = scale(1, -1). So both axes give 360 - deg, normalized to
+ * [0, 360) and rounded to 0.1 degree. The axis parameter stays in the signature for the callers that
+ * pick the flag, and it is unused here on purpose: the angle is the same for both axes.
  */
-export function flippedAngle(deg: number, axis: FlipAxis): number {
-  const r = Math.round(normalizeAngle(axis === 'x' ? 360 - deg : 180 - deg) * 10) / 10
+export function flippedAngle(deg: number, _axis: FlipAxis): number {
+  const r = Math.round(normalizeAngle(360 - deg) * 10) / 10
   return r === 360 ? 0 : r
 }
 
@@ -30,8 +33,8 @@ export type FlipPatch = { flipX?: boolean; flipY?: boolean; xCm?: number; yCm?: 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000
 
 /**
- * Patch of every item of a flip. One item: only its flag toggles. Two items or more: the flags of all
- * items toggle and their centres mirror across the centre of `bounds`.
+ * Patch of every item of a flip. One item: the flag toggles and the rotation mirrors; the item does
+ * not move. Two items or more: the same, and their centres mirror across the centre of `bounds`.
  */
 export function flipPatches(
   items: readonly FurnitureItem[],
@@ -41,7 +44,13 @@ export function flipPatches(
   const patches = new Map<string, FlipPatch>()
   if (items.length === 0) return patches
   if (items.length === 1 || !bounds) {
-    for (const f of items) patches.set(f.id, axis === 'x' ? { flipX: !f.flipX } : { flipY: !f.flipY })
+    for (const f of items) {
+      const patch: FlipPatch = {
+        ...(axis === 'x' ? { flipX: !f.flipX } : { flipY: !f.flipY }),
+        rotationDeg: flippedAngle(f.rotationDeg, axis),
+      }
+      patches.set(f.id, patch)
+    }
     return patches
   }
   const cx = (bounds.minX + bounds.maxX) / 2
