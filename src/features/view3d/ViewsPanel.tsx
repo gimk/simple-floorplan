@@ -39,6 +39,7 @@ const cameraKey = (v: SavedView) => JSON.stringify([v.position, v.target, v.fov,
 function useViewThumbnails(handleRef: RefObject<View3DHandle | null>, artboard: Artboard | undefined, views: SavedView[]) {
   const backdrop = useUi((s) => s.viewBackdrop)
   const shadows = useUi((s) => s.viewShadows)
+  const simpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const [urls, setUrls] = useState<Record<string, string>>({})
   const cache = useRef(new Map<string, { key: string; url: string }>())
   const [sceneVersion, setSceneVersion] = useState(0)
@@ -62,7 +63,7 @@ function useViewThumbnails(handleRef: RefObject<View3DHandle | null>, artboard: 
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const store = cache.current
-    const sceneKey = `${sceneVersion}|${backdrop}|${shadows}`
+    const sceneKey = `${sceneVersion}|${backdrop}|${shadows}|${simpleFurniture}`
 
     // Drop thumbnails of deleted views.
     const live = new Set(views.map((v) => v.id))
@@ -98,7 +99,7 @@ function useViewThumbnails(handleRef: RefObject<View3DHandle | null>, artboard: 
     return () => { cancelled = true; if (timer) clearTimeout(timer) }
     // `views` is covered by `signature` (and the ids it lists).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, sceneVersion, backdrop, shadows, retry, handleRef])
+  }, [signature, sceneVersion, backdrop, shadows, simpleFurniture, retry, handleRef])
 
   useEffect(() => {
     const store = cache.current

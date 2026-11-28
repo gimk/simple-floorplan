@@ -54,6 +54,8 @@ type UiData = {
   viewBackdrop: ViewBackdrop
   /** 3D Views mode: draw shadows in the 3D scene. */
   viewShadows: boolean
+  /** 3D Views mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
+  viewSimpleFurniture: boolean
 }
 
 type UiState = UiData & {
@@ -81,6 +83,7 @@ export const useUi = create<UiState>((set) => ({
   viewProjection: 'perspective',
   viewBackdrop: 'light',
   viewShadows: true,
+  viewSimpleFurniture: false,
   set: (patch) => set(patch),
 }))
 

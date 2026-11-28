@@ -34,6 +34,7 @@ export function SceneSettingsInspect() {
   const viewProjection = useUi((s) => s.viewProjection)
   const viewBackdrop = resolveBackdrop(useUi((s) => s.viewBackdrop))
   const viewShadows = useUi((s) => s.viewShadows)
+  const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const setUi = useUi((s) => s.set)
   const activeId = useUi((s) => s.activeArtboardId)
   const artboard = useDoc((s) => s.doc.artboards.find((a) => a.id === activeId) ?? s.doc.artboards[0])
@@ -57,6 +58,7 @@ export function SceneSettingsInspect() {
           <Segmented options={BACKDROP_OPTIONS} value={viewBackdrop} ariaLabel="Backdrop" onChange={(v) => setUi({ viewBackdrop: v as ViewBackdrop })} />
         </div>
         <SwitchRow label="Shadows" checked={viewShadows} onChange={(c) => setUi({ viewShadows: c })} />
+        <SwitchRow label="Simple furniture" checked={viewSimpleFurniture} onChange={(c) => setUi({ viewSimpleFurniture: c })} />
         <StatGrid
           items={[
             { label: 'Ceiling height', value: `${formatDecimal(ceiling, 0)} cm` },

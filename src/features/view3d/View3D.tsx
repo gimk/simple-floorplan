@@ -546,12 +546,13 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const viewProjection = useUi((s) => s.viewProjection)
   const viewBackdrop = useUi((s) => s.viewBackdrop)
   const viewShadows = useUi((s) => s.viewShadows)
+  const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const selection = useUi((s) => s.selection)
 
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const artboardId = artboard?.id
-  const scene = useMemo(() => (artboard ? buildScene(artboard) : null), [artboard])
+  const scene = useMemo(() => (artboard ? buildScene(artboard, { simplifiedFurniture: viewSimpleFurniture }) : null), [artboard, viewSimpleFurniture])
 
   const containerRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<Api | null>(null)

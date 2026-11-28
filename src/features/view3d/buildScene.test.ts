@@ -466,6 +466,32 @@ describe('furniture solids', () => {
   })
 })
 
+describe('simplified furniture', () => {
+  // 61 items: past the old hardcoded "more than 60 items" rule, which the UI toggle replaces.
+  const manyItems = (n: number): FurnitureItem[] =>
+    Array.from({ length: n }, (_, i) => item({ id: `f${i}`, name: 'Sofa', xCm: 10 + i * 5 }))
+
+  it('keeps detailed multi-part models by default, whatever the furniture count', () => {
+    const built = buildScene(one({ furniture: manyItems(61) })).furniture
+    expect(built).toHaveLength(61)
+    for (const f of built) expect(f.parts.length).toBeGreaterThan(1)
+  })
+
+  it('builds one simplified solid per item when asked', () => {
+    const built = buildScene(one({ furniture: manyItems(61) }), { simplifiedFurniture: true }).furniture
+    expect(built).toHaveLength(61)
+    for (const f of built) expect(f.parts.length).toBe(1)
+  })
+
+  it('keeps the detailed model of a single item unless simplified is asked for', () => {
+    const detailed = buildScene(one({ furniture: [item()] })).furniture[0]
+    const simple = buildScene(one({ furniture: [item()] }), { simplifiedFurniture: true }).furniture[0]
+    expect(detailed.parts.length).toBeGreaterThan(1)
+    expect(simple.parts.length).toBe(1)
+    expect(simple).toMatchObject({ id: 'f', x: 100, z: 50, widthCm: 60, depthCm: 40 })
+  })
+})
+
 describe('bounds', () => {
   it('falls back to 400 x 400 centred on the origin for an empty artboard', () => {
     const s = buildScene(board())

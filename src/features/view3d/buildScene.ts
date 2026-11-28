@@ -1133,7 +1133,7 @@ function computeBounds(points: Pt[], maxY: number): SceneBounds {
 // ---------- entry point ----------
 
 /** Build the 3D scene data of one artboard (artboard-local cm). Pure: no side effects. */
-export function buildScene(artboard: Artboard): SceneData {
+export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boolean } = {}): SceneData {
   const ceiling = Number.isFinite(artboard.ceilingHeightCm) && artboard.ceilingHeightCm > 0
     ? artboard.ceilingHeightCm
     : DEFAULT_CEILING_HEIGHT_CM
@@ -1176,7 +1176,8 @@ export function buildScene(artboard: Artboard): SceneData {
     w.isOuter = covered < 3
   }
   const cornerPosts = buildCornerPosts(rooms, builds, ceiling)
-  const furniture = artboard.furniture.map((f) => buildFurniture(f, artboard.furniture.length > 60))
+  const simplified = opts.simplifiedFurniture ?? false
+  const furniture = artboard.furniture.map((f) => buildFurniture(f, simplified))
 
   const points: Pt[] = []
   for (const f of floors) points.push(...f.vertices)
