@@ -31,7 +31,7 @@ import { toast } from '../toast'
 import { addFurniture } from './actions'
 import { MAX_FURNITURE_CM, MIN_FURNITURE_CM } from './geometry'
 import { useCustomPresets } from './customPresets'
-import { FURNITURE_MODEL_OPTIONS, modelFromSelect } from './models'
+import { FURNITURE_MODEL_GROUPS, modelFromSelect } from './models'
 import { FURNITURE_CATEGORY_BY_ID, FURNITURE_COLORS, FURNITURE_PRESETS, type FurniturePreset } from './presets'
 import { getModifiers } from '../../shell/modifiers'
 import { isWallMounted, snapToWall } from './wallMount'
@@ -306,7 +306,7 @@ export function FurniturePanel() {
             id={modelId}
             ariaLabel="Custom shape model"
             value={model}
-            options={FURNITURE_MODEL_OPTIONS}
+            options={FURNITURE_MODEL_GROUPS}
             onChange={(value) => setModel(modelFromSelect(value) ?? 'box')}
           />
         </FieldRow>

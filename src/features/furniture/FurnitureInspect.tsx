@@ -34,7 +34,7 @@ import { MAX_FURNITURE_CM, MIN_FURNITURE_CM, cornerRadiiPatch, furnitureCornerRa
 import type { CornerRadii } from './geometry'
 import { useCustomPresets } from './customPresets'
 import { FURNITURE_COLORS } from './presets'
-import { FURNITURE_MODEL_OPTIONS, modelFromSelect } from './models'
+import { FURNITURE_MODEL_GROUPS, modelFromSelect } from './models'
 import { furnitureArchetype } from '../view3d/furnitureSolids'
 
 export type FurnitureInspectProps = {
@@ -296,7 +296,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
             id={modelId}
             ariaLabel="Furniture 3D model"
             value={item.model ?? autoModel}
-            options={FURNITURE_MODEL_OPTIONS}
+            options={FURNITURE_MODEL_GROUPS}
             onChange={(value) => {
               const model = modelFromSelect(value)
               if (model && model !== (item.model ?? autoModel)) patch({ model })
