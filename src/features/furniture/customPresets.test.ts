@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CUSTOM_PRESETS_KEY, loadCustomPresets, saveCustomPresets, useCustomPresets } from './customPresets'
+import { MIN_FURNITURE_CM } from './geometry'
 
 const base = { name: 'Chair', shape: 'rect' as const, widthCm: 50, depthCm: 50, color: '#fff', heightCm: 75 }
 
@@ -33,7 +34,7 @@ describe('customPresets', () => {
 
   it('clamps sizes', () => {
     const p = useCustomPresets.getState().addPreset({ ...base, widthCm: 1, depthCm: 99999 })
-    expect(p.widthCm).toBe(15)
+    expect(p.widthCm).toBe(MIN_FURNITURE_CM)
     expect(p.depthCm).toBe(1000)
   })
 

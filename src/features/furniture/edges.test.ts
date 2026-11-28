@@ -205,13 +205,13 @@ describe('edge resize', () => {
     expect(shifted.depthCm).toBe(MAX_FURNITURE_CM)
     expect(shifted.widthCm).toBeGreaterThanOrEqual(MIN_FURNITURE_CM)
     expect(shifted.widthCm).toBeLessThanOrEqual(MAX_FURNITURE_CM)
-    // Shift shrinks both axes by one factor, so the narrow side stops the drag at 0.75 (15 / 20).
-    const shrunk = resizeFurnitureFromHandle(item({ widthCm: 900, depthCm: 20 }), right, { x: 0, y: 150 }, {
+    // Shift shrinks both axes by one factor, so the narrow side stops the drag at 0.4 (2 / 5).
+    const shrunk = resizeFurnitureFromHandle(item({ widthCm: 900, depthCm: 5 }), right, { x: 0, y: 150 }, {
       shift: true,
       precisionCm: 0.1,
     })
     expect(shrunk.depthCm).toBe(MIN_FURNITURE_CM)
-    expect(shrunk.widthCm).toBe(675)
+    expect(shrunk.widthCm).toBe(360)
   })
 
   it('rounds to the precision of the artboard', () => {

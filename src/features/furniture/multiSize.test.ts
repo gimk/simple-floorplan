@@ -159,7 +159,7 @@ describe('sizePatches on a mixed rect + circle selection', () => {
 
 describe('validation and clamping', () => {
   it('clamps a width and a depth to the size limits', () => {
-    expect(sizePatch(item(), 'width', 5)).toEqual({ widthCm: MIN_FURNITURE_CM })
+    expect(sizePatch(item(), 'width', 1)).toEqual({ widthCm: MIN_FURNITURE_CM })
     expect(sizePatch(item(), 'width', 5000)).toEqual({ widthCm: MAX_FURNITURE_CM })
     expect(sizePatch(item(), 'depth', 1)).toEqual({ depthCm: MIN_FURNITURE_CM })
     expect(sizePatch(item(), 'depth', 9999)).toEqual({ depthCm: MAX_FURNITURE_CM })

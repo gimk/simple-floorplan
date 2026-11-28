@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FURNITURE_PRESETS } from '../furniture/presets'
-import type { FurnitureItem } from '../../model/types'
+import { FURNITURE_MODELS, type FurnitureItem } from '../../model/types'
 import { RUG_LIFT_CM, RUG_MAX_HEIGHT_CM } from './buildScene'
 import { deriveShades, furnitureArchetype, furnitureParts, partFootprint } from './furnitureSolids'
 import type { FurnitureArchetype } from './furnitureSolids'
@@ -17,6 +17,20 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   'man-idle': 'personStand', 'man-walk': 'personWalk', 'man-sit': 'personSit',
   'woman-idle': 'personStand', 'woman-walk': 'personWalk', 'woman-sit': 'personSit',
   'child-idle': 'personStand', 'child-walk': 'personWalk', 'child-sit': 'personSitFloor',
+  'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
+  recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
+  'extending-table': 'table', 'console-table': 'table',
+  'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
+  'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
+  bidet: 'bidet', 'towel-rail': 'towelRail', 'vanity-unit': 'vanityUnit', 'corner-bath': 'cornerBath', 'shower-screen': 'showerScreen',
+  tv: 'tv', radiator: 'radiator', fireplace: 'fireplace', piano: 'piano', 'grand-piano': 'grandPiano',
+  'l-desk': 'lDesk', monitor: 'monitor', 'filing-cabinet': 'filingCabinet', 'printer-stand': 'pedestal',
+  'coat-rack': 'coatRack', boiler: 'boiler', 'ironing-board': 'ironingBoard', 'laundry-basket': 'laundryBasket',
+  'floor-lamp': 'floorLamp', 'table-lamp': 'tableLamp', 'pendant-light': 'pendantLight', 'ceiling-light': 'ceilingLight',
+  'wall-light': 'wallLight', chandelier: 'chandelier', 'track-light': 'trackLight',
+  'garden-table': 'table', 'garden-chair': 'chair', 'outdoor-sofa': 'sofa', 'sun-lounger': 'sunLounger',
+  parasol: 'parasol', barbecue: 'barbecue', bicycle: 'bicycle', treadmill: 'treadmill', 'exercise-bike': 'exerciseBike',
+  plant: 'plant',
 }
 
 function item(p: (typeof FURNITURE_PRESETS)[number], extra: Partial<FurnitureItem> = {}): FurnitureItem {
@@ -29,8 +43,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 51 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(51)
+  it('covers all 103 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(103)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -60,6 +74,32 @@ describe('furnitureSolids', () => {
       }
     })
   }
+
+  it('gives at least one part for every model of FURNITURE_MODELS except box', () => {
+    for (const model of FURNITURE_MODELS) {
+      if (model === 'box') continue
+      const f: FurnitureItem = {
+        id: model, name: 'Thing', shape: 'rect', xCm: 0, yCm: 0, widthCm: 90, depthCm: 70,
+        rotationDeg: 0, color: '#6b8fb5', heightCm: 80, model,
+      }
+      expect(furnitureArchetype(f, 80)).toBe(model)
+      expect(furnitureParts(f, 80, radii).length).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('reads the new names, with the specific rule before the general one', () => {
+    const n = (name: string) => furnitureArchetype({ name }, 80)
+    expect(n('Bunk Bed')).toBe('bunkBed')
+    expect(n('Bed')).toBe('bed')
+    expect(n('Table Lamp')).toBe('tableLamp')
+    expect(n('Corner Bath')).toBe('cornerBath')
+    expect(n('Exercise Bike')).toBe('exerciseBike')
+    expect(n('Bicycle')).toBe('bicycle')
+    expect(n('TV Unit')).toBe('tvUnit')
+    expect(n('TV')).toBe('tv')
+    expect(n('Towel Rail')).toBe('towelRail')
+    expect(n('Shower Screen')).toBe('showerScreen')
+  })
 
   it('uses 1 pillow under 110 cm and 2 pillows from 110 cm', () => {
     const pillows = (id: string) => {
@@ -115,7 +155,7 @@ describe('furnitureSolids', () => {
     const round = furnitureParts(f, 80, [5, 5, 5, 5])
     expect(round[0].kind).toBe('roundedBox')
     expect(round[0].cornerRadiiCm).toEqual([5, 5, 5, 5])
-    const circle = furnitureParts(item(p, { name: 'Pouf', shape: 'circle' }), 40, radii)
+    const circle = furnitureParts(item(p, { name: 'My round thing', shape: 'circle' }), 40, radii)
     expect(circle[0].kind).toBe('cylinder')
   })
 

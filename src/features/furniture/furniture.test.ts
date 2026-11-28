@@ -63,9 +63,9 @@ describe('presets and swatches', () => {
     expect(FURNITURE_COLORS.map((c) => c.label)).toContain('Terracotta')
   })
 
-  it('51 furniture presets: unique ids, valid shapes and usable sizes', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(51)
-    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(51)
+  it('103 furniture presets: unique ids, valid shapes and usable sizes', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(103)
+    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(103)
     const colors = new Set(FURNITURE_COLORS.map((c) => c.color))
     for (const p of FURNITURE_PRESETS) {
       expect(p.name.length).toBeGreaterThan(0)
@@ -75,7 +75,8 @@ describe('presets and swatches', () => {
       expect(p.depthCm).toBeGreaterThanOrEqual(MIN_FURNITURE_CM)
       expect(p.depthCm).toBeLessThanOrEqual(MAX_FURNITURE_CM)
       expect(p.heightCm).toBeGreaterThan(0)
-      expect(colors.has(p.color)).toBe(true)
+      // Body colours come from FURNITURE_COLORS; the plant uses the garden green of FLOOR_SWATCHES.
+      expect(colors.has(p.color) || p.id === 'plant').toBe(true)
     }
     const byId = new Map(FURNITURE_PRESETS.map((p) => [p.id, p]))
     expect(byId.get('bed')).toMatchObject({ widthCm: 160, depthCm: 200, shape: 'rect' })
@@ -103,16 +104,29 @@ describe('presets and swatches', () => {
     const directional = FURNITURE_PRESETS.filter((p) => p.showDirection === true).map((p) => p.id)
     expect(directional).toEqual([
       'bed', 'single-bed', 'bed-140', 'bed-180', 'bedside-table',
-      'sofa', 'armchair', 'sofa-2', 'corner-sofa', 'dining-chair',
-      'desk',
-      'wardrobe', 'bookshelf', 'chest-of-drawers', 'sideboard', 'tv-unit', 'shoe-cabinet',
+      'bunk-bed', 'changing-table', 'dressing-table',
+      'sofa', 'armchair', 'sofa-2', 'corner-sofa', 'dining-chair', 'recliner', 'chaise-longue',
+      'desk', 'console-table',
+      'wardrobe', 'bookshelf', 'chest-of-drawers', 'sideboard', 'tv-unit', 'shoe-cabinet', 'mirror-wardrobe',
       'kitchen-counter', 'base-cabinet-60', 'sink-unit', 'cooker', 'dishwasher', 'fridge', 'american-fridge',
-      'toilet', 'washbasin', 'double-washbasin', 'washing-machine', 'dryer',
+      'wall-cabinet', 'tall-unit', 'range-hood', 'corner-cabinet', 'freezer',
+      'toilet', 'washbasin', 'double-washbasin', 'washing-machine', 'dryer', 'bidet', 'towel-rail', 'vanity-unit',
+      'tv', 'radiator', 'fireplace', 'piano', 'grand-piano',
+      'l-desk', 'monitor', 'filing-cabinet', 'printer-stand',
+      'boiler', 'wall-light',
+      'garden-chair', 'outdoor-sofa', 'sun-lounger',
+      'treadmill', 'exercise-bike',
       'man-idle', 'man-walk', 'man-sit', 'woman-idle', 'woman-walk', 'woman-sit', 'child-idle', 'child-walk', 'child-sit',
     ])
     const plain = [
-      'baby-cot', 'office-chair', 'dining-table', 'round-table', 'coffee-table', 'dining-table-4', 'side-table',
-      'kitchen-island', 'bathtub', 'shower-tray', 'rug', 'rug-160', 'round-rug',
+      'baby-cot', 'office-chair', 'ottoman', 'bench', 'bar-stool',
+      'dining-table', 'round-table', 'coffee-table', 'dining-table-4', 'side-table', 'extending-table',
+      'kitchen-island', 'kitchen-trolley',
+      'bathtub', 'shower-tray', 'corner-bath', 'shower-screen',
+      'rug', 'rug-160', 'round-rug',
+      'coat-rack', 'ironing-board', 'laundry-basket',
+      'floor-lamp', 'table-lamp', 'pendant-light', 'ceiling-light', 'chandelier', 'track-light',
+      'garden-table', 'parasol', 'barbecue', 'bicycle', 'plant',
     ]
     for (const id of plain) {
       expect(FURNITURE_PRESETS.find((p) => p.id === id)?.showDirection).toBeFalsy()
@@ -125,10 +139,10 @@ describe('presets and swatches', () => {
       expect(FURNITURE_CATEGORY_BY_ID[p.id]).not.toBe('Other')
     }
     expect(new Set(FURNITURE_PRESETS.map((p) => FURNITURE_CATEGORY_BY_ID[p.id]))).toEqual(
-      new Set(['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Decoration']),
+      new Set(['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Living', 'Office', 'Utility', 'Lighting', 'Outdoor', 'Fitness', 'Decoration']),
     )
     expect([...new Set(FURNITURE_PRESETS.map((p) => FURNITURE_CATEGORY_BY_ID[p.id]))]).toEqual(
-      ['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Decoration'],
+      ['Beds', 'Seating', 'Tables', 'Storage', 'Kitchen', 'Bathroom', 'Rugs', 'Living', 'Office', 'Utility', 'Lighting', 'Outdoor', 'Fitness', 'Decoration'],
     )
   })
 })

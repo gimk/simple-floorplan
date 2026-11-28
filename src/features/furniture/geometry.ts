@@ -9,7 +9,7 @@ import { pointInPolygon } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import type { Artboard, FurnitureItem } from '../../model/types'
 
-export const MIN_FURNITURE_CM = 15
+export const MIN_FURNITURE_CM = 2
 export const MAX_FURNITURE_CM = 1000
 
 const EPS = 1e-9

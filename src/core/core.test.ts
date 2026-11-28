@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MIN_FURNITURE_CM } from '../features/furniture/geometry'
 import { createDefaultProject } from '../model/schema'
 import type { ProjectDoc } from '../model/types'
 import { applyCommand, applyCommands, computeOpeningOnWall, isSelfIntersecting, summarizeProject, validateProject } from './index'
@@ -706,7 +707,7 @@ describe('applyCommand: furniture', () => {
 
   it('add_furniture clamps sizes and puts a rug at the bottom of the stack', () => {
     const d1 = ok(createDefaultProject(), { type: 'add_furniture', xCm: 0, yCm: 0, widthCm: 5000, depthCm: 1 }).doc
-    expect(d1.artboards[0].furniture[0]).toMatchObject({ widthCm: 1000, depthCm: 15 })
+    expect(d1.artboards[0].furniture[0]).toMatchObject({ widthCm: 1000, depthCm: MIN_FURNITURE_CM })
     const d2 = ok(d1, { type: 'add_furniture', presetId: 'rug', xCm: 0, yCm: 0 }).doc
     expect(d2.artboards[0].furniture[0].name).toBe('Rug')
   })
