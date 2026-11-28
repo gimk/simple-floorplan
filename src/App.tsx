@@ -71,6 +71,7 @@ import { initTheme } from './shell/theme'
 import { useUi, type Mode } from './shell/uiStore'
 import { shortcutsBlocked, useDialogFocus } from './shell/useDialogFocus'
 import { isGridToggleShortcut } from './shell/shortcuts'
+import { ShortcutsModal } from './shell/ShortcutsModal'
 import { useMediaQuery } from './shell/useDesktop'
 import { ZoomControls } from './shell/ZoomControls'
 import { canvasCenterWorld, fitAll, zoomIn, zoomOut, zoomReset } from './shell/zoom'
@@ -150,134 +151,6 @@ const ALIGN_CODES: Record<string, AlignOp> = {
 
 // 'three' lives in its own chunk: it loads only when Views mode opens.
 const View3D = lazy(() => import('./features/view3d/View3D'))
-
-const SHORTCUTS: { group: string; rows: [string, string][] }[] = [
-  {
-    group: 'General',
-    rows: [
-      ['Undo', undoShortcut()],
-      ['Redo', REDO_KEYS],
-      ['Plan / Design / Views mode', '1 / 2 / 3'],
-      ['Walls off / back only / on (Views mode)', 'W'],
-      ['Fit the 3D camera (Views mode)', 'R'],
-      ['Copy 3D view as PNG (Views mode)', isMac ? '⇧⌘C' : 'Ctrl+Shift+C'],
-      ['Close panel or dialog', 'Esc'],
-      ['This cheat sheet', '?'],
-    ],
-  },
-  {
-    group: 'Tools',
-    rows: [
-      ['Select', 'V'],
-      ['Rectangle', 'R'],
-      ['Pen', 'P'],
-      ['Cutout', 'X'],
-      ['Artboard', 'A'],
-      ['Tape measure', 'M'],
-      ['90° angle lock', 'O'],
-    ],
-  },
-  {
-    group: 'View',
-    rows: [
-      ['Zoom in', '+'],
-      ['Zoom out', '-'],
-      ['Zoom to 100%', '0'],
-      ['Fit all', 'F or Shift+1'],
-      ['Zoom to selection', 'Shift+2'],
-      ['Hide all panels', isMac ? '⌘\\' : 'Ctrl+\\'],
-      ['Show / hide grid (Plan mode)', isMac ? "⌘'" : "Ctrl+'"],
-    ],
-  },
-  {
-    group: 'Edit',
-    rows: [
-      ['Delete selection', 'Del'],
-      ['Duplicate', isMac ? '⌘D' : 'Ctrl+D'],
-      ['Group / Ungroup', isMac ? '⌘G / ⇧⌘G' : 'Ctrl+G / Ctrl+Shift+G'],
-      ['Copy as PNG', isMac ? '⇧⌘C' : 'Ctrl+Shift+C'],
-      ['Furniture back / front', '[ / ]'],
-      ['Furniture to back / front', isMac ? '⌘[ / ⌘]' : 'Ctrl+[ / Ctrl+]'],
-      ['Copy / cut furniture', isMac ? '⌘C / ⌘X' : 'Ctrl+C / Ctrl+X'],
-      ['Paste furniture', isMac ? '⌘V' : 'Ctrl+V'],
-      ['Copy properties', isMac ? '⌥⌘C' : 'Ctrl+Alt+C'],
-      ['Paste properties', isMac ? '⌥⌘V' : 'Ctrl+Alt+V'],
-      ['Rename item', isMac ? '⌘R' : 'Ctrl+R'],
-    ],
-  },
-  {
-    group: 'Selection',
-    rows: [
-      ['Select all', isMac ? '⌘A' : 'Ctrl+A'],
-      ['Next / previous item', 'Tab / Shift+Tab'],
-      ['Clear selection', 'Esc'],
-      ['Enter group', 'Enter'],
-      ['Select whole group', 'Shift+Enter'],
-      ['Move by 1 cm', 'Arrows'],
-      ['Move by 10 cm', 'Shift+Arrows'],
-    ],
-  },
-  {
-    group: 'Arrange',
-    rows: [
-      ['Align left / right', 'Alt+A / Alt+D'],
-      ['Align top / bottom', 'Alt+W / Alt+S'],
-      ['Align centers', 'Alt+H / Alt+V'],
-      ['Distribute horizontally', isMac ? '⌃⌥H' : 'Shift+Alt+H'],
-      ['Distribute vertically', isMac ? '⌃⌥V' : 'Shift+Alt+V'],
-      ['Flip horizontal / vertical', 'Shift+H / Shift+V'],
-    ],
-  },
-  {
-    group: 'Mouse',
-    rows: [
-      ['Pan the canvas', 'Space+drag'],
-      ['Lock move to axis', 'Shift+drag'],
-      ['Resize from center', 'Option/Alt+drag handle'],
-      ['Select inside group', isMac ? '⌘+click' : 'Ctrl+click'],
-    ],
-  },
-]
-
-/** Cheat-sheet modal for the keyboard shortcuts. Closes with Esc (global handler), the button or the backdrop. */
-function ShortcutsModal({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useDialogFocus(true, dialogRef)
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" data-testid="shortcuts-modal">
-      <button type="button" aria-label="Close keyboard shortcuts" tabIndex={-1} className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={onClose} />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Keyboard shortcuts"
-        className="glass-overlay anim-wipe-down relative max-h-full w-full max-w-md overflow-y-auto border border-ink! p-4 text-sm text-ink"
-      >
-        <div className="mb-3 flex items-center justify-between border-b border-rule-hair pb-2">
-          <h2 className="text-base font-semibold tracking-tight text-ink">Keyboard shortcuts</h2>
-          <IconButton label="Close" icon={<X size={16} />} onClick={onClose} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {SHORTCUTS.map((g) => (
-            <section key={g.group}>
-              <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">{g.group}</h3>
-              <dl className="space-y-1">
-                {g.rows.map(([what, keys]) => (
-                  <div key={what} className="flex items-center justify-between gap-3">
-                    <dt className="text-ink-2">{what}</dt>
-                    <dd>
-                      <kbd className="border border-rule bg-paper px-1.5 py-0.5 font-mono text-xs text-ink">{keys}</kbd>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 /**
  * UI state of a mode switch, shared by the Mode control and the plain '1' / '2' / '3' shortcuts.
@@ -1341,7 +1214,7 @@ export default function App() {
           )}
         </aside>
       </div>
-      {shortcutsOpen && <ShortcutsModal onClose={() => setUi({ shortcutsOpen: false })} />}
+      {shortcutsOpen && <ShortcutsModal mode={mode} onClose={() => setUi({ shortcutsOpen: false })} />}
       {pasteOpen && <PasteJsonModal onClose={() => setPasteOpen(false)} onImported={onPasted} />}
       <ToastHost />
     </div>
