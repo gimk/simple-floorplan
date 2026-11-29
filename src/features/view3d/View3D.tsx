@@ -23,6 +23,7 @@ import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDire
 import type { WalkPose } from './walkMode'
 import { getJoystickVector, resetJoystickVector } from './touchJoystick'
 import { COARSE_POINTER_QUERY } from './WalkHud'
+import { eyeLiftM, sunDirection } from './site'
 import { useMediaQuery } from '../../shell/useDesktop'
 
 const FOV = PRESET_FOV
@@ -58,6 +59,8 @@ type Api = {
   setWalkMode: (active: boolean) => void
   setWalkEyeHeight: (heightCm: number) => void
   setWalkFov: (fovDeg: number) => void
+  /** Project north and artboard floor: turns the sun and repaints the panorama horizon (no rebuild). */
+  setSite: (northDeg: number | undefined, floor: number | undefined) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
@@ -322,10 +325,12 @@ type Built = {
   selFurnMat: THREE.Material
   /** Selection material of a part of depth rank `r`, with the same polygon offset as the part. */
   selFurnMatFor: (rank: number) => THREE.Material
+  /** Put the sun in the direction of `sunDirection(northDeg)`, at the same distance from the model. */
+  aimSun: (northDeg: number | undefined) => void
   dispose: () => void
 }
 
-function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number): Built {
+function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined): Built {
   const scene = new THREE.Scene()
   const b = data.bounds
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
@@ -334,7 +339,13 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   const hemi = new THREE.HemisphereLight(0xffffff, 0xc9ced2, 1.15)
   scene.add(hemi)
   const sun = new THREE.DirectionalLight(0xfff4e6, 2.4)
-  sun.position.set(b.centerX + R * 0.8, R * 1.8, b.centerZ + R * 0.5)
+  // The sun follows the project north. Its distance (about 2 R) keeps the shadow frustum below valid.
+  const SUN_DIST = R * Math.hypot(0.8, 1.8, 0.5)
+  const aimSun = (n: number | undefined) => {
+    const d = sunDirection(n)
+    sun.position.set(b.centerX + d.x * SUN_DIST, d.y * SUN_DIST, b.centerZ + d.z * SUN_DIST)
+  }
+  aimSun(northDeg)
   sun.target.position.set(b.centerX, 0, b.centerZ)
   sun.castShadow = shadows
   const sc = sun.shadow.camera
@@ -593,7 +604,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
+    scene, sun, hemi, fill, aimSun, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -617,6 +628,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)
   const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
+  const northDeg = useDoc((s) => s.doc.northDeg)
+  const floor = artboard?.floor
   // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
 
@@ -638,6 +651,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkEyeHeightRef = useRef(walkEyeHeightCm)
   const walkFovRef = useRef(walkFovDeg)
   const ceilingHeightRef = useRef(ceilingHeightCm)
+  const siteRef = useRef({ northDeg, floor })
   // Read inside the renderer effect, which must not rebuild when the pointer type changes.
   const coarsePointerRef = useRef(coarsePointer)
 
@@ -658,6 +672,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   }, [selection])
 
   useEffect(() => { ceilingHeightRef.current = ceilingHeightCm }, [ceilingHeightCm])
+  useEffect(() => {
+    siteRef.current = { northDeg, floor }
+    apiRef.current?.setSite(northDeg, floor)
+  }, [northDeg, floor])
   useEffect(() => { coarsePointerRef.current = coarsePointer }, [coarsePointer])
   useEffect(() => {
     apiRef.current?.setWalkMode(walkMode)
@@ -681,7 +699,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const container = containerRef.current
     if (!container || !scene) return
     setContextLost(false)
-    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current)
+    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg)
     const b = scene.bounds
     const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
     const dist = (R / Math.sin((FOV * Math.PI) / 360)) * 0.9
@@ -830,7 +848,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
     const backdrops: BackdropController = createBackdropController(renderer, built.scene, { hemi: built.hemi, sun: built.sun, fill: built.fill })
     const setBackdrop = (bd: ViewBackdrop) => backdrops.apply(bd)
+    backdrops.setSite(eyeLiftM(siteRef.current.floor))
     setBackdrop(backdropRef.current)
+    const setSite = (n: number | undefined, f: number | undefined) => {
+      built.aimSun(n)
+      backdrops.setSite(eyeLiftM(f))
+    }
     const setShadows = (on: boolean) => {
       renderer.shadowMap.enabled = on
       built.sun.castShadow = on
@@ -925,7 +948,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       persp.fov = clampFov(fovDeg)
       persp.updateProjectionMatrix()
     }
-    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov }
+    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov, setSite }
     setSelection(selectionRef.current)
 
     // ----- Walk mode input: pointer lock look, drag fallback, touch drag, keyboard -----

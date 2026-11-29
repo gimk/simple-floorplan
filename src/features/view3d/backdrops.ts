@@ -4,10 +4,13 @@
 // 'dark' is kept for older saves and stays a flat dark room with its original studio lights.
 // 'daylight' / 'city': a procedural equirectangular panorama used as scene.background and, pre-filtered by
 // PMREMGenerator, as scene.environment (image-based lighting).
+// The sun disc follows the scene sun (the project north). On a higher floor the painted hills and
+// buildings drop under the horizon, nearer layers more (src/features/view3d/site.ts).
 // No fog, no sky dome mesh, no ground mesh, no 3D city meshes: everything is painted into one canvas texture.
 import * as THREE from 'three'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { DARK_ROOM, STUDIO_FLOOR, STUDIO_HORIZON, STUDIO_TOP } from './backdropStudio'
+import { horizonDropPx } from './site'
 
 const TEX_W = 2048
 const TEX_H = 1024
@@ -157,8 +160,13 @@ function paintSkyGround(ctx: CanvasRenderingContext2D, sky: [number, string][], 
   ctx.fillRect(0, h, TEX_W, h)
 }
 
-function paintDaylight(ctx: CanvasRenderingContext2D, sunPx: { x: number; y: number }) {
+/** Painted distance of each landscape layer, metres: it sets how far the layer drops on a high floor. */
+const HILLS_FAR_M = 6000, HILLS_MID_M = 3000, TREES_M = 1200
+const CITY_FAR_M = 2000, CITY_MID_M = 600, CITY_NEAR_M = 200
+
+function paintDaylight(ctx: CanvasRenderingContext2D, sunPx: { x: number; y: number }, liftM: number) {
   const horizon = TEX_H / 2
+  const at = (distM: number) => horizon + horizonDropPx(liftM, distM, TEX_H)
   paintSkyGround(
     ctx,
     [[0, '#1f6fc4'], [0.35, '#4a9be0'], [0.7, '#8cc6f0'], [0.93, '#cfe6f6'], [1, '#f7ebd0']],
@@ -169,21 +177,21 @@ function paintDaylight(ctx: CanvasRenderingContext2D, sunPx: { x: number; y: num
   paintClouds(ctx, rand, 10, horizon * 0.78, horizon * 0.92, 0.55)
   paintSun(ctx, sunPx.x, sunPx.y)
   // Distant rolling hills and a treeline, hazier with distance.
-  paintRidge(ctx, horizon, 11, 26, 18, '#a9c3cf')
-  paintRidge(ctx, horizon, 29, 14, 14, '#86a58f')
-  paintRidge(ctx, horizon, 47, 6, 7, '#5f8a62')
+  paintRidge(ctx, at(HILLS_FAR_M), 11, 26, 18, '#a9c3cf')
+  paintRidge(ctx, at(HILLS_MID_M), 29, 14, 14, '#86a58f')
+  paintRidge(ctx, at(TREES_M), 47, 6, 7, '#5f8a62')
   // Treeline: small deterministic bumps.
   const tr = rng(77)
   ctx.fillStyle = '#4b7551'
   for (let x = 0; x < TEX_W; x += 6) {
     const r = 3 + tr() * 5
     ctx.beginPath()
-    ctx.ellipse(x, horizon - ridge(x, 47, 6, 7) + 1, r, r * 1.2, 0, 0, Math.PI * 2)
+    ctx.ellipse(x, at(TREES_M) - ridge(x, 47, 6, 7) + 1, r, r * 1.2, 0, 0, Math.PI * 2)
     ctx.fill()
   }
 }
 
-function paintCity(ctx: CanvasRenderingContext2D) {
+function paintCity(ctx: CanvasRenderingContext2D, liftM: number) {
   const horizon = TEX_H / 2
   paintSkyGround(
     ctx,
@@ -197,14 +205,16 @@ function paintCity(ctx: CanvasRenderingContext2D) {
     mid: { bodies: ['#8d99a8', '#a39a8d', '#7f8d9c', '#b0a898'], win: 'rgba(214,230,244,0.5)' },
     near: { bodies: ['#5f6c7b', '#7b7467', '#506070', '#8a8272', '#6a7684'], win: 'rgba(200,222,240,0.6)' },
   }
-  const layer = (seed: number, p: { bodies: string[]; win: string }, minW: number, maxW: number, minH: number, maxH: number, gap: number, grid: number, glow: boolean) => {
+  const layer = (seed: number, p: { bodies: string[]; win: string }, minW: number, maxW: number, minH: number, maxH: number, gap: number, grid: number, glow: boolean, distM: number) => {
     const r = rng(seed)
+    // The foot of the layer: on the horizon from the ground floor, lower from a higher floor.
+    const foot = horizon + horizonDropPx(liftM, distM, TEX_H)
     let x = 0
     while (x < TEX_W) {
       const w = minW + r() * (maxW - minW)
       const h = minH + Math.pow(r(), 1.6) * (maxH - minH)
       const body = p.bodies[Math.floor(r() * p.bodies.length)]
-      const top = horizon - h
+      const top = foot - h
       for (const ox of [0, -TEX_W]) {
         ctx.fillStyle = body
         ctx.fillRect(x + ox, top, w, h + 3)
@@ -212,7 +222,7 @@ function paintCity(ctx: CanvasRenderingContext2D) {
           // Architectural window grid.
           ctx.fillStyle = p.win
           const cw = grid, ch = grid * 1.5
-          for (let wy = top + 6; wy < horizon - ch; wy += ch + 4) {
+          for (let wy = top + 6; wy < foot - ch; wy += ch + 4) {
             for (let wx = x + ox + 4; wx < x + ox + w - cw - 2; wx += cw + 3) {
               if (r() > 0.12) ctx.fillRect(wx, wy, cw, ch)
             }
@@ -231,9 +241,9 @@ function paintCity(ctx: CanvasRenderingContext2D) {
       x += w + r() * gap
     }
   }
-  layer(5, palettes.far, 26, 60, 18, 60, 6, 0, false)
-  layer(9, palettes.mid, 30, 70, 22, 90, 4, 4, true)
-  layer(13, palettes.near, 40, 90, 20, 110, 2, 5, true)
+  layer(5, palettes.far, 26, 60, 18, 60, 6, 0, false, CITY_FAR_M)
+  layer(9, palettes.mid, 30, 70, 22, 90, 4, 4, true, CITY_MID_M)
+  layer(13, palettes.near, 40, 90, 20, 110, 2, 5, true, CITY_NEAR_M)
   // Haze band at the horizon, then the paved ground edge.
   const haze = ctx.createLinearGradient(0, horizon - 40, 0, horizon + 2)
   haze.addColorStop(0, 'rgba(235,240,244,0)')
@@ -243,13 +253,13 @@ function paintCity(ctx: CanvasRenderingContext2D) {
 }
 
 /** Paint the panorama of a HDRI-style backdrop into a canvas texture. Null when no 2D canvas is available. */
-function makePanorama(kind: 'daylight' | 'city', sunDir: THREE.Vector3): THREE.CanvasTexture | null {
+function makePanorama(kind: 'daylight' | 'city', sunDir: THREE.Vector3, liftM: number): THREE.CanvasTexture | null {
   const c = makeCanvas()
   if (!c) return null
   const sx = pxX(Math.atan2(sunDir.z, sunDir.x))
   const sy = pxY(Math.asin(Math.max(-1, Math.min(1, sunDir.y))))
-  if (kind === 'daylight') paintDaylight(c.ctx, { x: sx, y: sy })
-  else paintCity(c.ctx)
+  if (kind === 'daylight') paintDaylight(c.ctx, { x: sx, y: sy }, liftM)
+  else paintCity(c.ctx, liftM)
   const tex = new THREE.CanvasTexture(c.cv)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.mapping = THREE.EquirectangularReflectionMapping
@@ -261,6 +271,11 @@ export type BackdropController = {
   apply: (kind: ViewBackdrop) => void
   /** After a WebGL context restore: GPU copies are gone, so rebuild the active backdrop from scratch. */
   restore: () => void
+  /**
+   * New site: the eye lift above a ground-floor eye (metres), after the caller moved the sun.
+   * Repaints the active panorama so the sun disc and the horizon follow. The studio does not change.
+   */
+  setSite: (liftM: number) => void
   dispose: () => void
 }
 
@@ -273,6 +288,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
   let bgTex: THREE.CanvasTexture | null = null
   let envRT: THREE.WebGLRenderTarget | null = null
   let current: ViewBackdrop = 'light'
+  let liftM = 0
 
   const releaseMaps = () => {
     bgTex?.dispose()
@@ -338,7 +354,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
         return
       }
       const sunDir = lights.sun.position.clone().sub(lights.sun.target.position).normalize()
-      const tex = makePanorama(kind, sunDir)
+      const tex = makePanorama(kind, sunDir, liftM)
       if (!tex) { studio(); material(); return }
       releaseMaps()
       bgTex = tex
@@ -356,6 +372,10 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
       pmrem?.dispose()
       pmrem = null
       this.apply(current)
+    },
+    setSite(lift) {
+      liftM = lift
+      if (current === 'daylight' || current === 'city') this.apply(current)
     },
     dispose() {
       scene.background = null
