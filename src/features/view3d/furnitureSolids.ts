@@ -506,7 +506,7 @@ function chair(c: Ctx, s: Shades) {
   const { W, D, H } = c
   const leg = Math.min(Math.min(W, D) * 0.2, clamp(Math.min(W, D) * 0.08, 2.2, 5))
   const seatT = Math.min(clamp(H * 0.05, 2.5, 6), H * 0.25)
-  const seatY = Math.min(H - seatT, Math.max(leg * 2 + 2, clamp(H * 0.45, 18, 46))) // top of the seat
+  const seatY = Math.min(H - seatT, Math.max(leg * 2 + 2, clamp(H * 0.51, 18, 46))) // top of the seat, about 46 cm
   const lx = Math.max(0, W / 2 - leg / 2 - 1), lz = Math.max(0, D / 2 - leg / 2 - 1)
   const stile = Math.min(W * 0.25, leg * 1.1)
   const sxS = Math.max(0, W / 2 - stile / 2 - 0.8) // centre of a back stile
@@ -1360,24 +1360,28 @@ function personWalk(c: Ctx, s: Shades) {
 /** Back of a seated person, item-local z: 1 cm in front of the backrest of a 50 cm deep dining chair at the same centre. */
 const SEATED_BACK_Z = 20
 
+/** Sitting surface of a seated person: the top of a sofa cushion (about 46 cm) and of a dining chair seat. */
+const SIT_Y = 46
+
 function personSit(c: Ctx, s: Shades) {
-  const seatY = Math.min(45, c.H * 0.45)
+  // The thighs and the pelvis rest on the seat: their bottom is at seatY.
+  const seatY = Math.min(SIT_Y, c.H * 0.45)
   const S = Math.max(MIN_SIZE, (c.H - seatY) / 0.52)
   const m = personMetrics(c, S)
   const pelvisZ = Math.min(c.D / 2 - m.pelvisD / 2 - 2, SEATED_BACK_Z - m.pelvisD / 2)
   const depth = Math.max(m.pelvisD, m.torsoD, m.neckD, m.headD)
   const bodyZ = pelvisZ - Math.max(0, pelvisZ + depth / 2 - SEATED_BACK_Z)
   const thighT = Math.min(seatY * 0.4, Math.max(4, m.legW))
-  const thighY0 = Math.max(0, seatY - thighT)
+  const thighY0 = seatY
   // Keep the knee far enough back that the foot fits inside -D/2 without clamping behind the ankle.
   const minKneeZ = -c.D / 2 + m.footL * 0.68
   const kneeZ = Math.max(minKneeZ, bodyZ - Math.min(c.D * 0.58, m.legH * 0.52))
   const thighSpan = Math.max(thighT, bodyZ - kneeZ + thighT * 0.5)
   const thighCz = (bodyZ + kneeZ) / 2
-  const shinH = Math.max(0, seatY - thighT * 0.35 - m.footH)
+  const shinH = Math.max(0, seatY + thighT * 0.5 - m.footH)
   const shoulderY = seatY + m.pelvisH + m.torsoH * 0.95
   const forearmT = m.armW * 0.85
-  const elbowY = seatY + Math.max(2, m.pelvisH * 0.5)
+  const elbowY = seatY + thighT // forearms rest on the thighs
   const forearmLen = Math.max(m.armW, m.forearmH * 0.95)
   const handL = m.armW * 0.95
   const handH = forearmT * 0.75

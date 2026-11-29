@@ -660,10 +660,13 @@ describe('people figures', () => {
     }
   })
 
-  it('personSit has thighs whose top is near y=45', () => {
-    const p = FURNITURE_PRESETS.find((x) => x.id === 'man-sit')!
-    const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
-    expect(parts.some((q) => Math.abs(q.cy + q.sy / 2 - 45) <= 2)).toBe(true)
+  it('personSit rests its thighs and pelvis on a 46 cm seat, so they do not sink into a sofa or a chair', () => {
+    for (const id of ['man-sit', 'woman-sit'] as const) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const parts = furnitureParts(item(p, { presetId: p.id }), p.heightCm, radii)
+      // Thighs (2) and pelvis start on the seat.
+      expect(parts.filter((q) => Math.abs(q.cy - q.sy / 2 - 46) <= 0.5).length).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('a seated person at a dining chair keeps the body above the seat in front of the backrest', () => {
