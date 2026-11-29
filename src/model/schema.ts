@@ -80,6 +80,8 @@ export const artboardSchema = z.object({
   wallThicknessCm: num.min(0).max(50).optional(),
   widthCm: num.positive().optional(),
   heightCm: num.positive().optional(),
+  northDeg: num.min(0).lt(360).optional(),
+  floor: z.number().int().min(-10).max(200).optional(),
   rooms: z.array(roomSchema),
   openings: z.array(openingSchema),
   furniture: z.array(furnitureSchema),

@@ -5,6 +5,7 @@ import type { Vec } from '../model/geometry'
 import { createArtboard, newId } from '../model/schema'
 import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, ProjectDoc, Room, WallKind } from '../model/types'
 import { artboardFrame } from '../features/artboards/frame'
+import { MAX_FLOOR, MIN_FLOOR, normalizeDeg } from '../features/artboards/compass'
 import { cornerRadiiPatch, MAX_FURNITURE_CM, MIN_FURNITURE_CM } from '../features/furniture/geometry'
 import {
   cleanupSingleMemberGroups,
@@ -31,6 +32,10 @@ export type ArtboardPatch = {
   ceilingHeightCm?: number
   wallThicknessCm?: number
   precisionCm?: 0.1 | 0.5 | 1
+  /** Degrees clockwise from the top of the plan to north. Any value; stored in [0, 360). */
+  northDeg?: number
+  /** Integer floor level: 0 = ground floor, negative = basement. */
+  floor?: number
 }
 
 type OnArtboard = { artboardId?: string }
@@ -231,7 +236,13 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
     case 'update_artboard': {
       const a = getArtboard(d, cmd.artboardId)
       if (!cmd.patch || typeof cmd.patch !== 'object') return fail('patch is required.')
+      const { northDeg, floor } = cmd.patch
+      if (northDeg !== undefined && !Number.isFinite(northDeg)) return fail('northDeg must be a finite number.')
+      if (floor !== undefined && !(Number.isInteger(floor) && floor >= MIN_FLOOR && floor <= MAX_FLOOR)) {
+        return fail(`floor must be an integer from ${MIN_FLOOR} to ${MAX_FLOOR}.`)
+      }
       Object.assign(a, definedEntries(cmd.patch))
+      if (northDeg !== undefined) a.northDeg = normalizeDeg(northDeg)
       return { artboardId: a.id }
     }
     case 'duplicate_artboard': {

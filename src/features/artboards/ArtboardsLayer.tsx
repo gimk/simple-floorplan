@@ -21,7 +21,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useViewport } from '../../canvas/Viewport'
 import { useDoc } from '../../model/store'
 import type { Artboard } from '../../model/types'
-import { getModifiers, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
+import { getModifiers, isFreeSnap, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import { useUi } from '../../shell/uiStore'
 import { constrainAxis, roundToPrecision } from '../rooms/ops'
 import {
@@ -31,6 +31,7 @@ import {
   type ArtboardFrame,
 } from './frame'
 import { selectArtboard } from './selection'
+import { angleToPoint, compassGeometry, floorLabel, northDegOf, snapDeg } from './compass'
 import {
   CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_PAPER, CANVAS_SELECT, CANVAS_SELECT_STRONG, CANVAS_STROKE,
 } from '../../shell/canvasTokens'
@@ -557,6 +558,107 @@ const ArtboardResizeHandles = memo(function ArtboardResizeHandles({ artboard, fr
   )
 })
 
+/** Compass drag step, in degrees. The no-snap key (Cmd/Ctrl) turns the step off. */
+const COMPASS_STEP_DEG = 5
+
+/**
+ * Compass in the top-right corner inside the frame, screen-constant size: the needle points to
+ * north (`a.northDeg`), with the floor level under it when it is set. In Plan mode (not on the
+ * phone viewer) a drag turns the needle to the pointer, in 5 degree steps: one undo step per drag.
+ * It draws under the rooms, so at a far zoom a room near the corner covers it.
+ */
+const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { artboard: Artboard; frame: ArtboardFrame }) {
+  const { px, toWorld } = useViewport()
+  const mode = useUi((s) => s.mode)
+  const viewerMode = useUi((s) => s.viewerMode)
+  const dragId = useRef<number | null>(null)
+  const editable = mode === 'plan' && !viewerMode
+  const r = px(14)
+  const cx = frame.maxX - px(30)
+  const cy = frame.y + px(32)
+  const northDeg = northDegOf(artboard)
+  const g = compassGeometry(cx, cy, r, northDeg)
+
+  const turnTo = (clientX: number, clientY: number) => {
+    const w = toWorld(clientX, clientY)
+    const raw = angleToPoint(cx, cy, w.x, w.y)
+    const deg = isFreeSnap(getModifiers()) ? raw : snapDeg(raw, COMPASS_STEP_DEG)
+    useDoc.getState().updateSilent((doc) => {
+      const a = doc.artboards.find((x) => x.id === artboard.id)
+      if (a && northDegOf(a) !== deg) a.northDeg = deg
+    })
+  }
+
+  const onPointerDown = (e: React.PointerEvent<SVGGElement>) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    selectArtboard(artboard.id)
+    if (!editable) return
+    syncModifiersFromEvent(e)
+    dragId.current = e.pointerId
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    useDoc.getState().beginDrag()
+  }
+  const onPointerMove = (e: React.PointerEvent<SVGGElement>) => {
+    if (dragId.current !== e.pointerId) return
+    e.stopPropagation()
+    syncModifiersFromEvent(e)
+    turnTo(e.clientX, e.clientY)
+  }
+  const onPointerUp = (e: React.PointerEvent<SVGGElement>) => {
+    if (dragId.current !== e.pointerId) return
+    dragId.current = null
+    e.currentTarget.releasePointerCapture?.(e.pointerId)
+    useDoc.getState().endDrag()
+  }
+
+  return (
+    <g
+      data-testid={`artboard-compass-${artboard.id}`}
+      role="img"
+      aria-label={`North at ${northDeg} degrees${artboard.floor === undefined ? '' : `, ${floorLabel(artboard.floor)}`}`}
+      style={{ cursor: editable ? 'grab' : 'pointer' }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+    >
+      <title>{editable ? 'Drag to set north' : `North at ${northDeg}°`}</title>
+      <circle cx={cx} cy={cy} r={r + px(10)} fill="transparent" />
+      <circle cx={cx} cy={cy} r={r} fill={CANVAS_PAPER} stroke={CANVAS_STROKE} strokeWidth={px(1)} />
+      <polygon points={g.south} fill={CANVAS_PAPER} stroke={CANVAS_STROKE} strokeWidth={px(1)} strokeLinejoin="miter" />
+      <polygon points={g.north} fill={CANVAS_STROKE} stroke={CANVAS_STROKE} strokeWidth={px(1)} strokeLinejoin="miter" />
+      <text
+        x={g.label.x}
+        y={g.label.y}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily={FONT_MONO}
+        fontSize={px(10)}
+        fontWeight={600}
+        fill={CANVAS_LABEL}
+        pointerEvents="none"
+      >
+        N
+      </text>
+      {artboard.floor !== undefined && (
+        <text
+          x={cx}
+          y={cy + r + px(28)}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily={FONT_MONO}
+          fontSize={px(10)}
+          fill={CANVAS_LABEL}
+          pointerEvents="none"
+        >
+          {floorLabel(artboard.floor)}
+        </text>
+      )}
+    </g>
+  )
+})
+
 /**
  * Every artboard of the document as a frame, with its header, duplicate button, a border click
  * target and (Plan mode, select tool) its resize hit zones and corner handles.
@@ -611,6 +713,7 @@ function ArtboardsLayerImpl() {
               />
             )}
             <ArtboardHeader artboard={a} frame={frame} highlighted={highlighted} />
+            <ArtboardCompass artboard={a} frame={frame} />
             {resizable && <ArtboardResizeHandles artboard={a} frame={frame} selected={isSelection} />}
           </g>
         )

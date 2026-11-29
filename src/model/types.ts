@@ -164,6 +164,13 @@ export type Artboard = {
   /** Optional manual frame width/height in cm. They act as the minimum frame size. */
   widthCm?: number
   heightCm?: number
+  /**
+   * Direction of north on the plan, in degrees clockwise from the top of the plan (plan -y).
+   * Omitted = 0, north points up. The canvas draws a compass with it.
+   */
+  northDeg?: number
+  /** Floor level of the apartment: 0 = ground floor, 3 = third floor, -1 = basement. Omitted = not set. */
+  floor?: number
   rooms: Room[]
   openings: Opening[]
   furniture: FurnitureItem[]

@@ -81,6 +81,16 @@ describe('slugFilename', () => {
 })
 
 describe('renderArtboardSvg', () => {
+  it('draws a compass only when north is set, and the floor level in the header', () => {
+    const plain = renderArtboardSvg(artboard({ rooms: [rect('r1', 'Living', 0, 0, 400, 300)] })).svg
+    expect(plain).not.toContain('>N</text>')
+    expect(plain).not.toContain('Floor 3')
+    const set = renderArtboardSvg(artboard({ northDeg: 90, floor: 3, rooms: [rect('r1', 'Living', 0, 0, 400, 300)] })).svg
+    expect(set).toContain('>N</text>')
+    expect(set).toContain('Floor 3 · ')
+    expect((set.match(/<polygon /g) ?? []).length).toBeGreaterThanOrEqual(2)
+  })
+
   it('renders a standalone SVG 1.1 document with a white paper page', () => {
     const { svg, widthPx, heightPx } = renderArtboardSvg(populated())
     expect(svg.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)

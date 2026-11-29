@@ -7,6 +7,7 @@ import type { Vec } from '../../model/geometry'
 import type { Artboard, FurnitureItem, Opening, Room } from '../../model/types'
 import { DEFAULT_PATTERN_FILL, isPatterned, patternId, patternSvg } from '../rooms/floorPatterns'
 import { ARTBOARD_PAD_CM, artboardFrame, roomAreaM2 } from '../artboards/frame'
+import { compassGeometry, floorLabel, northDegOf } from '../artboards/compass'
 import { directionArrowGeometry, furnitureCornerRadiiCm, roundedRectPath } from '../furniture/geometry'
 import { planSymbolParts } from '../furniture/planSymbol'
 import {
@@ -548,11 +549,30 @@ function headerSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, 
       `font-size="${num(nameSize)}" font-weight="700" fill="${TEXT}">${esc(a.name)}</text>`,
     `    <text x="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" y="${num(sheetY + HEADER_BAND_CM * 0.68)}" ` +
       `text-anchor="end" font-family="${FONT_MONO}" font-size="${num(smallSize)}" fill="${TEXT_DIM}">` +
+      `${a.floor === undefined ? '' : `${esc(floorLabel(a.floor))} · `}` +
       `${esc(fmtCm(round(a.rooms.reduce((sum, r) => sum + roomAreaM2(r), 0), 2)))} m²</text>`,
     `    <line x1="${num(left)}" y1="${num(sheetY + HEADER_BAND_CM)}" x2="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" ` +
       `y2="${num(sheetY + HEADER_BAND_CM)}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
   )
   return out
+}
+
+/** Compass in the top-right corner under the header, only when the artboard has a north direction. */
+function compassSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, u: (px: number) => number): string[] {
+  if (a.northDeg === undefined) return []
+  const r = u(14)
+  const cx = sheetX + sheetW - u(30)
+  const cy = sheetY + HEADER_BAND_CM + u(34)
+  const g = compassGeometry(cx, cy, r, northDegOf(a))
+  return [
+    `    <g>`,
+    `      <circle cx="${num(cx)}" cy="${num(cy)}" r="${num(r)}" fill="${BG}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
+    `      <polygon points="${g.south}" fill="${BG}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
+    `      <polygon points="${g.north}" fill="${LINE}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
+    `      <text x="${num(g.label.x)}" y="${num(g.label.y)}" text-anchor="middle" dominant-baseline="central" ` +
+      `font-family="${FONT_MONO}" font-size="${num(u(10))}" font-weight="600" fill="${TEXT}">N</text>`,
+    `    </g>`,
+  ]
 }
 
 /**
@@ -601,6 +621,7 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
   for (const room of artboard.rooms) body.push(...roomSvg(room, ctx, doorThresholds.get(room.id)))
   if (includeFurniture) for (const f of artboard.furniture) body.push(...furnitureSvg(f, ctx))
   for (const op of artboard.openings) body.push(...openingSvg(op, ctx, openingWall(artboard.rooms, op, ctx.wallThicknessCm)))
+  body.push(...compassSvg(artboard, sheetX, sheetW, sheetY, ctx.u))
 
   const svg = [
     '<?xml version="1.0" encoding="UTF-8"?>',

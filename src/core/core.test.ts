@@ -344,6 +344,20 @@ describe('applyCommand: title and artboards', () => {
     expect(applyCommand(doc, { type: 'update_artboard', artboardId: 'nope', patch: { name: 'x' } }).ok).toBe(false)
   })
 
+  it('update_artboard sets the north direction and the floor level', () => {
+    const r = ok(createDefaultProject(), { type: 'update_artboard', patch: { northDeg: -30, floor: 3 } })
+    expect(r.doc.artboards[0]).toMatchObject({ northDeg: 330, floor: 3 })
+    const dry = applyCommand(createDefaultProject(), { type: 'update_artboard', patch: { northDeg: 45 } }, { dryRun: true })
+    expect(dry.ok).toBe(true)
+  })
+
+  it('update_artboard rejects a bad floor level and a bad north direction', () => {
+    const doc = createDefaultProject()
+    expect(applyCommand(doc, { type: 'update_artboard', patch: { floor: 2.5 } }).ok).toBe(false)
+    expect(applyCommand(doc, { type: 'update_artboard', patch: { floor: 500 } }).ok).toBe(false)
+    expect(applyCommand(doc, { type: 'update_artboard', patch: { northDeg: Number.NaN } }).ok).toBe(false)
+  })
+
   it('duplicate_artboard copies content with new ids and re-points openings', () => {
     const { doc, roomId } = withRoom()
     const d1 = ok(doc, { type: 'add_opening_on_wall', roomId, edgeIndex: 0, offsetCm: 100, kind: 'door' }).doc

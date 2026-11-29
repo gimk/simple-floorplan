@@ -1,5 +1,5 @@
 // Right-panel Inspect card for one artboard (documentation/agent-guide.md):
-// name, ceiling height, total area, room list, and the Duplicate / Add / Delete artboard actions.
+// name, ceiling height, north direction, floor level, total area, room list, and the Duplicate / Add / Delete artboard actions.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
 // primitives in src/shell/panel. Sub-headings reuse the panel LABEL style (12 px medium ink-2), one
 // step above the 12 px ink-3 hints (L2/L3).
@@ -34,6 +34,7 @@ import { useUi } from '../../shell/uiStore'
 import { NumInput } from '../rooms/NumInput'
 import { MIN_ARTBOARD_HEIGHT_CM, MIN_ARTBOARD_WIDTH_CM, artboardAreaM2, artboardFrame, roomAreaM2 } from './frame'
 import { selectArtboard, selectRoom } from './selection'
+import { MAX_FLOOR, MIN_FLOOR, normalizeDeg, northDegOf } from './compass'
 
 export type ArtboardInspectProps = {
   /** Artboard to inspect. Falls back to the active artboard, then to the first artboard. */
@@ -62,6 +63,8 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const nameId = useId()
   const ceilingId = useId()
   const wallId = useId()
+  const northId = useId()
+  const floorId = useId()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const wanted = artboardId ?? activeArtboardId
@@ -99,6 +102,24 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
     if (value == null || !(value >= 0) || value > MAX_WALL_THICKNESS_CM) return false
     if (value === wallThicknessOf(artboard)) return
     patch((a) => { a.wallThicknessCm = value })
+  }
+
+  const commitNorth = (value: number | null): boolean | void => {
+    if (value == null || !Number.isFinite(value)) return false
+    const deg = normalizeDeg(value)
+    if (deg === northDegOf(artboard) && artboard.northDeg !== undefined) return
+    patch((a) => { a.northDeg = deg })
+  }
+
+  /** An emptied field clears the floor level (not set). */
+  const commitFloor = (value: number | null): boolean | void => {
+    if (value == null) {
+      if (artboard.floor !== undefined) patch((a) => { delete a.floor })
+      return
+    }
+    if (!Number.isInteger(value) || value < MIN_FLOOR || value > MAX_FLOOR) return false
+    if (value === artboard.floor) return
+    patch((a) => { a.floor = value })
   }
 
   /** Move the frame so its left/top edge sits at the typed world cm (content stays inside it). */
@@ -221,6 +242,31 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
             max={1000}
             disabled={readOnly}
             onCommit={commitCeiling}
+          />
+        </FieldRow>
+
+        <FieldRow label="North" htmlFor={northId} hint="or drag the compass">
+          <NumberField
+            id={northId}
+            ariaLabel="North direction"
+            value={northDegOf(artboard)}
+            unit="°"
+            disabled={readOnly}
+            onCommit={commitNorth}
+          />
+        </FieldRow>
+
+        <FieldRow label="Floor" htmlFor={floorId} hint="0 = ground">
+          <NumberField
+            id={floorId}
+            ariaLabel="Floor level"
+            value={artboard.floor ?? null}
+            placeholder="—"
+            min={MIN_FLOOR}
+            max={MAX_FLOOR}
+            disabled={readOnly}
+            invalidMessage={`Type a whole number from ${MIN_FLOOR} to ${MAX_FLOOR}.`}
+            onCommit={commitFloor}
           />
         </FieldRow>
 

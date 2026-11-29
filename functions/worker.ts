@@ -545,6 +545,8 @@ const PROJECT_DOC_DEFS = {
       wallThicknessCm: { type: 'number', minimum: 0, maximum: 50, description: 'Omitted means 10. 0 turns thick walls off.' },
       widthCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame width. Acts as the minimum frame size.' },
       heightCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame height. Acts as the minimum frame size.' },
+      northDeg: { type: 'number', minimum: 0, exclusiveMaximum: 360, description: 'Direction of north, degrees clockwise from the top of the plan. Omitted means 0 (north up).' },
+      floor: { type: 'integer', minimum: -10, maximum: 200, description: 'Floor level: 0 = ground floor, negative = basement. Omitted means not set.' },
       rooms: { type: 'array', items: { $ref: '#/$defs/Room' } },
       openings: { type: 'array', items: { $ref: '#/$defs/Opening' } },
       furniture: { type: 'array', items: { $ref: '#/$defs/FurnitureItem' } },

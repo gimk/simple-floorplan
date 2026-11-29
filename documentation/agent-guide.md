@@ -348,6 +348,8 @@ ProjectDoc (schemaVersion 3)
 | `precisionCm` | `0.1 \| 0.5 \| 1` | Default 1. Snap and rounding step |
 | `wallThicknessCm` | number | 0 to 50, optional. Default `DEFAULT_WALL_THICKNESS_CM` = 10. `0` = thin walls |
 | `widthCm`, `heightCm` | number | Optional manual frame size, acts as a minimum |
+| `northDeg` | number | 0 to < 360, optional. North, degrees clockwise from the top of the plan. Omitted = 0 |
+| `floor` | integer | -10 to 200, optional. 0 = ground floor, negative = basement. Omitted = not set |
 | `rooms`, `openings`, `furniture` | arrays | |
 | `views` | `SavedView[]` | Optional |
 
@@ -447,6 +449,7 @@ The app never writes a v1 file. v1 is import only.
 - **Wall length.** Click a wall to select it. `src/features/rooms/WallInspect.tsx` shows the exact length and the openings on the wall. Double-click a wall to type a new length in `src/features/rooms/WallLengthEditor.tsx`. `src/features/rooms/RoomInspect.tsx` has one length field per wall.
 - **Openings.** Pick Door, Window or Opening in `src/features/openings/ObjectsPanel.tsx`. The place-opening tool then arms. A door needs two clicks: one for the wall position, one for the hinge and swing. A window or an opening needs one click. Style variants and the hinge and swing flips are in `src/features/openings/OpeningInspect.tsx`.
 - **Openings follow the room.** `src/features/openings/sync.ts` keeps `Opening.roomId` and the opening position correct after a room edit. Call `syncOpeningsForRoomChange()` and `syncOpeningsForMerge()` when you change a room.
+- **Compass and floor.** Each frame shows a compass in its top-right corner (`ArtboardCompass` in `src/features/artboards/ArtboardsLayer.tsx`, maths in `src/features/artboards/compass.ts`). In Plan mode, drag it to set `northDeg` (5 degree steps, `Mod` = free). The Artboard Inspect card has the North and Floor fields. The SVG export draws the compass when `northDeg` is set, and the floor in the header when `floor` is set.
 - **Artboards.** `src/features/artboards/ArtboardsLayer.tsx` draws the frames. Rename by double-click, duplicate from the header, resize from the frame edges. `src/features/artboards/ArtboardInspect.tsx` edits the name, the ceiling height, the wall thickness and the precision, and holds the Duplicate / Add / Delete actions.
 - **Reference images.** `src/features/background/upload.ts` accepts PNG, JPG, WebP, SVG and PDF. A PDF goes through `src/features/background/pdf.ts` (page 1, lazy loaded). `src/features/background/calibrate.ts` and `CalibrateOverlay.tsx` set `cmPerPx` from a known distance. `src/features/background/RefImagesLayer.tsx` moves and resizes the image.
 - **Cutout and merge.** Cutout cuts one polygon out of the selected rooms. Merge joins two or more rooms into the first one. UI: `src/features/rooms/RoomToolsOverlay.tsx` and `src/features/rooms/RoomInspect.tsx`. Maths: `cutoutRoom` and `mergeRooms` in `src/features/rooms/ops.ts`, with `polygon-clipping`.

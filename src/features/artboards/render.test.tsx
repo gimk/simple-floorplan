@@ -18,6 +18,19 @@ describe('smoke', () => {
     expect(html).toContain('x="-40" y="-40" width="600" height="450"')
   })
 
+  it('draws a compass with north up in the top-right corner of the frame', () => {
+    const html = renderToStaticMarkup(<ArtboardsLayer />)
+    expect(html).toContain('data-testid="artboard-compass-')
+    expect(html).toContain('aria-label="North at 0 degrees"')
+    expect(html).toContain('>N</text>')
+  })
+
+  it('shows the North and Floor fields in the Inspect card', () => {
+    const html = renderToStaticMarkup(<ArtboardInspect />)
+    expect(html).toContain('aria-label="North direction (°)"')
+    expect(html).toContain('aria-label="Floor level"')
+  })
+
   it('makes only the frame border clickable and shows no handle until selected', () => {
     const html = renderToStaticMarkup(<ArtboardsLayer />)
     // Transparent 10 px stroke around the frame: the border selects the artboard.
