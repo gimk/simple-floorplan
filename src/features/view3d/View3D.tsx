@@ -61,6 +61,8 @@ type Api = {
   setWalkFov: (fovDeg: number) => void
   /** Project north, artboard floor and sun hour: turns the sun and repaints the panorama horizon (no rebuild). */
   setSite: (northDeg: number | undefined, floor: number | undefined, hour: number) => void
+  /** The ceiling casts its shadow or not (it shows only in walk mode). */
+  setCeilingShadow: (on: boolean) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
@@ -417,7 +419,8 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     scene.add(m)
   }
 
-  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts a shadow: three.js
+  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts a shadow (the Ceiling
+  // shadow switch, `setCeilingShadow`, can turn it off): three.js
   // skips invisible meshes in the shadow pass, so the shadow exists only in walk mode, where the sun
   // then reaches the rooms only through the windows and openings. Lit from below by the hemisphere ground colour; a small emissive keeps it bright
   // under every backdrop.
@@ -633,6 +636,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
   const northDeg = useDoc((s) => s.doc.northDeg)
   const sunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
+  const ceilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
   const floor = artboard?.floor
   // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
@@ -656,6 +660,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkFovRef = useRef(walkFovDeg)
   const ceilingHeightRef = useRef(ceilingHeightCm)
   const siteRef = useRef({ northDeg, floor, sunHour })
+  const ceilingShadowRef = useRef(ceilingShadow)
   // Read inside the renderer effect, which must not rebuild when the pointer type changes.
   const coarsePointerRef = useRef(coarsePointer)
 
@@ -680,6 +685,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     siteRef.current = { northDeg, floor, sunHour }
     apiRef.current?.setSite(northDeg, floor, sunHour)
   }, [northDeg, floor, sunHour])
+  useEffect(() => {
+    ceilingShadowRef.current = ceilingShadow
+    apiRef.current?.setCeilingShadow(ceilingShadow)
+  }, [ceilingShadow])
   useEffect(() => { coarsePointerRef.current = coarsePointer }, [coarsePointer])
   useEffect(() => {
     apiRef.current?.setWalkMode(walkMode)
@@ -858,6 +867,10 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       built.aimSun(n, hour)
       backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg)
     }
+    const setCeilingShadow = (on: boolean) => {
+      for (const m of built.ceilingGroup.children) m.castShadow = on
+    }
+    setCeilingShadow(ceilingShadowRef.current)
     const setShadows = (on: boolean) => {
       renderer.shadowMap.enabled = on
       built.sun.castShadow = on
@@ -952,7 +965,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       persp.fov = clampFov(fovDeg)
       persp.updateProjectionMatrix()
     }
-    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov, setSite }
+    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov, setSite, setCeilingShadow }
     setSelection(selectionRef.current)
 
     // ----- Walk mode input: pointer lock look, drag fallback, touch drag, keyboard -----

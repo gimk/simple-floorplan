@@ -42,6 +42,7 @@ export function SceneSettingsInspect() {
   const viewShadows = useUi((s) => s.viewShadows)
   const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const viewSunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
+  const viewCeilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
   const walkMode = useUi((s) => s.walkMode)
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)
@@ -75,6 +76,13 @@ export function SceneSettingsInspect() {
             <Segmented options={BACKDROP_OPTIONS} value={viewBackdrop} ariaLabel="Backdrop" onChange={(v) => setUi({ viewBackdrop: v as ViewBackdrop })} />
           </div>
           <SwitchRow label="Shadows" checked={viewShadows} onChange={(c) => setUi({ viewShadows: c })} />
+          <SwitchRow
+            label="Ceiling shadow"
+            description="Walk mode: sun only through the windows"
+            checked={viewCeilingShadow}
+            disabled={!viewShadows}
+            onChange={(c) => setUi({ viewCeilingShadow: c })}
+          />
           <div className="flex flex-col gap-1">
             <RangeField
               label="Sun time"
