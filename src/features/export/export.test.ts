@@ -43,6 +43,18 @@ const populated = () => artboard({
 
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1
 
+/**
+ * Every start or self-closing tag of the markup, in order, with the attribute names it carries.
+ * The XML declaration is skipped (a tag name must start with a letter).
+ */
+const tagAttributes = (markup: string): { tag: string; attrs: string[] }[] => {
+  const out: { tag: string; attrs: string[] }[] = []
+  for (const m of markup.matchAll(/<([a-zA-Z][\w:-]*)([^>]*)>/g)) {
+    out.push({ tag: m[1], attrs: [...m[2].matchAll(/([\w:.-]+)\s*=/g)].map((a) => a[1]) })
+  }
+  return out
+}
+
 describe('slugFilename', () => {
   it('lowercases and joins words with one dash', () => {
     expect(slugFilename('My Plan', 'svg')).toBe('my-plan.svg')
@@ -721,5 +733,54 @@ describe('renderArtboardSvg plan symbols', () => {
     const own = svg.slice(svg.indexOf('data-furniture="f1"'))
     expect(own).toContain('<g opacity="0.78">')
     expect(own.slice(0, own.indexOf('<g opacity="0.78">'))).not.toContain('fill-opacity="0.78"')
+  })
+})
+
+describe('renderArtboardSvg markup integrity', () => {
+  /**
+   * The heaviest plan the exporter can draw: thick walls, one fence edge, a patterned floor, the
+   * three opening kinds, a wall label per wall, a modelled item and a plain box item.
+   */
+  const full = () => artboard({
+    wallThicknessCm: 10,
+    rooms: [
+      { ...rect('r1', 'Living', 0, 0, 400, 300, '#22d3ee'), floorPattern: 'wood' as const, wallKinds: { '0': 'fence' as const } },
+      rect('r2', 'Kitchen', 400, 0, 700, 300),
+    ],
+    openings: [door(), windowOp(), gap()],
+    furniture: [chair({ model: 'chair' }), table()],
+  })
+  const fullOpts = { projectTitle: 'Villa Sud', includeFurniture: true, includeWallLabels: true }
+
+  it('never repeats an attribute name inside one tag', () => {
+    const { svg } = renderArtboardSvg(full(), fullOpts)
+    const tags = tagAttributes(svg)
+    // The drawing really is a full plan: header, masks, rooms, fence, openings and furniture.
+    expect(tags.length).toBeGreaterThan(50)
+    expect(svg).toContain('data-fence="r1:0"')
+    expect(svg).toContain('data-opening="d1"')
+    expect(svg).toContain('data-furniture="f1"')
+    expect(svg).toContain(' cm</text>')
+    const duplicates: string[] = []
+    for (const { tag, attrs } of tags) {
+      const seen = new Set<string>()
+      for (const name of attrs) {
+        if (seen.has(name)) duplicates.push(`<${tag}>: ${name}`)
+        seen.add(name)
+      }
+    }
+    expect(duplicates).toEqual([])
+  })
+
+  it('gives the project title one font-family only, and it is the mono one', () => {
+    const { svg } = renderArtboardSvg(full(), fullOpts)
+    const titleTag = svg.match(/<text[^>]*>Villa Sud<\/text>/)?.[0] ?? ''
+    expect(titleTag).not.toBe('')
+    expect(count(titleTag, 'font-family=')).toBe(1)
+    expect(titleTag).toContain('font-family="\'IBM Plex Mono\', ui-monospace, \'SF Mono\', Menlo, monospace"')
+    // No <text> of the document carries two font-family attributes, the artboard name and the area included.
+    const texts = tagAttributes(svg).filter((t) => t.tag === 'text')
+    expect(texts.length).toBeGreaterThan(4)
+    for (const t of texts) expect(t.attrs.filter((a) => a === 'font-family')).toHaveLength(1)
   })
 })

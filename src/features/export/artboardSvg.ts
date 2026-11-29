@@ -539,7 +539,7 @@ function headerSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, 
   const out: string[] = []
   if (projectTitle) {
     out.push(
-      `    <text x="${num(left)}" y="${num(sheetY + HEADER_BAND_CM * 0.34)}" font-family="${FONT}" ` +
+      `    <text x="${num(left)}" y="${num(sheetY + HEADER_BAND_CM * 0.34)}" ` +
         `font-family="${FONT_MONO}" font-size="${num(smallSize)}" fill="${TEXT_DIM}" letter-spacing="${num(u(0.8))}">${esc(projectTitle)}</text>`,
     )
   }
