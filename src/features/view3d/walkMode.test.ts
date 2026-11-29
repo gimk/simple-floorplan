@@ -5,10 +5,15 @@ import {
   DEFAULT_WALK_EYE_HEIGHT_CM,
   DEFAULT_WALK_FOV_DEG,
   MAX_PITCH_RAD,
+  MAX_TOUCH_LOOK_DEG_PER_PX,
   MAX_WALK_FOV_DEG,
+  MIN_TOUCH_LOOK_DEG_PER_PX,
   MIN_WALK_EYE_HEIGHT_CM,
   MIN_WALK_FOV_DEG,
   MOUSE_SENSITIVITY_RAD_PER_PX,
+  TOUCH_LOOK_DEG_PER_PX,
+  TOUCH_REFERENCE_WIDTH_PX,
+  TOUCH_SWIPE_DEG,
   WALK_SPEED_CM_S,
   WALK_SPRINT_MULT,
   applyLookDelta,
@@ -17,6 +22,7 @@ import {
   computeWalkSpawn,
   forwardDirection,
   stepWalkPose,
+  touchLookSensitivity,
 } from './walkMode'
 import type { WalkInput, WalkPose } from './walkMode'
 
@@ -239,6 +245,53 @@ describe('stepWalkPose', () => {
   })
 })
 
+describe('stepWalkPose with the touch joystick', () => {
+  const step = pose()
+  const stick = (x: number, y: number): WalkInput => input({ analog: { x, y } })
+
+  it('walks forward on a full forward stick, same speed as the W key', () => {
+    const next = stepWalkPose(step, stick(0, 1), 0.1)
+    expect(next.x).toBeCloseTo(0, 10)
+    expect(next.z).toBeCloseTo(-WALK_SPEED_CM_S * 0.1, 10)
+  })
+
+  it('scales the distance with the stick magnitude', () => {
+    const half = stepWalkPose(step, stick(0, 0.5), 0.1)
+    expect(half.z).toBeCloseTo(-WALK_SPEED_CM_S * 0.1 * 0.5, 10)
+    const quarter = stepWalkPose(step, stick(0, 0.25), 0.2)
+    expect(quarter.z).toBeCloseTo(-WALK_SPEED_CM_S * 0.1 * 0.25, 10)
+  })
+
+  it('strafes east on a right stick and west on a left stick', () => {
+    expect(stepWalkPose(step, stick(1, 0), 0.1).x).toBeCloseTo(WALK_SPEED_CM_S * 0.1, 10)
+    expect(stepWalkPose(step, stick(-1, 0), 0.1).x).toBeCloseTo(-WALK_SPEED_CM_S * 0.1, 10)
+    expect(stepWalkPose(step, stick(0, -1), 0.1).z).toBeCloseTo(WALK_SPEED_CM_S * 0.1, 10)
+  })
+
+  it('keeps a full diagonal at the walking speed', () => {
+    const next = stepWalkPose(step, stick(Math.SQRT1_2, Math.SQRT1_2), 0.1)
+    expect(Math.hypot(next.x, next.z)).toBeCloseTo(WALK_SPEED_CM_S * 0.1, 10)
+  })
+
+  it('adds the stick to the keys, clamped to one walking speed', () => {
+    const both = stepWalkPose(step, input({ forward: true, analog: { x: 0, y: 1 } }), 0.1)
+    expect(both.z).toBeCloseTo(-WALK_SPEED_CM_S * 0.1, 10)
+    const skew = stepWalkPose(step, input({ right: true, analog: { x: 0, y: 1 } }), 0.1)
+    expect(Math.hypot(skew.x, skew.z)).toBeCloseTo(WALK_SPEED_CM_S * 0.1, 10)
+  })
+
+  it('applies the sprint multiplier to the stick', () => {
+    const run = stepWalkPose(step, input({ sprint: true, analog: { x: 0, y: 0.5 } }), 0.1)
+    expect(run.z).toBeCloseTo(-WALK_SPEED_CM_S * WALK_SPRINT_MULT * 0.1 * 0.5, 10)
+  })
+
+  it('stays put on a resting stick, a null stick or a bad stick', () => {
+    expect(stepWalkPose(step, stick(0, 0), 0.1)).toBe(step)
+    expect(stepWalkPose(step, input({ analog: null }), 0.1)).toBe(step)
+    expect(stepWalkPose(step, stick(Number.NaN, Number.POSITIVE_INFINITY), 0.1)).toBe(step)
+  })
+})
+
 describe('applyLookDelta', () => {
   it('turns right (negative yaw) when the mouse moves right', () => {
     const next = applyLookDelta(0, 0, 100, 0)
@@ -274,6 +327,44 @@ describe('applyLookDelta', () => {
     const next = applyLookDelta(0, 0, 10, 10, 0.01)
     expect(next.yaw).toBeCloseTo(-0.1, 12)
     expect(next.pitch).toBeCloseTo(-0.1, 12)
+  })
+})
+
+describe('touchLookSensitivity', () => {
+  const degPerPx = (widthPx: number) => (touchLookSensitivity(widthPx) * 180) / Math.PI
+
+  it('is 0.25 deg per px at the reference width', () => {
+    expect(degPerPx(TOUCH_REFERENCE_WIDTH_PX)).toBeCloseTo(TOUCH_LOOK_DEG_PER_PX, 12)
+    expect(degPerPx(TOUCH_REFERENCE_WIDTH_PX)).toBeCloseTo(0.25, 12)
+  })
+
+  it('turns a full width swipe by about 180 degrees on a phone', () => {
+    // 390 px is a common phone width in CSS pixels.
+    expect(degPerPx(390) * 390).toBeCloseTo(TOUCH_SWIPE_DEG, 6)
+    expect(degPerPx(430) * 430).toBeCloseTo(TOUCH_SWIPE_DEG, 6)
+  })
+
+  it('is faster on a narrow view and slower on a wide one', () => {
+    expect(touchLookSensitivity(320)).toBeGreaterThan(touchLookSensitivity(720))
+    expect(touchLookSensitivity(1024)).toBeLessThan(touchLookSensitivity(720))
+  })
+
+  it('stays inside the slow and fast limits', () => {
+    expect(degPerPx(120)).toBeCloseTo(MAX_TOUCH_LOOK_DEG_PER_PX, 12)
+    expect(degPerPx(4000)).toBeCloseTo(MIN_TOUCH_LOOK_DEG_PER_PX, 12)
+  })
+
+  it('falls back to the reference on a width that is not usable', () => {
+    expect(degPerPx(0)).toBeCloseTo(TOUCH_LOOK_DEG_PER_PX, 12)
+    expect(degPerPx(-100)).toBeCloseTo(TOUCH_LOOK_DEG_PER_PX, 12)
+    expect(degPerPx(Number.NaN)).toBeCloseTo(TOUCH_LOOK_DEG_PER_PX, 12)
+  })
+
+  it('works with applyLookDelta and keeps the pitch clamp', () => {
+    const next = applyLookDelta(0, 0, 390, 0, touchLookSensitivity(390))
+    expect((next.yaw * 180) / Math.PI).toBeCloseTo(-TOUCH_SWIPE_DEG, 6)
+    const down = applyLookDelta(0, 0, 0, -100000, touchLookSensitivity(390))
+    expect(down.pitch).toBe(MAX_PITCH_RAD)
   })
 })
 

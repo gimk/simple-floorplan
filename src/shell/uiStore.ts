@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Vec } from '../model/geometry'
 import type { OpeningKind, Selection, ViewProjection, WallViewMode } from '../model/types'
 import type { TapeSnap } from '../features/tape/geometry'
+import { isMobileViewerNow, subscribeMobileViewer } from './useDesktop'
 
 export type View = { x: number; y: number; zoom: number }
 /** 3D Views mode backdrop: two studio colours, a procedural daylight sky and a city skyline. */
@@ -64,6 +65,11 @@ type UiData = {
   walkFovDeg: number
   /** Walk mode: the pointer is captured, so the mouse only looks around and keys move. */
   walkPointerLocked: boolean
+  /**
+   * Phone read-only viewer. True while MOBILE_VIEWER_QUERY matches (kept in sync below). Canvas layers
+   * and shortcuts read it and ignore every edit input; the viewer shell shows no editing UI.
+   */
+  viewerMode: boolean
 }
 
 type UiState = UiData & {
@@ -96,8 +102,22 @@ export const useUi = create<UiState>((set) => ({
   walkEyeHeightCm: 165,
   walkFovDeg: 50,
   walkPointerLocked: false,
+  viewerMode: isMobileViewerNow(),
   set: (patch) => set(patch),
 }))
+
+/** True while the phone read-only viewer is active. Use it to guard any edit path. */
+export const isViewerMode = (): boolean => useUi.getState().viewerMode
+
+// Keep `viewerMode` in sync with the media query. Entering the viewer drops every edit state.
+subscribeMobileViewer((viewer) => {
+  if (viewer === useUi.getState().viewerMode) return
+  useUi.setState(
+    viewer
+      ? { viewerMode: true, tool: 'select', selection: { kind: 'none' }, placingOpeningKind: null, calibratingImageId: null, pinnedTape: null, drawer: null, shortcutsOpen: false }
+      : { viewerMode: false },
+  )
+})
 
 /** Pin a locked Tape measurement: it replaces the previous pinned one (only one at a time). */
 export const pinTape = (a: TapeSnap, b: TapeSnap): void => useUi.getState().set({ pinnedTape: { a, b } })

@@ -23,6 +23,16 @@ export const WALK_SPRINT_MULT = 1.6
 export const MOUSE_SENSITIVITY_RAD_PER_PX = 0.0022
 /** Pitch limit, in radians: just short of straight up or straight down. */
 export const MAX_PITCH_RAD = Math.PI / 2 - 0.05
+/** Turn of touch look for a swipe as wide as the view, in degrees. */
+export const TOUCH_SWIPE_DEG = 180
+/** Width of the view at which a touch swipe turns TOUCH_LOOK_DEG_PER_PX degrees per pixel. */
+export const TOUCH_REFERENCE_WIDTH_PX = 720
+/** Touch look sensitivity at TOUCH_REFERENCE_WIDTH_PX, in degrees of turn per pixel (180 / 720). */
+export const TOUCH_LOOK_DEG_PER_PX = 0.25
+/** Slowest touch look, in degrees per pixel: wide tablet and desktop touch screens. */
+export const MIN_TOUCH_LOOK_DEG_PER_PX = 0.15
+/** Fastest touch look, in degrees per pixel: narrow phone screens. */
+export const MAX_TOUCH_LOOK_DEG_PER_PX = 0.6
 
 /** Where the eye is and where it looks. Angles are in radians. */
 export interface WalkPose {
@@ -33,13 +43,15 @@ export interface WalkPose {
   pitch: number
 }
 
-/** The keys the walk mode reads each frame. */
+/** The keys and the joystick the walk mode reads each frame. */
 export interface WalkInput {
   forward: boolean
   back: boolean
   left: boolean
   right: boolean
   sprint: boolean
+  /** Touch joystick reading: x = strafe (right positive), y = forward (up positive), -1..1. */
+  analog?: { x: number; y: number } | null
 }
 
 /** Eye height limited to the walk range and kept CEILING_CLEARANCE_CM under the ceiling. */
@@ -127,19 +139,29 @@ export function computeWalkSpawn(scene: Pick<SceneData, 'bounds' | 'floors'>, ey
   return pose(first.x, first.z)
 }
 
-/** Next eye pose after `dtSec` of walking. y, yaw and pitch are unchanged; there is no wall collision. */
+/**
+ * Next eye pose after `dtSec` of walking. y, yaw and pitch are unchanged; there is no wall collision.
+ * The keys give a direction and the joystick adds an analog direction of magnitude 0..1, so a
+ * half pushed stick walks at half speed. The combined length is clamped to 1: keys plus stick,
+ * and the two keys of a diagonal, never walk faster than one key.
+ */
 export function stepWalkPose(pose: WalkPose, input: WalkInput, dtSec: number): WalkPose {
   if (dtSec <= 0) return pose
-  const moveForward = (input.forward ? 1 : 0) - (input.back ? 1 : 0)
-  const moveRight = (input.right ? 1 : 0) - (input.left ? 1 : 0)
-  if (moveForward === 0 && moveRight === 0) return pose
+  const keysForward = (input.forward ? 1 : 0) - (input.back ? 1 : 0)
+  const keysRight = (input.right ? 1 : 0) - (input.left ? 1 : 0)
+  const analogX = Number.isFinite(input.analog?.x) ? (input.analog?.x as number) : 0
+  const analogY = Number.isFinite(input.analog?.y) ? (input.analog?.y as number) : 0
+  const moveForward = keysForward + analogY
+  const moveRight = keysRight + analogX
+  const len = Math.hypot(moveForward, moveRight)
+  if (len < 1e-6) return pose
 
   const dt = Math.min(dtSec, 0.1)
-  const len = Math.hypot(moveForward, moveRight)
   const fwd = moveForward / len
   const rgt = moveRight / len
+  const amount = Math.min(1, len)
   const speed = WALK_SPEED_CM_S * (input.sprint ? WALK_SPRINT_MULT : 1)
-  const dist = speed * dt
+  const dist = speed * dt * amount
 
   // forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw) on the floor plane.
   const sinYaw = Math.sin(pose.yaw)
@@ -164,6 +186,17 @@ export function applyLookDelta(
   const nextYaw = yaw - dx * sensitivity
   const nextPitch = Math.min(Math.max(pitch - dy * sensitivity, -MAX_PITCH_RAD), MAX_PITCH_RAD)
   return { yaw: nextYaw, pitch: nextPitch }
+}
+
+/**
+ * Touch look sensitivity, in radians per pixel, for a view `widthPx` wide.
+ * A swipe as wide as the view turns TOUCH_SWIPE_DEG, kept inside the slow / fast limits, so a
+ * phone swipe and a tablet swipe feel the same. A width that is not usable gives the reference.
+ */
+export function touchLookSensitivity(widthPx: number): number {
+  const degPerPx = Number.isFinite(widthPx) && widthPx > 0 ? TOUCH_SWIPE_DEG / widthPx : TOUCH_LOOK_DEG_PER_PX
+  const clamped = Math.min(Math.max(degPerPx, MIN_TOUCH_LOOK_DEG_PER_PX), MAX_TOUCH_LOOK_DEG_PER_PX)
+  return (clamped * Math.PI) / 180
 }
 
 /** Unit forward vector of the YXZ rotation (pitch, yaw, 0). */

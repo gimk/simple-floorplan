@@ -2,6 +2,9 @@
 //
 // Pan:  wheel/trackpad scroll, middle or right mouse drag, space + drag, or two-finger touch.
 // Zoom: ctrl/cmd + wheel (trackpad pinch; a mouse notch is capped to a small step), or two-finger pinch on touch.
+// Phone viewer (uiStore.viewerMode): the canvas is read-only. Every pointer input is taken here, in the
+// capture phase, and never reaches a layer or a tool: one finger pans, two fingers pan and pinch, a
+// double tap zooms in 2x. No edit can start, so nothing writes to the document.
 // The browser context menu is blocked on the canvas.
 //
 // Features use `useViewport()` to convert pointer events to world coords and to size
@@ -9,6 +12,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Vec } from '../model/geometry'
 import { useUi } from '../shell/uiStore'
+import { isDoubleTap, isTap, type Tap } from '../shell/mobile/doubleTap'
 import { wheelZoomFactor } from '../shell/viewMath'
 import { useCanvasKeyboard } from './useCanvasKeyboard'
 
@@ -37,11 +41,17 @@ const WHEEL_COMMIT_MS = 120
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
 const transformOf = (v: View) => `scale(${v.zoom}) translate(${-v.x} ${-v.y})`
 
+const stopEvent = (e: React.SyntheticEvent) => e.stopPropagation()
+
 export function Viewport({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   const ref = useRef<SVGSVGElement>(null)
   const gRef = useRef<SVGGElement>(null)
   const view = useUi((s) => s.view)
   const setUi = useUi((s) => s.set)
+  const viewer = useUi((s) => s.viewerMode)
+  const tapDown = useRef<Tap | null>(null)
+  const tapOk = useRef(false)
+  const lastTap = useRef<Tap | null>(null)
   const [svg, setSvg] = useState<SVGSVGElement | null>(null)
   const [space, setSpace] = useState(false)
   /** True from pointer down to pointer up of a pan drag (middle, right, Space + left). */
@@ -230,7 +240,79 @@ export function Viewport({ children, overlay }: { children: ReactNode; overlay?:
   }, [])
 
   // Pan / pinch handled in CAPTURE phase so they win over tools when appropriate.
+  /** Viewer: any pointer type. One pointer pans, two pinch. The event never goes on to a layer. */
+  const viewerDown = (e: React.PointerEvent) => {
+    rectRef.current = null
+    e.stopPropagation()
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const v = live.current
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()]
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: v.zoom, world: toWorld(mid.x, mid.y) }
+      panStart.current = null
+      tapOk.current = false
+      return
+    }
+    if (pointers.current.size === 1) {
+      panStart.current = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y }
+      tapDown.current = { t: e.timeStamp, x: e.clientX, y: e.clientY }
+      tapOk.current = true
+      try { ref.current?.setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
+    }
+  }
+  const viewerMove = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch.current && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()]
+      pending.current.pinch = {
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        ratio: Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d,
+      }
+      schedule()
+      return
+    }
+    const p = panStart.current
+    if (p) {
+      const d = tapDown.current
+      if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) tapOk.current = false
+      pending.current.pointer = { x: e.clientX, y: e.clientY }
+      schedule()
+    }
+  }
+  const viewerUp = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    flushNow()
+    pointers.current.delete(e.pointerId)
+    const wasPinch = !!pinch.current
+    if (pointers.current.size < 2) pinch.current = null
+    if (wasPinch && !pinch.current) { flushNow(); commit() }
+    if (wasPinch && pointers.current.size === 1) {
+      // One finger stays down after a pinch: it goes on panning from where it is.
+      const [rest] = [...pointers.current.values()]
+      panStart.current = { x: rest.x, y: rest.y, vx: live.current.x, vy: live.current.y }
+      return
+    }
+    if (pointers.current.size > 0) return
+    panStart.current = null
+    commit()
+    setPanningAttr(false)
+    const down = tapDown.current
+    tapDown.current = null
+    if (e.type !== 'pointerup' || !tapOk.current || !down) { lastTap.current = null; return }
+    const up: Tap = { t: e.timeStamp, x: e.clientX, y: e.clientY }
+    if (!isTap(down, up)) { lastTap.current = null; return }
+    if (isDoubleTap(lastTap.current, up)) {
+      lastTap.current = null
+      pending.current.zoom = { cx: e.clientX, cy: e.clientY, factor: 2 }
+      schedule()
+    } else lastTap.current = up
+  }
+
   const onPointerDownCapture = (e: React.PointerEvent) => {
+    if (viewer) return viewerDown(e)
     rectRef.current = null // one fresh measure per gesture, in case the canvas moved without resizing
     // Only touch pointers count for pinch: a mouse released outside the canvas never sends
     // pointerup here, and a stale entry would turn the next mouse drag into a pinch.
@@ -255,6 +337,7 @@ export function Viewport({ children, overlay }: { children: ReactNode; overlay?:
     }
   }
   const onPointerMoveCapture = (e: React.PointerEvent) => {
+    if (viewer) return viewerMove(e)
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pinch.current && pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()]
@@ -275,6 +358,7 @@ export function Viewport({ children, overlay }: { children: ReactNode; overlay?:
     }
   }
   const onPointerUpCapture = (e: React.PointerEvent) => {
+    if (viewer) return viewerUp(e)
     flushNow()
     pointers.current.delete(e.pointerId)
     const wasPinch = !!pinch.current
@@ -300,8 +384,11 @@ export function Viewport({ children, overlay }: { children: ReactNode; overlay?:
         role="application"
         aria-label="Floor plan canvas"
         aria-describedby="canvas-keyboard-help"
-        tabIndex={0}
-        onKeyDown={onKeyDown}
+        tabIndex={viewer ? -1 : 0}
+        onKeyDown={viewer ? undefined : onKeyDown}
+        onClickCapture={viewer ? stopEvent : undefined}
+        onDoubleClickCapture={viewer ? stopEvent : undefined}
+        onAuxClickCapture={viewer ? stopEvent : undefined}
         data-testid="floorplan-canvas"
         data-pan-ready={space ? '' : undefined}
         className="h-full w-full touch-none select-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-bright"

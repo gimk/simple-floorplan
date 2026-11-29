@@ -69,6 +69,7 @@ import type { Artboard, MultiTarget, ProjectDoc, Selection } from './model/types
 import { CanvasGrid } from './shell/CanvasGrid'
 import { IconButton, Segmented } from './shell/panel'
 import { initTheme } from './shell/theme'
+import { modeUiPatch } from './shell/modeUi'
 import { useUi, type Mode } from './shell/uiStore'
 import { shortcutsBlocked, useDialogFocus } from './shell/useDialogFocus'
 import { isGridToggleShortcut } from './shell/shortcuts'
@@ -76,6 +77,7 @@ import { ShortcutsModal } from './shell/ShortcutsModal'
 import { useMediaQuery } from './shell/useDesktop'
 import { ZoomControls } from './shell/ZoomControls'
 import { canvasCenterWorld, fitAll, zoomIn, zoomOut, zoomReset } from './shell/zoom'
+import { MobileApp } from './shell/mobile/MobileApp'
 import { CloudMenu } from './sync/CloudMenu'
 import { exportProjectJson, importProjectJson, parseProjectJson, serializeProject } from './sync/jsonFile'
 
@@ -153,46 +155,6 @@ const ALIGN_CODES: Record<string, AlignOp> = {
 // 'three' lives in its own chunk: it loads only when Views mode opens.
 const View3D = lazy(() => import('./features/view3d/View3D'))
 
-/**
- * UI state of a mode switch, shared by the Mode control and the plain '1' / '2' / '3' shortcuts.
- * Design mode has none of the Plan-mode placement tools, so their state is dropped. Views mode is a
- * read-only 3D surface: it keeps no 2D tool, selection or pinned measurement at all. Plan mode drops
- * a Design-mode furniture selection, because nothing in Plan mode can edit a furniture item (the
- * Inspect panel would keep an empty column and Delete would hit furniture from a locked plan).
- * Only Views mode has a walk camera: leaving it always stops the walk and releases the pointer.
- */
-const modeUiPatch = (mode: Mode, selection: Selection) => {
-  if (mode === 'views') {
-    return {
-      mode,
-      tool: 'select' as const,
-      selection: { kind: 'none' } as Selection,
-      placingOpeningKind: null,
-      calibratingImageId: null,
-      pinnedTape: null,
-    }
-  }
-  if (mode === 'design') {
-    return {
-      mode,
-      tool: 'select' as const,
-      selection: { kind: 'none' } as Selection,
-      placingOpeningKind: null,
-      calibratingImageId: null,
-      walkMode: false,
-      walkPointerLocked: false,
-    }
-  }
-  return {
-    mode,
-    ...(selection.kind === 'furniture' || selection.kind === 'furnitureMulti'
-      ? { selection: { kind: 'none' } as Selection }
-      : {}),
-    walkMode: false,
-    walkPointerLocked: false,
-  }
-}
-
 /** Modal to paste project JSON text (no file picker). Same parsing as the file import, incl. v1 conversion. */
 function PasteJsonModal({ onClose, onImported }: { onClose: () => void; onImported: (doc: ProjectDoc) => void }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -243,7 +205,7 @@ const modeName = (mode: Mode): string => (mode === 'views' ? 'Views' : mode === 
 
 const key0 = (e: KeyboardEvent) => e.key.toLowerCase()
 
-export default function App() {
+function DesktopApp() {
   const mode = useUi((s) => s.mode)
   const tool = useUi((s) => s.tool)
   const setUi = useUi((s) => s.set)
@@ -1240,6 +1202,15 @@ export default function App() {
       <ToastHost />
     </div>
   )
+}
+
+/**
+ * Phone (narrow window, or a short coarse-pointer screen): a strict read-only viewer.
+ * 768 px and wider: the full editor, unchanged.
+ */
+export default function App() {
+  const viewer = useUi((s) => s.viewerMode)
+  return viewer ? <MobileApp /> : <DesktopApp />
 }
 
 /** Compact selection string for the canvas container: "none", "room:a,b", "wall:roomId:edge", ... */

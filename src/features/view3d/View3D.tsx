@@ -19,8 +19,11 @@ import { backdropCssColor, resolveBackdrop } from './backdropStudio'
 import type { BackdropController } from './backdrops'
 import { FLOOR_TILE_CM, floorBaseColor, disposeAll, getFloorTexture } from './floorTextures'
 import { selectionKeys } from './selectionTargets'
-import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDirection, stepWalkPose } from './walkMode'
+import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDirection, stepWalkPose, touchLookSensitivity } from './walkMode'
 import type { WalkPose } from './walkMode'
+import { getJoystickVector, resetJoystickVector } from './touchJoystick'
+import { COARSE_POINTER_QUERY } from './WalkHud'
+import { useMediaQuery } from '../../shell/useDesktop'
 
 const FOV = PRESET_FOV
 const FLY_MS = 450
@@ -576,6 +579,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)
   const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
+  // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
+  const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
 
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
@@ -595,6 +600,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkEyeHeightRef = useRef(walkEyeHeightCm)
   const walkFovRef = useRef(walkFovDeg)
   const ceilingHeightRef = useRef(ceilingHeightCm)
+  // Read inside the renderer effect, which must not rebuild when the pointer type changes.
+  const coarsePointerRef = useRef(coarsePointer)
 
   useEffect(() => { wallModeRef.current = wallViewMode }, [wallViewMode])
   useEffect(() => {
@@ -613,6 +620,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   }, [selection])
 
   useEffect(() => { ceilingHeightRef.current = ceilingHeightCm }, [ceilingHeightCm])
+  useEffect(() => { coarsePointerRef.current = coarsePointer }, [coarsePointer])
   useEffect(() => {
     apiRef.current?.setWalkMode(walkMode)
   }, [walkMode])
@@ -745,6 +753,9 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     let lastPointerY = 0
     let dragDistance = 0
     let suppressNextClick = false
+    // Touch look: the last position of each finger that turns the eye, by pointerId. The joystick
+    // finger stops its own events, so the two never mix and can move at the same time.
+    const touchLook = new Map<number, { x: number; y: number }>()
     const walkTarget = new THREE.Vector3()
     /** Point 100 cm ahead of the walk eye, used as the look-at target. */
     const updateWalkTarget = () => {
@@ -841,6 +852,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       built.ceilingGroup.visible = false
       pressedCodes.clear()
       isDraggingLook = false
+      touchLook.clear()
+      resetJoystickVector()
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       useUi.getState().set({ walkPointerLocked: false })
       persp.fov = FOV
@@ -877,15 +890,19 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov }
     setSelection(selectionRef.current)
 
-    // ----- Walk mode input: pointer lock look, drag fallback, keyboard -----
-    const lookBy = (dx: number, dy: number) => {
-      const next = applyLookDelta(walkPose.yaw, walkPose.pitch, dx, dy)
+    // ----- Walk mode input: pointer lock look, drag fallback, touch drag, keyboard -----
+    const lookBy = (dx: number, dy: number, sensitivity?: number) => {
+      const next = sensitivity === undefined
+        ? applyLookDelta(walkPose.yaw, walkPose.pitch, dx, dy)
+        : applyLookDelta(walkPose.yaw, walkPose.pitch, dx, dy, sensitivity)
       walkPose = { ...walkPose, yaw: next.yaw, pitch: next.pitch }
       persp.rotation.set(walkPose.pitch, walkPose.yaw, 0)
     }
     const onCanvasClick = () => {
       if (!walkActive) return
       if (suppressNextClick) { suppressNextClick = false; return }
+      // A finger cannot lock the pointer, and a tap must never start an edit: touch does not lock.
+      if (coarsePointerRef.current) return
       if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.()
     }
     const onPointerLockChange = () => {
@@ -895,13 +912,30 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       if (walkActive && document.pointerLockElement === canvas) lookBy(e.movementX, e.movementY)
     }
     const onCanvasPointerDown = (e: PointerEvent) => {
-      if (!walkActive || document.pointerLockElement === canvas || e.button !== 0) return
+      if (!walkActive || document.pointerLockElement === canvas) return
+      if (e.pointerType === 'touch') {
+        // One finger turns the eye; a second finger is ignored, so the joystick keeps working.
+        if (touchLook.size > 0) return
+        touchLook.set(e.pointerId, { x: e.clientX, y: e.clientY })
+        return
+      }
+      if (e.button !== 0) return
       isDraggingLook = true
       lastPointerX = e.clientX
       lastPointerY = e.clientY
       dragDistance = 0
     }
     const onWinPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        const last = touchLook.get(e.pointerId)
+        if (!last || !walkActive) return
+        const dx = e.clientX - last.x, dy = e.clientY - last.y
+        last.x = e.clientX
+        last.y = e.clientY
+        // Sensitivity follows the view width, so a full width swipe turns about 180 degrees.
+        lookBy(dx, dy, touchLookSensitivity(canvas.clientWidth))
+        return
+      }
       if (!isDraggingLook) return
       const dx = e.clientX - lastPointerX, dy = e.clientY - lastPointerY
       lastPointerX = e.clientX
@@ -909,7 +943,11 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       dragDistance += Math.hypot(dx, dy)
       lookBy(dx, dy)
     }
-    const onWinPointerUp = () => {
+    const onWinPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        touchLook.delete(e.pointerId)
+        return
+      }
       if (!isDraggingLook) return
       suppressNextClick = dragDistance > 4
       isDraggingLook = false
@@ -926,7 +964,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       if (e.code.startsWith('Arrow')) e.preventDefault()
     }
     const onKeyUp = (e: KeyboardEvent) => { pressedCodes.delete(e.code) }
-    const clearInput = () => { pressedCodes.clear(); isDraggingLook = false }
+    const clearInput = () => { pressedCodes.clear(); isDraggingLook = false; touchLook.clear() }
     canvas.addEventListener('click', onCanvasClick)
     canvas.addEventListener('pointerdown', onCanvasPointerDown)
     document.addEventListener('pointerlockchange', onPointerLockChange)
@@ -1153,6 +1191,9 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
           left: pressedCodes.has('KeyA') || pressedCodes.has('ArrowLeft'),
           right: pressedCodes.has('KeyD') || pressedCodes.has('ArrowRight'),
           sprint: pressedCodes.has('ShiftLeft') || pressedCodes.has('ShiftRight'),
+          // Touch joystick: analog, so a half pushed stick walks at half speed. Always a read of
+          // the shared vector (at rest on a desktop, where no joystick is mounted).
+          analog: coarsePointerRef.current ? getJoystickVector() : null,
         }, dt)
         applyWalkPose()
         lookAt = updateWalkTarget()
@@ -1212,6 +1253,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       window.removeEventListener('blur', clearInput)
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       useUi.getState().set({ walkPointerLocked: false })
+      touchLook.clear()
+      resetJoystickVector()
       savedCamera.current = savedOrbit
         ? { artboardId: artboardId ?? '', pos: savedOrbit.pos.clone(), target: savedOrbit.target.clone(), orthoHalfH: savedOrbit.orthoHalfH, zoom: savedOrbit.zoom }
         : { artboardId: artboardId ?? '', pos: camera.position.clone(), target: controls.target.clone(), orthoHalfH, zoom: ortho.zoom }

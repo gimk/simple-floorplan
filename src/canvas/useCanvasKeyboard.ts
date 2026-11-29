@@ -208,6 +208,8 @@ export function useCanvasKeyboard() {
     // Only when the canvas itself has focus, not a control inside it.
     if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return
     const ui = useUi.getState()
+    // Phone viewer: no keyboard edit and no selection change.
+    if (ui.viewerMode) return
     if (ui.tool !== 'select') return
     const store = useDoc.getState()
     const artboard = store.doc.artboards.find((a) => a.id === ui.activeArtboardId) ?? store.doc.artboards[0]
