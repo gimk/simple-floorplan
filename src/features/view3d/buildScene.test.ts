@@ -1439,3 +1439,30 @@ describe('furniture elevationCm and emissive material', () => {
     expect(furniturePartMaterialOptions({ color: '#4b5563' }, -5)).toEqual({ roughness: 0.7 })
   })
 })
+
+describe('lamps', () => {
+  it('gives a light for each lamp, inside its room, and none for other furniture', () => {
+    const s = buildScene(one({
+      furniture: [
+        item({ id: 'sofa' }),
+        item({ id: 'lamp', name: 'Floor Lamp', shape: 'circle', widthCm: 40, depthCm: 40, heightCm: 160, presetId: 'floor-lamp', xCm: 300, yCm: 200 }),
+      ],
+    }))
+    expect(s.lamps).toHaveLength(1)
+    const l = s.lamps[0]
+    expect(l.itemIds).toEqual(['lamp'])
+    expect(l.roomId).toBe('r')
+    expect(l.x).toBeCloseTo(300)
+    expect(l.z).toBeCloseTo(200)
+    expect(l.y).toBeGreaterThan(100)
+    expect(l.y).toBeLessThan(160)
+  })
+
+  it('keeps the lamp position with simple furniture, and obeys the budget', () => {
+    const lamp = (id: string, xCm: number) => item({ id, name: 'Floor Lamp', shape: 'circle', widthCm: 40, depthCm: 40, heightCm: 160, presetId: 'floor-lamp', xCm, yCm: 150 })
+    const a = one({ furniture: [lamp('a', 50), lamp('b', 350)] })
+    expect(buildScene(a, { simplifiedFurniture: true }).lamps[0].y).toBeCloseTo(buildScene(a).lamps[0].y)
+    expect(buildScene(a, { maxLamps: 1 }).lamps).toHaveLength(1)
+    expect(buildScene(a).lamps).toHaveLength(2)
+  })
+})

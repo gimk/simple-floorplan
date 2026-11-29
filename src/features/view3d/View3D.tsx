@@ -23,7 +23,8 @@ import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDire
 import type { WalkPose } from './walkMode'
 import { getJoystickVector, resetJoystickVector } from './touchJoystick'
 import { COARSE_POINTER_QUERY } from './WalkHud'
-import { DEFAULT_SUN_HOUR, eyeLiftM, sunDirection, sunPosition } from './site'
+import { DEFAULT_SUN_HOUR, daylight, eyeLiftM, sunDirection, sunPosition } from './site'
+import { DESKTOP_LAMP_BUDGET, LAMP_COLOR, SPOT_ANGLE, SPOT_PENUMBRA, TOUCH_LAMP_BUDGET, lampIntensity, type LampBudget } from './lamps'
 import { useMediaQuery } from '../../shell/useDesktop'
 
 const FOV = PRESET_FOV
@@ -35,6 +36,17 @@ const END_ELEV = (48 * Math.PI) / 180
 const START_ELEV = (88 * Math.PI) / 180
 const AZIMUTH = 0.55
 const MIN_SCALE = 0.001
+/**
+ * Render layers. The main camera draws layer 0 only. The full-height shadow copies (ceiling, walls, posts)
+ * are on LAYER_CASTER only: never drawn, but the sun (with the Ceiling shadow switch on) and the lamps
+ * read them in their shadow pass. The furniture (lamps excepted, or a lamp would shade its own light) is
+ * also on LAYER_FURNITURE, which the lamp shadows read; the lamps skip layer 0, so a cutaway wall that
+ * moves with the camera never makes their static shadow maps stale.
+ */
+const LAYER_CASTER = 1
+const LAYER_FURNITURE = 2
+/** Ceiling glow (emissive) at full day; it goes down with the sky light at night. */
+const CEILING_GLOW = 0.12
 const THRESHOLD_Y = 0.05
 const EDGE_OPACITY = 0.16
 // Béton & Verre 3D studio (documentation/agent-guide.md). Ink poche at the cutaway top edge, glass, leaves
@@ -63,6 +75,8 @@ type Api = {
   setSite: (northDeg: number | undefined, floor: number | undefined, hour: number) => void
   /** The ceiling casts its shadow or not (it shows only in walk mode). */
   setCeilingShadow: (on: boolean) => void
+  /** The lamps light the scene or not (no rebuild; one material recompile). */
+  setLamps: (on: boolean) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
@@ -319,7 +333,7 @@ type Built = {
   ceilingGroup: THREE.Group
   /**
    * Shadow-only copies (no colour, no depth) of the ceiling and of the walls and corner posts at full
-   * height, visible in every mode while the Ceiling shadow switch is on.
+   * height, on LAYER_CASTER: the sun reads them while the Ceiling shadow switch is on, the lamps always.
    */
   shadowCaster: THREE.Group
   walls: WallEntry[]
@@ -334,10 +348,16 @@ type Built = {
   selFurnMatFor: (rank: number) => THREE.Material
   /** Put the sun in the direction of `sunDirection(northDeg, hour)`, at the same distance from the model. */
   aimSun: (northDeg: number | undefined, hour: number) => void
+  /** Ceiling material: its glow follows the sky light. */
+  ceilingMat: THREE.MeshStandardMaterial
+  /** Lamp lights (lamps.ts), strongest first; the first `budget.shadows` may cast a static shadow. */
+  lamps: (THREE.PointLight | THREE.SpotLight)[]
+  /** Summed flux of the lamps, lumen. */
+  lampLumens: number
   dispose: () => void
 }
 
-function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined, sunHour: number): Built {
+function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined, sunHour: number, budget: LampBudget): Built {
   const scene = new THREE.Scene()
   const b = data.bounds
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
@@ -371,6 +391,36 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   fill.position.set(b.centerX - R, R * 0.8, b.centerZ - R * 0.6)
   fill.target.position.set(b.centerX, 0, b.centerZ)
   scene.add(fill, fill.target)
+
+  // Lamps: real lights at the glowing parts of the lamp models. Their shadows are static (lamps and
+  // furniture do not move), so a shadow map renders once, then only when `needsUpdate` is set again.
+  const lamps: Built['lamps'] = []
+  data.lamps.forEach((l, i) => {
+    const intensity = lampIntensity(l.lumens, l.kind)
+    let light: THREE.PointLight | THREE.SpotLight
+    if (l.kind === 'spot') {
+      const spot = new THREE.SpotLight(LAMP_COLOR, intensity, l.rangeCm, SPOT_ANGLE, SPOT_PENUMBRA, 2)
+      spot.target.position.set(l.x, 0, l.z)
+      scene.add(spot.target)
+      light = spot
+    } else light = new THREE.PointLight(LAMP_COLOR, intensity, l.rangeCm, 2)
+    light.position.set(l.x, l.y, l.z)
+    light.castShadow = shadows && i < budget.shadows
+    light.shadow.autoUpdate = false
+    light.shadow.needsUpdate = true
+    light.shadow.mapSize.set(512, 512)
+    light.shadow.bias = -0.002
+    light.shadow.normalBias = 0.5
+    light.shadow.radius = 2
+    light.shadow.camera.near = 5
+    light.shadow.camera.far = l.rangeCm
+    light.shadow.camera.layers.set(LAYER_CASTER)
+    light.shadow.camera.layers.enable(LAYER_FURNITURE)
+    lamps.push(light)
+    scene.add(light)
+  })
+  const lampItems = new Set(data.lamps.flatMap((l) => l.itemIds))
+  const lampLumens = data.lamps.reduce((t, l) => t + l.lumens, 0)
 
   const materials = new Map<string, THREE.Material>()
   const mat = (key: string, make: () => THREE.Material) => {
@@ -430,12 +480,13 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   // depth, so they only cast a shadow. three.js skips invisible meshes in the shadow pass, so this keeps
   // the ceiling shadow in the orbit view too: the sun reaches the rooms only through the windows and
   // openings. The walls add their own full-height copies below, so a cutaway (lowered) wall does not
-  // let the sun in under the ceiling. The Ceiling shadow switch (`setCeilingShadow`) shows or hides the caster.
+  // let the sun in under the ceiling. The casters sit on LAYER_CASTER: the Ceiling shadow switch
+  // (`setCeilingShadow`) adds that layer to the sun's shadow camera or takes it away. The lamps always read it.
   const ceilingGroup = new THREE.Group()
   ceilingGroup.visible = false
   const ceilingMat = mat('ceiling', () => new THREE.MeshStandardMaterial({
-    color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
-  }))
+    color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: CEILING_GLOW,
+  })) as THREE.MeshStandardMaterial
   const shadowCaster = new THREE.Group()
   const casterMat = mat('ceiling-caster', () => new THREE.MeshBasicMaterial({
     colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
@@ -449,6 +500,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     const c = new THREE.Mesh(g, casterMat)
     c.castShadow = true
     c.receiveShadow = false
+    c.layers.set(LAYER_CASTER)
     shadowCaster.add(c)
   }
   scene.add(ceilingGroup, shadowCaster)
@@ -543,6 +595,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
         // Full-height shadow copy: never lowered by the cutaway, so the ceiling shadow stays closed.
         const caster = new THREE.Mesh(g, casterMat)
         caster.castShadow = true
+        caster.layers.set(LAYER_CASTER)
         caster.position.copy(mesh.position)
         wallCaster.add(caster)
         const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g)), edgeMat)
@@ -600,6 +653,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     mesh.receiveShadow = true
     const caster = new THREE.Mesh(g, casterMat)
     caster.castShadow = true
+    caster.layers.set(LAYER_CASTER)
     shadowCaster.add(caster)
     const group = new THREE.Group()
     group.add(mesh)
@@ -625,6 +679,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
       mesh.position.set(p.cx, p.cy, p.cz)
       mesh.castShadow = !p.translucent && !p.emissive
       mesh.receiveShadow = !p.emissive
+      if (!lampItems.has(f.id)) mesh.layers.enable(LAYER_FURNITURE)
       group.add(mesh)
       if (!p.translucent) painted.push({ mesh, mat: partMat, rank: furniturePartRank(i) })
       // Blueprint look: an edge outline on every part.
@@ -639,7 +694,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, aimSun, ceilingGroup, shadowCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
+    scene, sun, hemi, fill, aimSun, ceilingMat, lamps, lampLumens, ceilingGroup, shadowCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -666,6 +721,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const northDeg = useDoc((s) => s.doc.northDeg)
   const sunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
   const ceilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
+  const lampsOn = useUi((s) => s.viewLamps) ?? true
   const floor = artboard?.floor
   // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
@@ -673,7 +729,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const artboardId = artboard?.id
-  const scene = useMemo(() => (artboard ? buildScene(artboard, { simplifiedFurniture: viewSimpleFurniture }) : null), [artboard, viewSimpleFurniture])
+  // Touch screens (phones, tablets) get a smaller lamp budget: fewer lights and no lamp shadow.
+  const lampBudget = coarsePointer ? TOUCH_LAMP_BUDGET : DESKTOP_LAMP_BUDGET
+  const scene = useMemo(
+    () => (artboard ? buildScene(artboard, { simplifiedFurniture: viewSimpleFurniture, maxLamps: lampBudget.lights }) : null),
+    [artboard, viewSimpleFurniture, lampBudget],
+  )
 
   const containerRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<Api | null>(null)
@@ -690,6 +751,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const ceilingHeightRef = useRef(ceilingHeightCm)
   const siteRef = useRef({ northDeg, floor, sunHour })
   const ceilingShadowRef = useRef(ceilingShadow)
+  const lampsOnRef = useRef(lampsOn)
+  const lampBudgetRef = useRef(lampBudget)
   // Read inside the renderer effect, which must not rebuild when the pointer type changes.
   const coarsePointerRef = useRef(coarsePointer)
 
@@ -718,6 +781,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     ceilingShadowRef.current = ceilingShadow
     apiRef.current?.setCeilingShadow(ceilingShadow)
   }, [ceilingShadow])
+  // Before the renderer effect: a new budget rebuilds the scene, and the rebuild reads this ref.
+  useEffect(() => { lampBudgetRef.current = lampBudget }, [lampBudget])
+  useEffect(() => {
+    lampsOnRef.current = lampsOn
+    apiRef.current?.setLamps(lampsOn)
+  }, [lampsOn])
   useEffect(() => { coarsePointerRef.current = coarsePointer }, [coarsePointer])
   useEffect(() => {
     apiRef.current?.setWalkMode(walkMode)
@@ -741,7 +810,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const container = containerRef.current
     if (!container || !scene) return
     setContextLost(false)
-    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg, siteRef.current.sunHour)
+    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg, siteRef.current.sunHour, lampBudgetRef.current)
     const b = scene.bounds
     const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
     const dist = (R / Math.sin((FOV * Math.PI) / 360)) * 0.9
@@ -758,6 +827,9 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.shadowMap.enabled = shadowsRef.current
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // Neutral tone mapping: no change to the mid tones of the day look, but the bright spots near a lamp
+    // roll off softly instead of burning to flat white.
+    renderer.toneMapping = THREE.NeutralToneMapping
     const canvas = renderer.domElement
     canvas.style.display = 'block'
     canvas.style.width = '100%'
@@ -890,19 +962,35 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
     const backdrops: BackdropController = createBackdropController(renderer, built.scene, { hemi: built.hemi, sun: built.sun, fill: built.fill })
     const setBackdrop = (bd: ViewBackdrop) => backdrops.apply(bd)
-    backdrops.setSite(eyeLiftM(siteRef.current.floor), sunPosition(siteRef.current.sunHour).elevationDeg)
-    setBackdrop(backdropRef.current)
     const setSite = (n: number | undefined, f: number | undefined, hour: number) => {
       built.aimSun(n, hour)
-      backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg)
+      const day = daylight(hour)
+      backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg, day)
+      built.ceilingMat.emissiveIntensity = CEILING_GLOW * day.sky
     }
+    setSite(siteRef.current.northDeg, siteRef.current.floor, siteRef.current.sunHour)
+    setBackdrop(backdropRef.current)
     const setCeilingShadow = (on: boolean) => {
-      built.shadowCaster.visible = on
+      if (on) built.sun.shadow.camera.layers.enable(LAYER_CASTER)
+      else built.sun.shadow.camera.layers.disable(LAYER_CASTER)
     }
     setCeilingShadow(ceilingShadowRef.current)
+    /**
+     * Lamps on or off. Off hides the lights, so they cost nothing; three.js then recompiles the materials
+     * once for the new light count. The bounce light of the lamps goes with them.
+     */
+    const setLamps = (on: boolean) => {
+      for (const l of built.lamps) l.visible = on
+      backdrops.setLampBounce(on ? Math.min(0.5, built.lampLumens / 10000) : 0)
+    }
+    setLamps(lampsOnRef.current)
+    /** Render the static lamp shadows again at the next frame. */
+    const refreshLampShadows = () => { for (const l of built.lamps) l.shadow.needsUpdate = true }
     const setShadows = (on: boolean) => {
       renderer.shadowMap.enabled = on
       built.sun.castShadow = on
+      built.lamps.forEach((l, i) => { l.castShadow = on && i < lampBudgetRef.current.shadows })
+      refreshLampShadows()
       // Materials compile with or without the shadow code: ask for a recompile.
       built.scene.traverse((o) => {
         const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
@@ -994,7 +1082,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       persp.fov = clampFov(fovDeg)
       persp.updateProjectionMatrix()
     }
-    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov, setSite, setCeilingShadow }
+    apiRef.current = { setProjection, setBackdrop, setShadows, setSelection, setWalkMode, setWalkEyeHeight, setWalkFov, setSite, setCeilingShadow, setLamps }
     setSelection(selectionRef.current)
 
     // ----- Walk mode input: pointer lock look, drag fallback, touch drag, keyboard -----
@@ -1315,8 +1403,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         return k >= 1 ? want : Math.abs(want - cur) < 1e-4 ? want : cur + (want - cur) * k
       })
       // Furniture grows with the intro, then eases to full height (no pop when the user cancels the intro).
+      const prevFurnS = furnS
       furnS = intro || snap ? furnK : furnS + (1 - furnS) * k
+      if (Math.abs(1 - furnS) < 1e-4) furnS = 1 // the ease ends, so the lamp shadows stop updating
       for (const f of built.furniture) f.scale.y = Math.max(MIN_SCALE, furnS)
+      // The furniture grows (intro): its shadows in the static lamp shadow maps must follow.
+      if (furnS !== prevFurnS) refreshLampShadows()
       snap = false
 
       renderer.render(built.scene, camera)

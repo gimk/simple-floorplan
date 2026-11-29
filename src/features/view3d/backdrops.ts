@@ -275,7 +275,12 @@ export type BackdropController = {
    * New site: the eye lift above a ground-floor eye (metres), after the caller moved the sun.
    * Repaints the active panorama so the sun disc and the horizon follow. The studio does not change.
    */
-  setSite: (liftM: number, sunElevationDeg: number) => void
+  setSite: (liftM: number, sunElevationDeg: number, light?: { sun: number; sky: number }) => void
+  /**
+   * Extra hemisphere light from the lamps, full at night (a cheap stand-in for the light that bounces
+   * off the walls and the ceiling). 0 = none.
+   */
+  setLampBounce: (amount: number) => void
   dispose: () => void
 }
 
@@ -291,6 +296,11 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
   let liftM = 0
   let preset: LightPreset = STUDIO
   let sunElevation = 55
+  // Daylight (site.ts `daylight`): direct sun and sky light as parts of the day level.
+  let day = { sun: 1, sky: 1 }
+  let lampBounce = 0
+  /** Environment intensity of the active backdrop at full day. */
+  let envBase = 1
 
   const releaseMaps = () => {
     bgTex?.dispose()
@@ -304,12 +314,15 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
   const tune = (p: LightPreset) => {
     preset = p
     const { scale, warmth } = sunLight(sunElevation)
-    lights.hemi.intensity = p.hemi
+    lights.hemi.intensity = p.hemi * day.sky + lampBounce * (1 - day.sky)
     lights.hemi.color.set(p.hemiSky)
     lights.hemi.groundColor.set(p.hemiGround)
-    lights.sun.intensity = p.sun * scale
+    lights.sun.intensity = p.sun * scale * day.sun
     lights.sun.color.set(p.sunColor).lerp(WARM_SUN, warmth)
-    lights.fill.intensity = p.fill
+    lights.fill.intensity = p.fill * day.sky
+    // At night the backdrop goes dark too, but never black: the model must stay readable on it.
+    scene.environmentIntensity = envBase * day.sky
+    scene.backgroundIntensity = Math.max(0.25, day.sky)
   }
 
   const material = () => {
@@ -327,7 +340,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
     scene.background = new THREE.Color(DARK_ROOM)
     scene.environment = null
     scene.backgroundBlurriness = 0
-    scene.environmentIntensity = 1
+    envBase = 1
     tune(DARK_STUDIO)
   }
 
@@ -341,7 +354,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
     } else scene.background = new THREE.Color(STUDIO_FLOOR)
     scene.environment = null
     scene.backgroundBlurriness = 0
-    scene.environmentIntensity = 1
+    envBase = 1
     tune(STUDIO)
   }
 
@@ -369,7 +382,7 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
       scene.background = bgTex
       scene.environment = envRT.texture
       scene.backgroundBlurriness = kind === 'daylight' ? 0.04 : 0.03
-      scene.environmentIntensity = 0.65
+      envBase = 0.65
       tune(kind === 'daylight' ? DAYLIGHT : CITY)
       material()
     },
@@ -379,11 +392,16 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
       pmrem = null
       this.apply(current)
     },
-    setSite(lift, elevationDeg) {
+    setSite(lift, elevationDeg, light) {
       liftM = lift
       sunElevation = elevationDeg
+      if (light) day = light
       if (current === 'daylight' || current === 'city') this.apply(current)
       else tune(preset)
+    },
+    setLampBounce(amount) {
+      lampBounce = amount
+      tune(preset)
     },
     dispose() {
       scene.background = null

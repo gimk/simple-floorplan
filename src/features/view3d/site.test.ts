@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eyeLiftM, formatHour, horizonDropPx, sunDirection, sunLight, sunPosition } from './site'
+import { NIGHT_SKY, clampSunHour, daylight, eyeLiftM, formatHour, horizonDropPx, sunDirection, sunLight, sunPosition } from './site'
 
 describe('3D site: sun and horizon', () => {
   it('treats a project with no north as north up', () => {
@@ -17,6 +17,25 @@ describe('3D site: sun and horizon', () => {
     expect(sunDirection(0, 19).x).toBeLessThan(-0.3)
     // Out of range hours are clamped.
     expect(sunPosition(30)).toEqual(sunPosition(20))
+  })
+
+  it('goes on after sunset into the evening and the night', () => {
+    expect(clampSunHour(22)).toBe(22)
+    expect(clampSunHour(30)).toBe(23)
+    expect(clampSunHour(2)).toBe(6)
+    expect(formatHour(21.5)).toBe('21:30')
+    // The sun stays where it set.
+    expect(sunPosition(22)).toEqual(sunPosition(20))
+    expect(daylight(14)).toEqual({ sun: 1, sky: 1 })
+    expect(daylight(20)).toEqual({ sun: 1, sky: 1 })
+    const dusk = daylight(20.25)
+    expect(dusk.sun).toBeGreaterThan(0)
+    expect(dusk.sun).toBeLessThan(1)
+    expect(dusk.sky).toBeLessThan(1)
+    expect(daylight(20.5).sun).toBe(0)
+    expect(daylight(21.5).sky).toBeCloseTo(NIGHT_SKY)
+    expect(daylight(23).sun).toBe(0)
+    expect(daylight(23).sky).toBeCloseTo(NIGHT_SKY)
   })
 
   it('makes a low sun weaker and warmer', () => {

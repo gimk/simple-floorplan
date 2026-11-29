@@ -57,7 +57,9 @@ type UiData = {
   viewShadows: boolean
   /** 3D Views mode: the ceiling casts its shadow, in the orbit view and in walk mode. */
   viewCeilingShadow: boolean
-  /** 3D Views mode: hour of the sun (6 to 20, local time). UI state only. */
+  /** 3D Views mode: the lamps (floor, table, pendant, ceiling, wall lights...) light the scene. */
+  viewLamps: boolean
+  /** 3D Views mode: hour of the sun (6 to 23, local time; night after 21:30). UI state only. */
   viewSunHour: number
   /** 3D Views mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
   viewSimpleFurniture: boolean
@@ -106,6 +108,7 @@ export const useUi = create<UiState>((set) => ({
   viewSimpleFurniture: false,
   viewSunHour: 14,
   viewCeilingShadow: true,
+  viewLamps: true,
   walkMode: false,
   walkEyeHeightCm: 165,
   walkFovDeg: 50,

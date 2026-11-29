@@ -26,7 +26,8 @@ import type { Vec } from '../../model/geometry'
 import {
   DEFAULT_CEILING_HEIGHT_CM, DEFAULT_FENCE_HEIGHT_CM, furnitureElevationCm, furnitureHeightCm, openingHeightCm, openingSillCm,
 } from '../../model/defaults'
-import { furnitureParts, shade } from './furnitureSolids'
+import { furnitureArchetype, furnitureParts, shade } from './furnitureSolids'
+import { DESKTOP_LAMP_BUDGET, lampOfItem, selectLamps, type LampData } from './lamps'
 import type { FurniturePartData } from './furnitureSolids'
 import type { Artboard, FloorPattern, FurnitureItem, Opening, Room, WallKind, WallViewMode } from '../../model/types'
 import { openingEndpoints } from '../openings/geometry'
@@ -204,6 +205,8 @@ export type SceneData = {
   walls: WallSegmentData[]
   cornerPosts: CornerPostData[]
   furniture: FurnitureMeshData[]
+  /** Lights of the lamps, strongest first, at most `opts.maxLamps` (lamps.ts). */
+  lamps: LampData[]
 }
 
 const toPt = (v: Vec): Pt => ({ x: v.x, z: v.y })
@@ -1133,7 +1136,7 @@ function computeBounds(points: Pt[], maxY: number): SceneBounds {
 // ---------- entry point ----------
 
 /** Build the 3D scene data of one artboard (artboard-local cm). Pure: no side effects. */
-export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boolean } = {}): SceneData {
+export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boolean; maxLamps?: number } = {}): SceneData {
   const ceiling = Number.isFinite(artboard.ceilingHeightCm) && artboard.ceilingHeightCm > 0
     ? artboard.ceilingHeightCm
     : DEFAULT_CEILING_HEIGHT_CM
@@ -1178,6 +1181,7 @@ export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boo
   const cornerPosts = buildCornerPosts(rooms, builds, ceiling)
   const simplified = opts.simplifiedFurniture ?? false
   const furniture = artboard.furniture.map((f) => buildFurniture(f, simplified))
+  const lamps = buildLamps(artboard.furniture, furniture, floors, simplified, opts.maxLamps ?? DESKTOP_LAMP_BUDGET.lights)
 
   const points: Pt[] = []
   for (const f of floors) points.push(...f.vertices)
@@ -1205,7 +1209,24 @@ export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boo
     maxY = Math.max(maxY, m.y + m.heightCm / 2)
   })
 
-  return { bounds: computeBounds(points, maxY), floors, thresholds, walls, cornerPosts, furniture }
+  return { bounds: computeBounds(points, maxY), floors, thresholds, walls, cornerPosts, furniture, lamps }
+}
+
+/** Lamp lights of the furniture. Simple furniture still lights the scene from the detailed lamp position. */
+function buildLamps(items: readonly FurnitureItem[], meshes: readonly FurnitureMeshData[], floors: readonly FloorMeshData[], simplified: boolean, max: number): LampData[] {
+  const found: NonNullable<ReturnType<typeof lampOfItem>>[] = []
+  items.forEach((f, i) => {
+    const m = meshes[i]
+    const elevationCm = furnitureElevationCm(f)
+    let parts = m.parts
+    if (simplified) {
+      const raw = furnitureParts(f, m.heightCm, m.cornerRadiiCm)
+      parts = elevationCm > 0 ? raw.map((p) => ({ ...p, cy: p.cy + elevationCm })) : raw
+    }
+    const lamp = lampOfItem({ id: f.id, x: m.x, z: m.z, rotationY: m.rotationY, heightCm: m.heightCm, elevationCm }, furnitureArchetype(f, m.heightCm), parts)
+    if (lamp) found.push(lamp)
+  })
+  return selectLamps(found, floors, max)
 }
 
 // ---------- cutaway ----------

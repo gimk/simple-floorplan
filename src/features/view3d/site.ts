@@ -2,9 +2,17 @@
 // distant landscape drops under the horizon (from the floor level of the artboard).
 // No three.js import, so the unit tests stay fast. 3D axes: X = plan x, Y up, Z = plan y.
 
-/** Sun time slider: first and last hour, default hour and step (local summer time, a mid-latitude day). */
+/** Sun time slider: sunrise and sunset, default hour and step (local summer time, a mid-latitude day). */
 export const SUNRISE_H = 6
 export const SUNSET_H = 20
+/** Last hour of the Sun time slider: after sunset it goes on into the evening and the night. */
+export const SLIDER_END_H = 23
+/** The sun fades out in this time after sunset (hours). */
+const SUN_FADE_H = 0.5
+/** Full night this long after sunset (hours): the sky light is then at its night level. */
+const DUSK_H = 1.5
+/** Sky light (hemisphere, fill, environment, background) at night, as a part of the day level. */
+export const NIGHT_SKY = 0.1
 export const DEFAULT_SUN_HOUR = 14
 export const SUN_HOUR_STEP = 0.25
 /** Hour of the highest sun, and its elevation in degrees. */
@@ -20,8 +28,9 @@ export const FLOOR_HEIGHT_M = 3
 
 export type Dir3 = { x: number; y: number; z: number }
 
+/** Hour of the slider, clamped to sunrise .. SLIDER_END_H. */
 export const clampSunHour = (h: number): number =>
-  Number.isFinite(h) ? Math.min(SUNSET_H, Math.max(SUNRISE_H, h)) : DEFAULT_SUN_HOUR
+  Number.isFinite(h) ? Math.min(SLIDER_END_H, Math.max(SUNRISE_H, h)) : DEFAULT_SUN_HOUR
 
 /**
  * Sun position at a local hour: the azimuth (degrees clockwise from north) goes linearly from
@@ -29,7 +38,8 @@ export const clampSunHour = (h: number): number =>
  * sine arc that peaks at solar noon. A simple model, not an ephemeris.
  */
 export function sunPosition(hour: number): { azimuthDeg: number; elevationDeg: number } {
-  const h = clampSunHour(hour)
+  // After sunset the sun stays where it set: `daylight` turns it off.
+  const h = Math.min(SUNSET_H, clampSunHour(hour))
   const azimuthDeg = h <= SOLAR_NOON_H
     ? RISE_AZIMUTH_DEG + ((h - SUNRISE_H) / (SOLAR_NOON_H - SUNRISE_H)) * (180 - RISE_AZIMUTH_DEG)
     : 180 + ((h - SOLAR_NOON_H) / (SUNSET_H - SOLAR_NOON_H)) * (SET_AZIMUTH_DEG - 180)
@@ -74,4 +84,16 @@ export function sunLight(elevationDeg: number): { scale: number; warmth: number 
   const scale = Math.min(1, Math.max(0.35, Math.sin((elevationDeg * Math.PI) / 180) / Math.sin(Math.PI / 6)))
   const warmth = Math.min(1, Math.max(0, 1 - elevationDeg / 25)) * 0.7
   return { scale, warmth }
+}
+
+const smooth = (t: number) => { const x = Math.min(1, Math.max(0, t)); return x * x * (3 - 2 * x) }
+
+/**
+ * Daylight at an hour of the slider, as parts of the day level: `sun` (direct sun, 1 until sunset,
+ * then 0 after SUN_FADE_H) and `sky` (sky light, 1 until sunset, then down to NIGHT_SKY at full night).
+ */
+export function daylight(hour: number): { sun: number; sky: number } {
+  const after = clampSunHour(hour) - SUNSET_H
+  if (after <= 0) return { sun: 1, sky: 1 }
+  return { sun: 1 - smooth(after / SUN_FADE_H), sky: 1 - (1 - NIGHT_SKY) * smooth(after / DUSK_H) }
 }

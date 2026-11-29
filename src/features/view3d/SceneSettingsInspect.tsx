@@ -10,7 +10,7 @@ import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { wallThicknessOf } from '../rooms/walls'
 import { resolveBackdrop } from './backdropStudio'
-import { DEFAULT_SUN_HOUR, SUNRISE_H, SUNSET_H, SUN_HOUR_STEP, clampSunHour, formatHour } from './site'
+import { DEFAULT_SUN_HOUR, SLIDER_END_H, SUNRISE_H, SUNSET_H, SUN_HOUR_STEP, clampSunHour, formatHour } from './site'
 import { CEILING_CLEARANCE_CM, MIN_WALK_EYE_HEIGHT_CM, MIN_WALK_FOV_DEG, MAX_WALK_FOV_DEG, clampEyeHeight, clampFov } from './walkMode'
 
 const WALL_OPTIONS = [
@@ -43,6 +43,7 @@ export function SceneSettingsInspect() {
   const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const viewSunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
   const viewCeilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
+  const viewLamps = useUi((s) => s.viewLamps) ?? true
   const walkMode = useUi((s) => s.walkMode)
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)
@@ -88,14 +89,22 @@ export function SceneSettingsInspect() {
               label="Sun time"
               value={clampSunHour(viewSunHour)}
               min={SUNRISE_H}
-              max={SUNSET_H}
+              max={SLIDER_END_H}
               step={SUN_HOUR_STEP}
               unit="h"
               testId="sun-hour"
               onChange={(v) => setUi({ viewSunHour: clampSunHour(v) })}
             />
-            <p className={HINT}>{formatHour(viewSunHour)}, turns with the project north</p>
+            <p className={HINT}>
+              {formatHour(viewSunHour)}, {clampSunHour(viewSunHour) > SUNSET_H ? 'after sunset' : 'turns with the project north'}
+            </p>
           </div>
+          <SwitchRow
+            label="Lamps"
+            description="Lamps light the rooms, best in the evening"
+            checked={viewLamps}
+            onChange={(c) => setUi({ viewLamps: c })}
+          />
           <SwitchRow label="Simple furniture" checked={viewSimpleFurniture} onChange={(c) => setUi({ viewSimpleFurniture: c })} />
           <StatGrid
             items={[
