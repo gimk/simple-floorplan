@@ -110,13 +110,162 @@ describe('furnitureSolids', () => {
   })
 
   it('uses 1 pillow under 110 cm and 2 pillows from 110 cm', () => {
+    // Pillows are the light parts that sit above the mattress at the head end (+z).
+    const light = deriveShades('#6b8fb5').light
     const pillows = (id: string) => {
       const p = FURNITURE_PRESETS.find((x) => x.id === id)!
-      const frameTop = (p.heightCm ?? 0) * 0.72
-      return furnitureParts(item(p), p.heightCm ?? 0, radii).filter((x) => Math.abs(x.cy - x.sy / 2 - frameTop) < 1e-6).length
+      return furnitureParts(item(p), p.heightCm ?? 0, radii)
+        .filter((x) => x.color === light && x.cz > p.depthCm / 4 && x.cy - x.sy / 2 > p.heightCm * 0.5).length
     }
     expect(pillows('single-bed')).toBe(1)
     expect(pillows('bed-140')).toBe(2)
+  })
+
+  it('bed: a headboard at the head end (+z), foot legs, a duvet with a fold, side drapes', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'bed-180')!
+    const H = p.heightCm ?? 0
+    const sh = deriveShades('#6b8fb5')
+    const parts = furnitureParts(item(p), H, radii)
+    // The headboard stands on the floor at the head end and reaches the item height.
+    const headboard = parts.filter((q) => q.color === sh.deep && q.cz + q.sz / 2 > p.depthCm / 2 - EPS)
+    expect(headboard).toHaveLength(1)
+    expect(headboard[0].cy - headboard[0].sy / 2).toBeCloseTo(0)
+    expect(headboard[0].cy + headboard[0].sy / 2).toBeCloseTo(H)
+    // Two foot legs on the floor, at the -z end.
+    const legs = parts.filter((q) => q.color === sh.dark && q.cy - q.sy / 2 < EPS)
+    expect(legs.length).toBeGreaterThanOrEqual(2)
+    for (const q of legs) expect(q.cz).toBeLessThan(0)
+    // The fold is the only dark part above the mattress, at the head end of the duvet.
+    const fold = parts.filter((q) => q.color === sh.dark && q.cy > H * 0.5)
+    expect(fold).toHaveLength(1)
+    // Two drapes over the sides, wider than the mattress and below its top.
+    const drapes = parts.filter((q) => q.color === sh.base && q.cy - q.sy / 2 > 10 && Math.abs(q.cx) > p.widthCm / 4)
+    expect(drapes.length).toBeGreaterThanOrEqual(2)
+    expect(parts.length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('cot: 4 corner posts, a top and a lower rail, and vertical slats between them', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'baby-cot')!
+    const H = p.heightCm ?? 0
+    const sh = deriveShades('#6b8fb5')
+    const parts = furnitureParts(item(p), H, radii)
+    // 4 posts stand on the floor at the corners and reach the top of the cot.
+    const posts = parts.filter((q) => q.color === sh.dark && q.cy - q.sy / 2 < EPS && q.cy + q.sy / 2 > H - EPS)
+    expect(posts).toHaveLength(4)
+    // A top rail and a lower rail on each of the four sides, neither on the floor.
+    const rails = parts.filter((q) => q.color === sh.dark && q.cy - q.sy / 2 > EPS)
+    expect(rails).toHaveLength(8)
+    expect(rails.filter((q) => q.cy + q.sy / 2 > H - EPS)).toHaveLength(4)
+    // Thin upright slats between the rails, in the item colour.
+    const slats = parts.filter((q) => q.color === sh.base && q.sy > H * 0.3)
+    expect(slats.length).toBeGreaterThanOrEqual(12)
+    for (const q of slats) expect(Math.max(q.sx, q.sz)).toBeLessThanOrEqual(3)
+    // The mattress sits inside the rails, above the lower rail.
+    expect(parts.some((q) => q.color === sh.light && q.cy + q.sy / 2 > H * 0.4)).toBe(true)
+    expect(parts.length).toBeLessThanOrEqual(40)
+  })
+
+  it('sofa: 4 feet, 2 arms with rounded tops, and seat cushions split by width', () => {
+    const parts = (id: string) => {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      return furnitureParts(item(p), p.heightCm ?? 0, radii)
+    }
+    const sh = deriveShades('#6b8fb5')
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'sofa')!
+    const ps = parts('sofa')
+    // Feet on the floor, under the seating body.
+    expect(ps.filter((q) => q.color === sh.deep && q.cy - q.sy / 2 < EPS)).toHaveLength(4)
+    // Seat cushions in front of the middle, back cushions behind it: 3 and 3 on a 220 cm sofa.
+    const light = (id: string) => parts(id).filter((q) => q.color === sh.light)
+    expect(light('sofa').filter((q) => q.cz < 0)).toHaveLength(3)
+    expect(light('sofa').filter((q) => q.cz > 0)).toHaveLength(3)
+    expect(light('sofa-2').filter((q) => q.cz < 0)).toHaveLength(2)
+    expect(light('armchair').filter((q) => q.cz < 0)).toHaveLength(1)
+    // Two arms, one on each side, with a rounded top.
+    const arms = ps.filter((q) => q.kind === 'roundedBox' && q.color === sh.base && Math.abs(q.cx) > p.widthCm / 2 - 20)
+    expect(arms).toHaveLength(2)
+    expect(arms.some((q) => q.cx < 0)).toBe(true)
+    expect(arms.some((q) => q.cx > 0)).toBe(true)
+    // A dark top rail on the backrest, near the item height.
+    expect(ps.filter((q) => q.color === sh.dark && q.cy + q.sy / 2 > (p.heightCm ?? 0) - 4).length).toBeGreaterThanOrEqual(1)
+    // The seat cushions stay clear of the arms.
+    for (const q of light('sofa').filter((x) => x.cz < 0)) expect(q.cx + q.sx / 2).toBeLessThanOrEqual(p.widthCm / 2 - 10 + EPS)
+  })
+
+  it('corner sofa: feet, one long chaise cushion, and back cushions on the back run', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'corner-sofa')!
+    const H = p.heightCm ?? 0
+    const sh = deriveShades('#6b8fb5')
+    const parts = furnitureParts(item(p), H, radii)
+    expect(parts.filter((q) => q.color === sh.deep && q.cy - q.sy / 2 < EPS)).toHaveLength(4)
+    // The chaise cushion is the only light part that reaches the front half.
+    const chaise = parts.filter((q) => q.color === sh.light && q.cz - q.sz / 2 < -p.depthCm / 4)
+    expect(chaise).toHaveLength(1)
+    expect(chaise[0].cz - chaise[0].sz / 2).toBeGreaterThan(-p.depthCm / 2 - EPS)
+    expect(chaise[0].cz + chaise[0].sz / 2).toBeLessThanOrEqual(p.depthCm / 2 - 10)
+    // An arm at the free end of the back run and a long arm along the outer side of the chaise.
+    const arms = parts.filter((q) => q.kind === 'roundedBox' && q.color === sh.base)
+    expect(arms).toHaveLength(2)
+    expect(Math.max(...arms.map((q) => q.sz))).toBeGreaterThan(p.depthCm / 2)
+    // Back cushions rest on the seat cushions, against the backrest.
+    const back = parts.filter((q) => q.color === sh.light && q.cz - q.sz / 2 > 0)
+    expect(back.length).toBeGreaterThanOrEqual(2)
+    expect(parts.length).toBeLessThanOrEqual(40)
+  })
+
+  it('dining chair: 4 legs on the floor, a backrest with a top rail and slats, 3 stretchers', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'dining-chair')!
+    const H = p.heightCm ?? 0
+    const sh = deriveShades('#6b8fb5')
+    const parts = furnitureParts(item(p), H, radii)
+    // Two front legs and two back stiles stand on the floor; only the stiles reach the top.
+    const onFloor = parts.filter((q) => q.color === sh.dark && q.cy - q.sy / 2 < EPS)
+    expect(onFloor).toHaveLength(4)
+    expect(onFloor.filter((q) => q.cy + q.sy / 2 > H - EPS)).toHaveLength(2)
+    // The top rail and the slats sit at the back (+z), above the seat.
+    const seatY = H * 0.45
+    const back = parts.filter((q) => q.cz > p.depthCm / 4 && q.cy > seatY)
+    expect(back.length).toBeGreaterThanOrEqual(4)
+    expect(back.filter((q) => q.cy + q.sy / 2 > H - EPS).length).toBeGreaterThanOrEqual(2)
+    // The slats are the dark parts of the backrest above the seat.
+    expect(back.filter((q) => q.color === sh.dark).length).toBeGreaterThanOrEqual(2)
+    // Stretchers near the floor: two side rails and one front rail.
+    const stretchers = parts.filter((q) => q.cy - q.sy / 2 > 5 && q.cy + q.sy / 2 < 20)
+    expect(stretchers).toHaveLength(3)
+    // The seat is one solid panel between the front edge and the stiles.
+    const seat = parts.filter((q) => q.color === sh.base && q.cz < p.depthCm / 4)
+    expect(seat).toHaveLength(1)
+  })
+
+  it('desk: a drawer pedestal with 3 fronts and metal handles, a modesty panel at the back', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'desk')!
+    const H = p.heightCm ?? 0
+    const sh = deriveShades('#6b8fb5')
+    const parts = furnitureParts(item(p), H, radii)
+    const fronts = parts.filter((q) => q.color === sh.light && q.cz < 0)
+    expect(fronts).toHaveLength(3)
+    const handles = parts.filter((q) => q.color === sh.metal)
+    expect(handles).toHaveLength(3)
+    // Every handle sits in front of its own drawer front, near its top.
+    for (const h of handles) {
+      const front = fronts.find((f) => Math.abs(f.cx - h.cx) < 0.01 && Math.abs(f.cz - f.sz / 2 - (h.cz + h.sz / 2)) < 0.01)
+      expect(front).toBeDefined()
+      expect(h.cy - h.sy / 2).toBeGreaterThan(front!.cy)
+    }
+    // The modesty panel spans the back (+z) below the top.
+    expect(parts.some((q) => q.cz > p.depthCm / 4 && q.sy > 10 && q.cy + q.sy / 2 <= H - 1)).toBe(true)
+    // A full top, and a side panel on one end that stands on the floor.
+    expect(parts.some((q) => q.sx === p.widthCm && q.sz === p.depthCm && Math.abs(q.cy + q.sy / 2 - H) < EPS)).toBe(true)
+    expect(parts.some((q) => q.cy - q.sy / 2 < EPS && q.sx < 5)).toBe(true)
+  })
+
+  it('keeps every refitted model between 6 and 40 parts at its preset size', () => {
+    for (const id of ['bed', 'single-bed', 'bed-180', 'baby-cot', 'sofa', 'armchair', 'corner-sofa', 'dining-chair', 'dining-table', 'coffee-table', 'desk', 'round-table', 'side-table']) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const parts = furnitureParts(item(p), p.heightCm ?? 0, radii)
+      expect(parts.length).toBeGreaterThanOrEqual(6)
+      expect(parts.length).toBeLessThanOrEqual(40)
+    }
   })
 
   it('tv unit stands a flat-screen TV on a low cabinet', () => {
@@ -254,21 +403,32 @@ describe('furnitureSolids', () => {
       expect(parts.every((q) => q.kind === 'cylinder')).toBe(true)
       const top = parts.reduce((a, b) => (b.cy > a.cy ? b : a))
       expect(top).toMatchObject({ sx: 180, sz: 90 })
+      // Under the top: the rim disc, and 2 pedestals (foot disc, shoulder ring, column).
       const base = parts.filter((q) => q !== top)
-      expect(base).toHaveLength(4)
-      const xs = base.map((q) => q.cx)
+      expect(base).toHaveLength(7)
+      const feet = base.filter((q) => q.cy - q.sy / 2 < EPS)
+      expect(feet).toHaveLength(2)
+      const columns = base.filter((q) => q !== feet[0] && q !== feet[1] && q.sy > 40)
+      expect(columns).toHaveLength(2)
+      const xs = columns.map((q) => q.cx)
       expect(Math.min(...xs)).toBeCloseTo(-Math.max(...xs))
       expect(Math.max(...xs)).toBeGreaterThan(20)
       inside(parts, 180, 90, 75)
     })
 
-    it('round dining table: cylinder top and one centre pedestal', () => {
+    it('round dining table: cylinder top, an edge rim and one centre pedestal on a foot', () => {
       const f = table({ shape: 'circle', widthCm: 120, depthCm: 120 })
       const parts = furnitureParts(f, 75, radii)
-      expect(parts).toHaveLength(3)
+      // Top, edge rim, metal collar, and one pedestal (foot disc, shoulder ring, column).
+      expect(parts).toHaveLength(6)
       expect(parts.every((q) => q.kind === 'cylinder')).toBe(true)
       expect(parts.some((q) => q.sx === 120 && q.sz === 120)).toBe(true)
       expect(parts.filter((q) => q.sx < 120).every((q) => q.cx === 0 && q.cz === 0)).toBe(true)
+      // A foot disc on the floor, a column, a metal collar and the rim right under the top.
+      const foot = parts.find((q) => q.cy - q.sy / 2 < EPS)!
+      expect(foot.sx).toBeGreaterThan(20)
+      const rim = parts.filter((q) => q.sx < 120 && q.sy <= 3.1 && q.cy + q.sy / 2 > 70)
+      expect(rim.length).toBeGreaterThanOrEqual(1)
       inside(parts, 120, 120, 75)
     })
 
@@ -278,8 +438,10 @@ describe('furnitureSolids', () => {
       const parts = furnitureParts(f, 75, [r, r, r, r])
       const top = parts.find((q) => q.kind === 'roundedBox')!
       expect(top.cornerRadiiCm).toEqual([r, r, r, r])
-      const legs = parts.filter((q) => q.kind === 'box')
+      // The tall boxes are the 4 legs; the shorter boxes are the apron rails under the top.
+      const legs = parts.filter((q) => q.kind === 'box' && q.sy > 50)
       expect(legs).toHaveLength(4)
+      expect(parts.filter((q) => q.kind === 'box' && q.sy <= 50).length).toBeGreaterThanOrEqual(4)
       const plain = furnitureParts(f, 75, radii).filter((q) => q.kind === 'box' && q.sy > 50)
       expect(Math.abs(legs[0].cx)).toBeLessThan(Math.abs(plain[0].cx))
       // Leg outer corner must be inside the arc of the rounded corner.
@@ -287,6 +449,23 @@ describe('furnitureSolids', () => {
         const ox = Math.abs(q.cx) + q.sx / 2 - (90 - r), oz = Math.abs(q.cz) + q.sz / 2 - (45 - r)
         if (ox > 0 && oz > 0) expect(Math.hypot(ox, oz)).toBeLessThanOrEqual(r)
       }
+      inside(parts, 180, 90, 75)
+    })
+
+    it('dining table: a top, 4 legs inset from the edges, and an apron just under the top', () => {
+      const f = table({})
+      const parts = furnitureParts(f, 75, radii)
+      const top = parts.reduce((a, b) => (b.cy + b.sy / 2 > a.cy + a.sy / 2 ? b : a))
+      expect(top.cy + top.sy / 2).toBeCloseTo(75)
+      const legs = parts.filter((q) => q.sy > 50 && q.cy - q.sy / 2 < EPS)
+      expect(legs).toHaveLength(4)
+      // Legs stand on the floor and stay clear of the table edge.
+      for (const q of legs) expect(Math.abs(q.cx) + q.sx / 2).toBeLessThanOrEqual(90 - 1)
+      // Apron rails hang under the top, inside the leg line, in four directions.
+      const apron = parts.filter((q) => q !== top && q.cy + q.sy / 2 <= top.cy - top.sy / 2 + EPS && q.cy + q.sy / 2 > 60 && !legs.includes(q))
+      expect(apron.length).toBeGreaterThanOrEqual(4)
+      expect(apron.some((q) => q.sz < q.sx)).toBe(true)
+      expect(apron.some((q) => q.sx < q.sz)).toBe(true)
       inside(parts, 180, 90, 75)
     })
   })
@@ -376,8 +555,10 @@ describe('furnitureSolids', () => {
 
     it('cooker: the hob top is at H and the burners rise at most 2 cm above it', () => {
       const parts = partsOf('cooker')
-      const burners = parts.filter((q) => q.kind === 'cylinder')
+      // The burner rings are the cylinders that reach above the hob; the 4 control knobs stay below it.
+      const burners = parts.filter((q) => q.kind === 'cylinder' && top(q) >= H - EPS)
       expect(burners).toHaveLength(4)
+      expect(parts.filter((q) => q.kind === 'cylinder' && top(q) < H - EPS)).toHaveLength(4)
       for (const q of burners) {
         expect(top(q)).toBeGreaterThanOrEqual(H - EPS)
         expect(top(q)).toBeLessThanOrEqual(H + 2 + EPS)
@@ -518,5 +699,244 @@ describe('people figures', () => {
     for (const q of parts) {
       expect(q.cy + q.sy / 2).toBeLessThanOrEqual(p.heightCm + EPS)
     }
+  })
+})
+
+
+describe('cabinets, kitchen units and bathroom models', () => {
+  const partsOf = (id: string, extra: Partial<FurnitureItem> = {}) => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+    return furnitureParts(item(p, extra), p.heightCm ?? 0, radii)
+  }
+  const shades = deriveShades('#6b8fb5')
+  const top = (q: FurniturePartData) => q.cy + q.sy / 2
+  const bottom = (q: FurniturePartData) => q.cy - q.sy / 2
+
+  it('keeps every refitted cabinet, kitchen unit and bathroom model between 6 and 40 parts', () => {
+    for (const id of [
+      'bedside-table', 'printer-stand', 'wardrobe', 'shoe-cabinet', 'bookshelf', 'chest-of-drawers', 'sideboard',
+      'tv-unit', 'kitchen-counter', 'base-cabinet-60', 'corner-cabinet', 'kitchen-island',
+      'cooker', 'american-fridge', 'bathtub', 'shower-tray', 'toilet',
+    ]) {
+      const parts = partsOf(id)
+      expect(parts.length).toBeGreaterThanOrEqual(6)
+      expect(parts.length).toBeLessThanOrEqual(40)
+    }
+  })
+
+  it('stays inside the box when resized to 1.6 x W, 0.7 x D and 1.2 x H', () => {
+    for (const id of [
+      'bedside-table', 'wardrobe', 'shoe-cabinet', 'bookshelf', 'chest-of-drawers', 'sideboard',
+      'tv-unit', 'kitchen-counter', 'base-cabinet-60', 'cooker', 'american-fridge', 'bathtub', 'shower-tray', 'toilet',
+    ]) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const W = p.widthCm * 1.6, D = p.depthCm * 0.7, H = (p.heightCm ?? 0) * 1.2
+      const over = id === 'cooker' ? 2 : 0
+      for (const q of furnitureParts(item(p, { widthCm: W, depthCm: D }), H, radii)) {
+        const rx = q.rotationX ?? 0
+        const ey = rx ? Math.abs(Math.cos(rx)) * q.sy + Math.abs(Math.sin(rx)) * q.sz : q.sy
+        const { x: fx, z: ez } = partFootprint(q)
+        expect(q.cx - fx / 2).toBeGreaterThanOrEqual(-W / 2 - EPS)
+        expect(q.cx + fx / 2).toBeLessThanOrEqual(W / 2 + EPS)
+        expect(q.cy - ey / 2).toBeGreaterThanOrEqual(-EPS)
+        expect(q.cy + ey / 2).toBeLessThanOrEqual(H + over + EPS)
+        expect(q.cz - ez / 2).toBeGreaterThanOrEqual(-D / 2 - EPS)
+        expect(q.cz + ez / 2).toBeLessThanOrEqual(D / 2 + EPS)
+      }
+    }
+  })
+
+  it('bedside cabinet: a plinth, a top slab at H, 3 drawer fronts and 3 handles in front of them', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'bedside-table')!
+    const parts = partsOf('bedside-table')
+    // The drawer fronts stand in front of the carcass, on the -z face.
+    const fronts = parts.filter((q) => q.color === shades.light && q.cz < 0 && Math.abs(q.sz - 1.2) < 0.01)
+    expect(fronts).toHaveLength(3)
+    const handles = parts.filter((q) => q.color === shades.metal)
+    expect(handles).toHaveLength(3)
+    // Each handle sits in the free gap in front of the fronts, near the front edge of the item.
+    for (const h of handles) {
+      expect(h.cz).toBeLessThan(-p.depthCm / 2 + 2)
+      expect(h.cz).toBeGreaterThan(-p.depthCm / 2 - EPS)
+    }
+    // A recessed plinth on the floor, and a full-size top slab whose top is at H.
+    const plinth = parts.filter((q) => q.color === shades.dark && Math.abs(bottom(q)) < EPS)
+    expect(plinth).toHaveLength(1)
+    expect(plinth[0].sx).toBeLessThan(p.widthCm)
+    expect(parts.some((q) => Math.abs(top(q) - (p.heightCm ?? 0)) < EPS && q.sx === p.widthCm && q.sz === p.depthCm)).toBe(true)
+  })
+
+  it('wardrobe: 2 doors with a reveal line and 2 long vertical bar handles beside it', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'wardrobe')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('wardrobe')
+    const doors = parts.filter((q) => q.color === shades.light && Math.abs(q.sz - 1.2) < 0.01 && q.cz < 0)
+    expect(doors).toHaveLength(2)
+    expect(doors.some((q) => q.cx < 0)).toBe(true)
+    expect(doors.some((q) => q.cx > 0)).toBe(true)
+    const handles = parts.filter((q) => q.color === shades.metal)
+    expect(handles).toHaveLength(2)
+    for (const h of handles) {
+      expect(h.sy).toBeGreaterThan(h.sx) // vertical bar
+      expect(h.sy).toBeGreaterThan(20)
+      expect(Math.abs(h.cx)).toBeLessThan(p.widthCm / 4) // next to the centre gap
+    }
+    expect(parts.some((q) => Math.abs(top(q) - H) < EPS && q.sx === p.widthCm && q.sz === p.depthCm)).toBe(true)
+  })
+
+  it('bookshelf: side panels to the top, shelves between them, and books in varied shades', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'bookshelf')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('bookshelf')
+    const sides = parts.filter((q) => q.color === shades.base && Math.abs(bottom(q)) < EPS && Math.abs(top(q) - H) < EPS)
+    expect(sides).toHaveLength(2)
+    // Horizontal boards between the side panels: the bottom board, the shelves and the top panel.
+    const boards = parts.filter((q) => q.color === shades.light && q.sx > p.widthCm * 0.8 && q.sy < 4)
+    expect(boards.length).toBeGreaterThanOrEqual(5)
+    const shelves = boards.filter((q) => bottom(q) > EPS && top(q) < H - EPS)
+    expect(shelves.length).toBeGreaterThanOrEqual(3)
+    // Book blocks standing on the boards, in at least 3 shades.
+    const books = parts.filter((q) => q.sy > 10 && top(q) < H - 2)
+    expect(books.length).toBeGreaterThanOrEqual(6)
+    expect(new Set(books.map((q) => q.color)).size).toBeGreaterThanOrEqual(3)
+  })
+
+  it('sideboard: 4 short legs, a top slab, door fronts and bar handles', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'sideboard')!
+    const parts = partsOf('sideboard')
+    const legs = parts.filter((q) => q.color === shades.dark && Math.abs(bottom(q)) < EPS)
+    expect(legs).toHaveLength(4)
+    for (const l of legs) expect(top(l)).toBeLessThan(12)
+    expect(parts.filter((q) => q.color === shades.light && Math.abs(q.sz - 1.2) < 0.01 && q.cz < 0)).toHaveLength(3)
+    expect(parts.filter((q) => q.color === shades.metal)).toHaveLength(3)
+    expect(parts.some((q) => Math.abs(top(q) - (p.heightCm ?? 0)) < EPS && q.sx === p.widthCm)).toBe(true)
+  })
+
+  it('chest of drawers: stacked drawer fronts, one bar handle each', () => {
+    const parts = partsOf('chest-of-drawers')
+    const fronts = parts.filter((q) => q.color === shades.light && Math.abs(q.sz - 1.2) < 0.01 && q.cz < 0)
+    expect(fronts.length).toBeGreaterThanOrEqual(3)
+    expect(parts.filter((q) => q.color === shades.metal)).toHaveLength(fronts.length)
+    // The fronts stack with a reveal line: no two share a plane on y.
+    const tops = fronts.map(top).sort((a, b) => a - b)
+    for (let i = 1; i < tops.length; i++) expect(tops[i] - tops[i - 1]).toBeGreaterThan(1)
+  })
+
+  it('tv unit: short legs, an open shelf compartment, 2 drawer fronts and a TV on top', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'tv-unit')!
+    const parts = partsOf('tv-unit')
+    const legs = parts.filter((q) => q.color === shades.dark && Math.abs(bottom(q)) < EPS)
+    expect(legs).toHaveLength(4)
+    // The open compartment is a dark cavity in the middle with a light shelf board inside it.
+    const cavity = parts.filter((q) => q.color === shades.deep)
+    expect(cavity).toHaveLength(1)
+    expect(cavity[0].cz).toBeLessThan(0)
+    expect(parts.some((q) => q.color === shades.light && q.cz < 0 && q.sz > p.depthCm / 2)).toBe(true)
+    // 2 drawer fronts with a handle each, and the TV above the cabinet.
+    expect(parts.filter((q) => q.color === shades.light && Math.abs(q.sz - 1.2) < 0.01 && q.cz < 0)).toHaveLength(2)
+    expect(parts.filter((q) => q.color === shades.metal)).toHaveLength(2)
+    expect(parts.some((q) => top(q) > (p.heightCm ?? 0) * 0.85)).toBe(true)
+  })
+
+  it('kitchen counter: door fronts and bar handles on the -z face, worktop still at H', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'kitchen-counter')!
+    const parts = partsOf('kitchen-counter')
+    const fronts = parts.filter((q) => q.color === shades.light && q.sz < 1 && q.cz < 0 && q.sy > 40)
+    expect(fronts).toHaveLength(4)
+    for (const f of fronts) expect(f.cx - f.sx / 2).toBeGreaterThanOrEqual(-p.widthCm / 2 - EPS)
+    const handles = parts.filter((q) => q.color === shades.metal)
+    expect(handles).toHaveLength(4)
+    for (const h of handles) expect(h.cz).toBeLessThan(-p.depthCm / 2 + 1)
+    // The counterBody worktop is untouched: one full slab whose top is at H.
+    expect(parts.some((q) => Math.abs(top(q) - (p.heightCm ?? 0)) < EPS && q.sx === p.widthCm && q.sz === p.depthCm)).toBe(true)
+  })
+
+  it('cooker: 4 burner rings with pan supports, 4 knobs and a translucent oven window', () => {
+    const H = 90
+    const parts = partsOf('cooker')
+    const rings = parts.filter((q) => q.kind === 'cylinder' && top(q) > H)
+    expect(rings).toHaveLength(4)
+    // 2 crossed metal bars form the pan support of each ring.
+    expect(parts.filter((q) => q.kind === 'box' && top(q) > H)).toHaveLength(8)
+    // 4 control knobs on the strip, below the hob.
+    expect(parts.filter((q) => q.kind === 'cylinder' && top(q) < H)).toHaveLength(4)
+    // The oven door has a translucent glass window and a bar handle above it.
+    const glass = parts.filter((q) => q.translucent)
+    expect(glass).toHaveLength(1)
+    expect(glass[0].color).toBe('#9fd3ff')
+    expect(glass[0].cz).toBeLessThan(-30 + 2)
+    expect(parts.some((q) => q.color === shades.metal && q.sx > 30 && q.sy < 2 && q.cz < -25)).toBe(true)
+  })
+
+  it('american fridge: 2 tall doors, 2 long vertical handles, a dispenser and a plinth grille', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'american-fridge')!
+    const parts = partsOf('american-fridge')
+    const doors = parts.filter((q) => q.color === shades.light && Math.abs(q.sz - 1.2) < 0.01 && q.sy > 100)
+    expect(doors).toHaveLength(2)
+    expect(doors[0].cx * doors[1].cx).toBeLessThan(0)
+    const handles = parts.filter((q) => q.color === shades.metal && q.sy > q.sx * 5)
+    expect(handles).toHaveLength(2)
+    for (const h of handles) expect(Math.abs(h.cx)).toBeLessThan(p.widthCm / 4)
+    // The ice and water dispenser is recessed in one door only, the -x one.
+    const dispenser = parts.filter((q) => q.color === shades.deep && q.sy > 10)
+    expect(dispenser).toHaveLength(1)
+    expect(dispenser[0].cx).toBeLessThan(0)
+    // A dark plinth grille band at the bottom of the front.
+    expect(parts.some((q) => Math.abs(bottom(q)) < EPS && q.cz < -p.depthCm / 2 + 4)).toBe(true)
+  })
+
+  it('bathtub: a rim frame at H, a deep inner basin, and the tap and drain at the -x end', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'bathtub')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('bathtub')
+    const rim = parts.filter((q) => q.color === shades.light && Math.abs(top(q) - H) < EPS)
+    expect(rim).toHaveLength(4)
+    // The basin is a rounded plate with a deep shade, well below the rim, so the inner recess reads.
+    const basin = parts.filter((q) => q.kind === 'roundedBox' && q.color === shades.deep)
+    expect(basin).toHaveLength(1)
+    expect(top(basin[0])).toBeLessThan(H * 0.4)
+    expect(basin[0].sy).toBeLessThan(1)
+    expect(basin[0].sx).toBeLessThan(p.widthCm)
+    // Tap and drain at the -x end, all at or below H.
+    const metal = parts.filter((q) => q.color === shades.metal)
+    expect(metal.filter((q) => q.cx < -p.widthCm / 4).length).toBeGreaterThanOrEqual(2)
+    expect(metal.some((q) => q.kind === 'cylinder' && q.sy < 1)).toBe(true)
+    for (const q of parts) expect(top(q)).toBeLessThanOrEqual(H + EPS)
+  })
+
+  it('shower: a tray with a drain, 2 translucent glass panels and a metal column to the top', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'shower-tray')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('shower-tray')
+    const glass = parts.filter((q) => q.translucent)
+    expect(glass).toHaveLength(2)
+    for (const g of glass) expect(g.color).toBe('#9fd3ff')
+    // A tray drain in the middle of the tray.
+    expect(parts.some((q) => q.color === shades.metal && q.kind === 'cylinder' && q.sy < 1 && Math.abs(q.cx) < 1)).toBe(true)
+    const metal = parts.filter((q) => q.color === shades.metal)
+    // A tall column in the +x +z corner, and a head close to the item height.
+    expect(metal.some((q) => q.kind === 'cylinder' && q.sy > H * 0.5)).toBe(true)
+    expect(metal.some((q) => q.kind === 'cylinder' && top(q) > H - 3 && q.cz > p.depthCm / 4)).toBe(true)
+    for (const q of parts) expect(top(q)).toBeLessThanOrEqual(H + EPS)
+  })
+
+  it('toilet: a seat at about 41 cm, an oval bowl and a cistern at the back with a flush button', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'toilet')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('toilet')
+    // The seat ring is the only part in the item colour, and its top is at a real seat height.
+    const seat = parts.filter((q) => q.color === shades.base && q.kind === 'cylinder')
+    expect(seat).toHaveLength(1)
+    expect(top(seat[0])).toBeGreaterThanOrEqual(40)
+    expect(top(seat[0])).toBeLessThanOrEqual(43)
+    // The bowl under the seat is an oval, longer on z than on x.
+    const bowl = parts.filter((q) => q.color === shades.light && q.kind === 'cylinder' && top(q) < H - 10)
+    expect(bowl.length).toBeGreaterThanOrEqual(1)
+    for (const b of bowl) expect(b.sz).toBeGreaterThan(b.sx)
+    // The cistern stands at the back (+z) and reaches the item height, with a metal button on its lid.
+    expect(parts.some((q) => q.cz > p.depthCm / 4 && Math.abs(top(q) - H) < EPS)).toBe(true)
+    expect(parts.some((q) => q.color === shades.metal && q.cz > p.depthCm / 4 && top(q) > H - 1.5)).toBe(true)
+    // Nothing stands in front of the bowl at the front edge.
+    expect(parts.some((q) => q.cy + q.sy / 2 > 50 && q.cz < 0)).toBe(false)
   })
 })

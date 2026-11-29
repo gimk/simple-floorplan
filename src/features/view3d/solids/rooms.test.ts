@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveShades, partFootprint, type Ctx } from '../furnitureSolids'
+import { deriveShades, partFootprint, shade, type Ctx } from '../furnitureSolids'
 import { ROOMS_BUILDERS } from './rooms'
 
 /** Typical size W x D x H in cm for each model (from the task table). */
@@ -85,4 +85,173 @@ describe('rooms builders', () => {
     expect(round.length).toBeGreaterThanOrEqual(1)
     for (const p of round) expect(p.cornerRadiiCm?.[1]).toBeGreaterThan(0)
   })
+
+  // ---- key details of the improved models ----
+
+  it('cornerBath: the rim ring is open over the basin, and 3 chords follow the curve', () => {
+    const c = build('cornerBath', SIZES.cornerBath)
+    const H = SIZES.cornerBath[2]
+    const rim = c.parts.filter((p) => Math.abs(p.cy + p.sy / 2 - H) < 0.01)
+    // 4 straight bands (back, left, front, right) and 3 chords round the front-right curve.
+    expect(rim).toHaveLength(7)
+    expect(rim.filter((p) => p.rotationY !== undefined)).toHaveLength(3)
+    // No rim part covers the middle of the tub: the basin floor is visible from above.
+    for (const p of rim) expect(Math.min(p.sx, p.sz)).toBeLessThan(SIZES.cornerBath[0] * 0.2)
+    // The interior floor (a light rounded plate) is well below the rim.
+    const floor = c.parts.find((p) => p.kind === 'roundedBox' && p.sy <= 1.5)
+    expect(floor).toBeDefined()
+    expect(floor!.cy + floor!.sy / 2).toBeLessThan(H - 20)
+  })
+
+  it('bidet: a recessed basin, a wide back deck and a mixer tap under the item height', () => {
+    const c = build('bidet', SIZES.bidet) // 38 x 55 x 40
+    const H = SIZES.bidet[2]
+    const shades = deriveShades('#4b5563')
+    const rimTop = Math.max(...c.parts.filter((p) => p.color === shades.light).map((p) => p.cy + p.sy / 2))
+    // The basin floor plate sits 5 cm or more below the rim: the bowl is open from above.
+    const plate = c.parts.find((p) => p.kind === 'roundedBox' && p.sy <= 2 && p.sx > SIZES.bidet[0] * 0.7)
+    expect(plate).toBeDefined()
+    expect(rimTop - (plate!.cy + plate!.sy / 2)).toBeGreaterThanOrEqual(5)
+    // 4 metal tap parts stand on the back deck (+z) and none of them passes H.
+    const tap = c.parts.filter((p) => p.color === shades.metal && p.cy - p.sy / 2 >= rimTop - 0.01)
+    expect(tap.length).toBeGreaterThanOrEqual(3)
+    for (const p of tap) {
+      expect(p.cz).toBeGreaterThan(0)
+      expect(p.cy + p.sy / 2).toBeLessThanOrEqual(H + 1e-6)
+    }
+    expect(rimTop).toBeLessThan(H) // the tap has room above the rim
+  })
+
+  it('bunkBed: 1 pillow per bunk at the head end (+z) and a 2-stile ladder at the foot (-z)', () => {
+    const c = build('bunkBed', SIZES.bunkBed)
+    const D = SIZES.bunkBed[1]
+    const pillow = shade(deriveShades('#4b5563').base, 1.45)
+    const pillows = c.parts.filter((p) => p.color === pillow)
+    expect(pillows).toHaveLength(2)
+    for (const p of pillows) expect(p.cz).toBeGreaterThan(D * 0.25)
+    // The ladder stands at the foot end and reaches the upper bunk.
+    const stiles = c.parts.filter((p) => p.kind === 'cylinder' && p.cz < -D * 0.4 && p.sy > SIZES.bunkBed[2] * 0.5)
+    expect(stiles).toHaveLength(2)
+    // 3 guard-rail spindles on each long side of the upper bunk.
+    const spindles = c.parts.filter((p) => p.kind === 'box' && p.sx < 3 && p.sy > 5 && p.sy < 25 && Math.abs(p.cx) > SIZES.bunkBed[0] * 0.4)
+    expect(spindles).toHaveLength(6)
+  })
+
+  it('lDesk: two tops in an L, 4 leg posts and a 3-front drawer pedestal', () => {
+    const c = build('lDesk', SIZES.lDesk)
+    const H = SIZES.lDesk[2]
+    const tops = c.parts.filter((p) => p.kind === 'box' && Math.abs(p.cy + p.sy / 2 - H) < 0.01)
+    expect(tops).toHaveLength(2) // the cable grommet also reaches H, but it is a cylinder
+    const back = tops.find((p) => p.sz < SIZES.lDesk[1] / 2)!
+    const ret = tops.find((p) => p !== back)!
+    // The return runs the full depth at -x, the back run is full width along +z.
+    expect(ret.cx).toBeLessThan(0)
+    expect(ret.sz).toBeGreaterThan(SIZES.lDesk[1] * 0.5)
+    expect(back.sx).toBeCloseTo(SIZES.lDesk[0], 5)
+    const legs = c.parts.filter((p) => p.cy - p.sy / 2 < 0.01 && p.sy > H * 0.8 && p.sx < SIZES.lDesk[0] * 0.1)
+    expect(legs).toHaveLength(4)
+    const fronts = c.parts.filter((p) => p.sz <= 1.3 && p.cz > 0 && p.cz < SIZES.lDesk[1] / 4 && p.sx > 20 && p.sy > 5)
+    expect(fronts).toHaveLength(3)
+  })
+
+  it('monitor: one rounded foot plate on the floor and a thin panel at the top', () => {
+    const c = build('monitor', SIZES.monitor)
+    const floor = c.parts.filter((p) => p.cy - p.sy / 2 < 1)
+    expect(floor).toHaveLength(1)
+    expect(floor[0].kind).toBe('roundedBox')
+    const top = c.parts.filter((p) => Math.abs(p.cy + p.sy / 2 - SIZES.monitor[2]) < 0.01)
+    expect(top).toHaveLength(1)
+    expect(top[0].sz).toBeLessThan(4) // a thin flat panel
+    expect(top[0].sx).toBeGreaterThan(SIZES.monitor[0] * 0.8)
+  })
+
+  it('towelRail: 2 collectors, a ladder of bars and brackets that reach the wall at +z', () => {
+    const c = build('towelRail', SIZES.towelRail)
+    const D = SIZES.towelRail[1]
+    const collectors = c.parts.filter((p) => p.kind === 'cylinder' && p.sy > SIZES.towelRail[2] * 0.8)
+    expect(collectors).toHaveLength(2)
+    for (const p of collectors) expect(Math.abs(p.cx)).toBeGreaterThan(SIZES.towelRail[0] * 0.35)
+    const bars = c.parts.filter((p) => p.kind === 'box' && p.sx > SIZES.towelRail[0] * 0.8)
+    expect(bars.length).toBeGreaterThanOrEqual(6)
+    const brackets = c.parts.filter((p) => p.cz + p.sz / 2 > D / 2 - 0.51)
+    expect(brackets.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('showerScreen: a floor channel and a wall profile at -x, and a handle bar on the free side', () => {
+    const c = build('showerScreen', SIZES.showerScreen)
+    const channel = c.parts.filter((p) => p.color === deriveShades('#4b5563').metal && p.cy - p.sy / 2 < 0.5 && p.cy + p.sy / 2 < 5)
+    expect(channel.length).toBeGreaterThanOrEqual(1) // the floor channel starts on the floor
+    const profile = c.parts.find((p) => p.cx < -SIZES.showerScreen[0] * 0.4 && p.sy > SIZES.showerScreen[2] * 0.9)
+    expect(profile).toBeDefined()
+    // The handle bar hangs in the middle height range, near the free (+x) edge.
+    const handle = c.parts.filter((p) => p.kind === 'box' && p.cx > SIZES.showerScreen[0] * 0.25 && p.cz < 0 && p.sy > 20 && p.sy < 60)
+    expect(handle.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('filingCabinet: 3 fronts with pulls that stand proud, under a top slab', () => {
+    const c = build('filingCabinet', SIZES.filingCabinet)
+    const D = SIZES.filingCabinet[1], H = SIZES.filingCabinet[2]
+    const top = c.parts.filter((p) => Math.abs(p.cy + p.sy / 2 - H) < 0.01 && p.sz > D * 0.9)
+    expect(top.length).toBe(1)
+    const metal = deriveShades('#4b5563').metal
+    const bars = c.parts.filter((p) => p.color === metal && p.sy < 2 && p.sx > SIZES.filingCabinet[0] * 0.3)
+    expect(bars.length).toBeGreaterThanOrEqual(3)
+    for (const p of bars) expect(p.cz - p.sz / 2).toBeLessThanOrEqual(-D / 2 + 0.01)
+  })
+
+  it('changingTable: 4 castors, 3 drawers and a mat that sits below the rim', () => {
+    const c = build('changingTable', SIZES.changingTable)
+    const H = SIZES.changingTable[2]
+    const castors = c.parts.filter((p) => p.kind === 'cylinder' && p.cy - p.sy / 2 < 0.01)
+    expect(castors).toHaveLength(4)
+    const mat = c.parts.find((p) => p.kind === 'roundedBox')!
+    expect(mat).toBeDefined()
+    expect(H - (mat.cy + mat.sy / 2)).toBeGreaterThan(2) // a recessed pad inside the rim
+    const metal = deriveShades('#4b5563').metal
+    expect(c.parts.filter((p) => p.color === metal && p.cz < 0)).toHaveLength(3)
+  })
+
+  it('dressingTable: 2 drawers with knobs and a framed mirror above the top', () => {
+    const c = build('dressingTable', SIZES.dressingTable)
+    const H = SIZES.dressingTable[2]
+    const mirror = shade(deriveShades('#4b5563').metal, 1.12)
+    const panel = c.parts.find((p) => p.color === mirror)!
+    expect(panel).toBeDefined()
+    expect(panel.cz).toBeGreaterThan(0) // the mirror stands at the back (+z)
+    expect(panel.cy + panel.sy / 2).toBeLessThanOrEqual(H)
+    // 4 frame bars round the panel, all above the table top.
+    const frame = c.parts.filter((p) => p.color === deriveShades('#4b5563').dark && p.cy > SIZES.dressingTable[2] * 0.4)
+    expect(frame.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('mirrorWardrobe: 2 doors, 2 mirror faces and 2 pulls near the middle', () => {
+    const c = build('mirrorWardrobe', SIZES.mirrorWardrobe)
+    const mirror = shade(deriveShades('#4b5563').metal, 1.12)
+    const faces = c.parts.filter((p) => p.color === mirror)
+    expect(faces).toHaveLength(2)
+    for (const p of faces) expect(Math.abs(p.cx)).toBeGreaterThan(SIZES.mirrorWardrobe[0] * 0.2)
+    const metal = deriveShades('#4b5563').metal
+    const pulls = c.parts.filter((p) => p.color === metal && p.sy > SIZES.mirrorWardrobe[2] * 0.1)
+    expect(pulls).toHaveLength(2)
+    for (const p of pulls) expect(Math.abs(p.cx)).toBeLessThan(SIZES.mirrorWardrobe[0] * 0.2)
+  })
+
+  it('vanityUnit: a worktop round a hole, an inset bowl and a tap below the item height', () => {
+    const c = build('vanityUnit', SIZES.vanityUnit) // 80 x 46 x 85
+    const H = SIZES.vanityUnit[2]
+    const shades = deriveShades('#4b5563')
+    const topY = Math.max(...c.parts.filter((p) => p.color === shades.light).map((p) => p.cy + p.sy / 2))
+    expect(topY).toBeLessThanOrEqual(H)
+    // 4 worktop slabs round the bowl hole.
+    const slabs = c.parts.filter((p) => p.color === shades.light && Math.abs(p.cy + p.sy / 2 - topY) < 0.01)
+    expect(slabs).toHaveLength(4)
+    // An inset metal bowl with a floor well below the worktop.
+    const floor = c.parts.find((p) => p.kind === 'box' && p.sy <= 1.5 && p.sz > 10 && p.cy + p.sy / 2 < topY - 5)
+    expect(floor).toBeDefined()
+    // The tap stands on the back deck and none of its parts passes H.
+    const tap = c.parts.filter((p) => p.color === shades.metal && p.cy - p.sy / 2 >= topY - 0.01)
+    expect(tap.length).toBeGreaterThanOrEqual(3)
+    for (const p of tap) expect(p.cy + p.sy / 2).toBeLessThanOrEqual(H + 1e-6)
+  })
 })
+

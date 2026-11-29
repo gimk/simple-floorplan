@@ -85,6 +85,23 @@ describe('KITCHEN_LIGHTS_BUILDERS', () => {
       }
     })
 
+    it(`${id}: parts stay inside a wide, shallow and tall item`, () => {
+      const w = W * 1.6, d = D * 0.7, h = H * 1.2
+      const c = ctx(w, d, h)
+      builders[id](c, shades)
+      expect(c.parts.length).toBeGreaterThanOrEqual(3)
+      for (const p of c.parts) {
+        expect(Number.isFinite(p.cx) && Number.isFinite(p.cy) && Number.isFinite(p.cz)).toBe(true)
+        expect(Math.abs(p.cx)).toBeLessThanOrEqual(w / 2 + EPS)
+        expect(p.cy - p.sy / 2).toBeGreaterThanOrEqual(-EPS)
+        expect(p.cy + p.sy / 2).toBeLessThanOrEqual(h + EPS)
+        expect(Math.abs(p.cz)).toBeLessThanOrEqual(d / 2 + EPS)
+        expect(p.sx).toBeGreaterThan(0)
+        expect(p.sy).toBeGreaterThan(0)
+        expect(p.sz).toBeGreaterThan(0)
+      }
+    })
+
     it(`${id}: parts stay inside a small and a large item`, () => {
       for (const k of [0.5, 2]) {
         const c = ctx(W * k, D * k, H * k)
@@ -101,17 +118,26 @@ describe('KITCHEN_LIGHTS_BUILDERS', () => {
     })
   }
 
-  it('wall cabinet: two doors with a metal handle each when W >= 70', () => {
+  it('wall cabinet: two doors with a bar handle each when W >= 55', () => {
     const c = ctx(70, 35, 70)
     KITCHEN_LIGHTS_BUILDERS.wallCabinet(c, shades)
-    expect(c.parts.filter((p) => p.color === shades.metal)).toHaveLength(2)
-    expect(c.parts.length).toBe(5)
+    // Two doors (rounded boxes) and two handles of three metal parts (bar and two posts).
+    expect(c.parts.filter((p) => p.kind === 'roundedBox')).toHaveLength(2)
+    expect(c.parts.filter((p) => p.color === shades.metal)).toHaveLength(6)
   })
 
-  it('wall cabinet: one door when narrow', () => {
+  it('wall cabinet: one door and one bar handle when narrow', () => {
     const c = ctx(50, 35, 70)
     KITCHEN_LIGHTS_BUILDERS.wallCabinet(c, shades)
-    expect(c.parts.filter((p) => p.color === shades.metal)).toHaveLength(1)
+    expect(c.parts.filter((p) => p.kind === 'roundedBox')).toHaveLength(1)
+    expect(c.parts.filter((p) => p.color === shades.metal)).toHaveLength(3)
+  })
+
+  it('wall cabinet: the handles sit near the bottom edge of the doors', () => {
+    const c = ctx(70, 35, 70)
+    KITCHEN_LIGHTS_BUILDERS.wallCabinet(c, shades)
+    const handles = c.parts.filter((p) => p.color === shades.metal)
+    for (const h of handles) expect(h.cy).toBeLessThan(70 * 0.2)
   })
 
   it('tall unit: the oven window is dark and the handle is metal', () => {
@@ -159,5 +185,125 @@ describe('KITCHEN_LIGHTS_BUILDERS', () => {
     expect(rail.cy + rail.sy / 2).toBeCloseTo(20, 5)
     expect(rail.sx).toBeCloseTo(120, 5)
     expect(c.parts.filter((p) => p.emissive === true)).toHaveLength(4)
+  })
+  it('bench: three seat boards at the top, and four legs down to the floor', () => {
+    const c = ctx(120, 35, 45)
+    KITCHEN_LIGHTS_BUILDERS.bench(c, shades)
+    const boards = c.parts.filter((p) => p.color === shades.base)
+    expect(boards).toHaveLength(3)
+    for (const b of boards) {
+      expect(b.cy + b.sy / 2).toBeCloseTo(45, 5)
+      expect(b.sx).toBeCloseTo(120, 5)
+    }
+    // Only the legs reach the floor: four legs.
+    expect(c.parts.filter((p) => Math.abs(p.cy - p.sy / 2) < EPS)).toHaveLength(4)
+  })
+
+  it('ceiling light: the ceiling plate touches the top, the lit diffuser is at the bottom', () => {
+    const c = ctx(40, 40, 10)
+    KITCHEN_LIGHTS_BUILDERS.ceilingLight(c, shades)
+    expect(Math.max(...c.parts.map((p) => p.cy + p.sy / 2))).toBeCloseTo(10, 5)
+    const lit = c.parts.filter((p) => p.emissive === true)
+    expect(lit).toHaveLength(1)
+    expect(lit[0].cy - lit[0].sy / 2).toBeCloseTo(0, 5)
+  })
+
+  it('kitchen trolley: four wheels on their side, three boards, a handle at the top back', () => {
+    const c = ctx(45, 40, 85)
+    KITCHEN_LIGHTS_BUILDERS.kitchenTrolley(c, shades)
+    expect(c.parts.filter((p) => p.rotationX !== undefined)).toHaveLength(4)
+    expect(c.parts.filter((p) => p.color === shades.light)).toHaveLength(3)
+    const top = Math.max(...c.parts.map((p) => p.cy + p.sy / 2))
+    expect(top).toBeCloseTo(85, 5)
+    // The push handle bar is the only wide part at the top, and it is at the back (+z).
+    const bar = c.parts.filter((p) => Math.abs(p.cy + p.sy / 2 - top) < EPS && p.sx > 25)
+    expect(bar).toHaveLength(1)
+    expect(bar[0].cz).toBeGreaterThan(0)
+  })
+
+  it('range hood: the grease filter is the lowest part, the duct reaches the top at the back', () => {
+    const c = ctx(60, 50, 70)
+    KITCHEN_LIGHTS_BUILDERS.rangeHood(c, shades)
+    expect(c.parts.filter((p) => p.emissive === true)).toHaveLength(0)
+    const lowest = c.parts.reduce((a, b) => (b.cy - b.sy / 2 < a.cy - a.sy / 2 ? b : a))
+    expect(lowest.cy - lowest.sy / 2).toBeCloseTo(0, 5)
+    const top = Math.max(...c.parts.map((p) => p.cy + p.sy / 2))
+    expect(top).toBeCloseTo(70, 5)
+    const atTop = c.parts.filter((p) => p.cy + p.sy / 2 > 69.9)
+    expect(atTop.length).toBeGreaterThanOrEqual(1)
+    for (const p of atTop) expect(p.cz).toBeGreaterThan(0) // the duct is at the back
+  })
+
+  it('table lamp: two lit shade drums above the body, a finial at the top', () => {
+    const c = ctx(30, 30, 50)
+    KITCHEN_LIGHTS_BUILDERS.tableLamp(c, shades)
+    const lit = c.parts.filter((p) => p.emissive === true)
+    expect(lit).toHaveLength(2)
+    for (const d of lit) expect(d.cy).toBeGreaterThan(50 * 0.55)
+    expect(Math.max(...lit.map((p) => p.sx))).toBeGreaterThan(30 * 0.7)
+    const finial = c.parts.filter((p) => p.cy + p.sy / 2 > 49.9)
+    expect(finial).toHaveLength(1)
+    expect(finial[0].sx).toBeLessThan(30 * 0.3)
+  })
+
+  it('wall light: the plate is on the wall side (+z), the lit shade in front of it', () => {
+    const c = ctx(20, 20, 30)
+    KITCHEN_LIGHTS_BUILDERS.wallLight(c, shades)
+    const plate = c.parts[0]
+    expect(plate.cz).toBeGreaterThan(20 / 2 - 3)
+    const lit = c.parts.filter((p) => p.emissive === true)
+    expect(lit).toHaveLength(1)
+    expect(lit[0].cz).toBeLessThan(plate.cz)
+    // The shade stops short of the back plate.
+    expect(lit[0].cz + lit[0].sx / 2).toBeLessThanOrEqual(plate.cz - plate.sz / 2 + EPS)
+  })
+
+  it('floor lamp: a base on the floor, a long pole, a shade that reaches the top', () => {
+    const c = ctx(40, 40, 160)
+    KITCHEN_LIGHTS_BUILDERS.floorLamp(c, shades)
+    expect(c.parts[0].kind).toBe('cylinder') // the base disk
+    expect(c.parts[0].cy - c.parts[0].sy / 2).toBeCloseTo(0, 5)
+    expect(Math.max(...c.parts.map((p) => p.cy + p.sy / 2))).toBeCloseTo(160, 5)
+    // The pole is the only metal part that is taller than half the lamp.
+    expect(c.parts.filter((p) => p.color === shades.metal && p.sy > 80)).toHaveLength(1)
+  })
+
+  it('pendant light: the dome drums narrow towards the cord', () => {
+    const c = ctx(40, 40, 80)
+    KITCHEN_LIGHTS_BUILDERS.pendantLight(c, shades)
+    const drums = c.parts.filter((p) => p.color === shades.base).sort((a, b) => a.cy - b.cy)
+    expect(drums).toHaveLength(2)
+    expect(drums[0].sx).toBeGreaterThan(drums[1].sx)
+  })
+
+  it('track light: each lit lens has a metal bezel directly above it', () => {
+    const c = ctx(120, 10, 20)
+    KITCHEN_LIGHTS_BUILDERS.trackLight(c, shades)
+    const lenses = c.parts.filter((p) => p.emissive === true)
+    expect(lenses).toHaveLength(4)
+    for (const lens of lenses) {
+      const lensTop = lens.cy + lens.sy / 2
+      const bezel = c.parts.find(
+        (p) => p.color === shades.metal && p.kind === 'cylinder' && Math.abs(p.cx - lens.cx) < EPS && Math.abs(p.cy - p.sy / 2 - lensTop) < 0.1,
+      )
+      expect(bezel).toBeDefined()
+      expect(bezel!.sx).toBeGreaterThan(lens.sx)
+    }
+  })
+
+  it('tall unit: the oven window and strip stand behind the doors and in front of the oven plate', () => {
+    const c = ctx(60, 60, 210)
+    KITCHEN_LIGHTS_BUILDERS.tallUnit(c, shades)
+    expect(c.parts.filter((p) => p.kind === 'roundedBox')).toHaveLength(2) // the two doors
+    const doorFront = -30 + 0.7 // front plane of the doors
+    const plateFront = doorFront + 0.9 // front plane of the oven plate
+    const dark = c.parts.filter((p) => p.color === shades.deep)
+    expect(dark.length).toBeGreaterThanOrEqual(2) // the glass window and the control strip
+    for (const w of dark) {
+      expect(w.cz - w.sz / 2).toBeGreaterThan(doorFront) // behind the door plane
+      expect(w.cz - w.sz / 2).toBeLessThan(plateFront) // in front of the oven plate
+    }
+    // Three bar handles: bar plus two posts each.
+    expect(c.parts.filter((p) => p.color === shades.metal)).toHaveLength(9)
   })
 })

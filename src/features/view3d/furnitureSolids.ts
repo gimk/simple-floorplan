@@ -287,90 +287,258 @@ export const rbox = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy:
 export const span = (c: Ctx, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
   box(c, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, color)
 
+/** A short block foot at each item-local (x, z) position, from the floor up to `h`. */
+function feet(c: Ctx, s: Shades, spots: [number, number][], h: number, t: number) {
+  for (const [x, z] of spots) box(c, x, 0, z, t, h, t, s.deep)
+}
+
+/** A run of `n` cushions along x, with a small gap between them and rounded edges. */
+function cushionRow(c: Ctx, color: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, n: number) {
+  const len = x1 - x0
+  if (len <= 0 || y1 <= y0 || z1 <= z0) return
+  const count = Math.max(1, Math.round(n))
+  const gap = Math.min(1.2, len * 0.02)
+  const w = len / count
+  const r = Math.max(0, Math.min((y1 - y0) * 0.45, w * 0.22))
+  for (let i = 0; i < count; i++) {
+    const a = x0 + i * w + (i > 0 ? gap / 2 : 0)
+    const b = x0 + (i + 1) * w - (i < count - 1 ? gap / 2 : 0)
+    if (b - a <= MIN_SIZE) continue
+    rbox(c, (a + b) / 2, y0, (z0 + z1) / 2, b - a, y1 - y0, z1 - z0, color, [r, r, r, r])
+  }
+}
+
+/**
+ * Bed: a headboard at the head end (+z), foot legs, a frame with side rails, a mattress, a duvet with a
+ * turned-back fold, side drapes, and 1 or 2 pillows. The foot end is -z.
+ */
 function bed(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const fh = H * 0.4, mh = H * 0.32, hb = 6
-  span(c, -W / 2, W / 2, 0, fh, -D / 2, D / 2 - hb, s.dark)
-  span(c, -W / 2 + 2, W / 2 - 2, fh, fh + mh, -D / 2 + 1, D / 2 - hb, s.light)
+  const legH = Math.min(H, clamp(H * 0.16, 2.5, 12))
+  const frameT = Math.min(Math.max(0, H - legH) * 0.6, clamp(H * 0.24, 3, 16))
+  const frameTop = legH + frameT
+  const mh = Math.min(Math.max(0, H - frameTop) * 0.8, clamp(H * 0.32, 4, 20))
+  const matTop = frameTop + mh
+  const hb = Math.min(D * 0.2, clamp(D * 0.035, 3, 8))
+  const legT = Math.min(W * 0.1, clamp(Math.min(W, D) * 0.04, 3, 6))
+  const headZ = D / 2 - hb
+  const mIn = Math.max(2, Math.min(4, W * 0.04))
+  const mz0 = Math.min(headZ, -D / 2 + 3), mz1 = Math.max(mz0, headZ - 3)
+  // Headboard: a flat panel at the head end, from the floor up to the item height.
   box(c, 0, 0, D / 2 - hb / 2, W, H, hb, s.deep)
-  const top = fh + mh, ph = Math.min(9, H - top), pz = D / 2 - hb - 1 - Math.min(35, D * 0.18) / 2
-  const pillow = shade(s.base, 1.45), psz = Math.min(35, D * 0.18)
-  if (W >= 110) {
-    const pw = Math.min(65, (W - 8) / 2 - 2)
-    box(c, -(pw / 2 + 2), top, pz, pw, ph, psz, pillow)
-    box(c, pw / 2 + 2, top, pz, pw, ph, psz, pillow)
-  } else {
-    box(c, 0, top, pz, Math.min(60, W - 12), ph, psz, pillow)
+  // Two foot legs and the frame (side rails, foot rail and head rail) they carry.
+  for (const sx of [-1, 1]) box(c, sx * (W / 2 - legT / 2 - 1.5), 0, -D / 2 + legT / 2 + 1.5, legT, legH, legT, s.dark)
+  span(c, -W / 2, W / 2, legH, frameTop, -D / 2, headZ, s.base)
+  // Mattress, inset inside the frame.
+  span(c, -W / 2 + mIn, W / 2 - mIn, frameTop, matTop, mz0, mz1, s.light)
+  // Pillows: two on a bed 110 cm wide or more, one below that, a small gap in front of the headboard.
+  const pd = Math.min(mz1 - mz0, clamp(D * 0.17, 18, 36))
+  const pz1 = mz1 - Math.min(3, pd * 0.15), pz0 = pz1 - pd
+  const ph = Math.min(clamp(H * 0.18, 4, 12), Math.max(0, H - matTop))
+  const pr = Math.min(3, ph * 0.6)
+  const two = W >= 110
+  const pw = two ? Math.min(62, (W - 2 * mIn - 6) / 2) : Math.min(64, W - 2 * mIn - 4)
+  if (ph > 0 && pw > MIN_SIZE) {
+    for (const x of two ? [-(pw / 2 + 1), pw / 2 + 1] : [0]) {
+      rbox(c, x, matTop, (pz0 + pz1) / 2, pw, ph, pd, s.light, [pr, pr, pr, pr])
+    }
+  }
+  // Duvet over the foot part of the mattress, with a turned-back fold in front of the pillows.
+  const duvetT = Math.min(clamp(H * 0.09, 2, 6), Math.max(0, (H - matTop) * 0.45))
+  const foldD = Math.min(clamp(D * 0.05, 6, 12), Math.max(0, pz0 - mz0 - 12))
+  const dz1 = pz0 - foldD
+  const foldH = Math.min(duvetT * 1.4, Math.max(0, H - matTop))
+  if (dz1 - mz0 > MIN_SIZE) box(c, 0, matTop, (mz0 + dz1) / 2, W - 1, duvetT, dz1 - mz0, s.base)
+  if (foldD > MIN_SIZE) box(c, 0, matTop, (dz1 + pz0) / 2, W - 1, foldH, foldD, s.dark)
+  // Drapes: the duvet hangs over the two sides of the mattress.
+  const flapH = Math.min(duvetT + 8, Math.max(0, matTop - frameTop))
+  if (flapH > MIN_SIZE && dz1 - mz0 > MIN_SIZE) {
+    for (const sx of [-1, 1]) box(c, sx * (W / 2 - mIn / 2), matTop + duvetT - flapH, (mz0 + dz1) / 2, mIn, flapH, dz1 - mz0, s.base)
   }
 }
 
+/**
+ * Cot: 4 corner posts, a top rail and a lower rail on the four sides, thin vertical slats between the
+ * rails, and a mattress on a platform.
+ */
 function cot(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  // Corner posts, a bottom and a top rail on each side, and round vertical bars between the rails.
-  const t = 4, r = 4, bar = 2, pitch = 7.5
-  const mY = H * 0.2, rail0 = Math.max(0, mY - r)
-  box(c, 0, mY, 0, W - 2 * t, 8, D - 2 * t, s.light)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    box(c, sx * (W / 2 - t / 2), 0, sz * (D / 2 - t / 2), t, H, t, s.dark)
-  }
-  const barY0 = rail0 + r, barH = H - r - barY0
-  const bars = (len: number) => Math.max(1, Math.round(len / pitch) - 1)
-  // Long sides (along z, at x = ±).
-  const lz = D - 2 * t, nz = bars(lz)
+  const post = Math.min(Math.min(W, D) * 0.3, clamp(Math.min(W, D) * 0.07, 3, 5))
+  const railT = Math.max(MIN_SIZE, post * 0.9)
+  const topRailH = Math.min(H * 0.4, clamp(H * 0.06, 3, 6))
+  const sleepY = Math.min(H - topRailH, Math.max(MIN_SIZE, H * 0.5)) // top of the mattress
+  const matT = Math.min(sleepY, clamp(H * 0.07, 2, 6))
+  const lowRailH = Math.min(Math.max(0, sleepY - matT), clamp(H * 0.05, 2, 5))
+  const lowRailY0 = sleepY - matT - lowRailH
+  const px = W / 2 - post / 2, pz = D / 2 - post / 2
+  const lx = Math.max(0, W - 2 * post), lz = Math.max(0, D - 2 * post)
+  const bar = Math.min(railT, 2.2)
+  // 4 corner posts.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(c, sx * px, 0, sz * pz, post, H, post, s.dark)
+  // Top rail and lower rail on the two long sides (at x = +-) and the two short sides (at z = +-).
   for (const sx of [-1, 1]) {
-    const x = sx * (W / 2 - t / 2)
-    box(c, x, rail0, 0, t, r, lz, s.dark)
-    box(c, x, H - r, 0, t, r, lz, s.dark)
-    for (let i = 1; i <= nz; i++) cyl(c, x, barY0, -lz / 2 + (lz * i) / (nz + 1), bar, barH, bar, s.base)
+    const x = sx * px
+    box(c, x, Math.max(0, H - topRailH), 0, railT, topRailH, lz, s.dark)
+    if (lowRailH > 0) box(c, x, lowRailY0, 0, railT, lowRailH, lz, s.dark)
   }
-  // Short sides (along x, at z = ±).
-  const lx = W - 2 * t, nx = bars(lx)
   for (const sz of [-1, 1]) {
-    const z = sz * (D / 2 - t / 2)
-    box(c, 0, rail0, z, lx, r, t, s.dark)
-    box(c, 0, H - r, z, lx, r, t, s.dark)
-    for (let i = 1; i <= nx; i++) cyl(c, -lx / 2 + (lx * i) / (nx + 1), barY0, z, bar, barH, bar, s.base)
+    const z = sz * pz
+    box(c, 0, Math.max(0, H - topRailH), z, lx, topRailH, railT, s.dark)
+    if (lowRailH > 0) box(c, 0, lowRailY0, z, lx, lowRailH, railT, s.dark)
   }
+  // Vertical slats between the lower rail and the top rail, spaced along each side.
+  const barY0 = sleepY - matT
+  const barH = Math.max(0, H - topRailH - barY0)
+  const nLong = clamp(Math.round(lz / 12), 2, 8), nShort = clamp(Math.round(lx / 12), 1, 4)
+  for (const sx of [-1, 1]) {
+    for (let i = 1; i <= nLong; i++) box(c, sx * px, barY0, -lz / 2 + (lz * i) / (nLong + 1), bar, barH, bar, s.base)
+  }
+  for (const sz of [-1, 1]) {
+    for (let i = 1; i <= nShort; i++) box(c, -lx / 2 + (lx * i) / (nShort + 1), barY0, sz * pz, bar, barH, bar, s.base)
+  }
+  // Mattress inside the rails.
+  span(c, -W / 2 + post, W / 2 - post, sleepY - matT, sleepY, -D / 2 + post, D / 2 - post, s.light)
 }
 
+/** Seat height, seat cushion thickness, back depth, arm width and arm top of a sofa-like body. */
+function sofaMetrics(c: Ctx) {
+  const { W, D, H } = c
+  const footH = Math.min(H * 0.5, clamp(H * 0.08, 2, 9))
+  const bt = Math.min(D * 0.35, clamp(D * 0.24, 12, 32)) // back depth
+  const aw = Math.min(W * 0.22, clamp(D * 0.16, 10, 22)) // arm width
+  const seatY = Math.max(footH, Math.min(clamp(H * 0.42, 8, 46), H * 0.62)) // top of the seat base
+  const seatT = Math.min(clamp(H * 0.16, 4, 18), Math.max(0, H - seatY)) // seat cushion thickness
+  const armH = Math.max(seatY + seatT, Math.min(H, H * 0.8))
+  const railH = Math.min(clamp(H * 0.05, 2, 4), Math.max(0, H - armH))
+  const foot = Math.min(Math.min(W, D) * 0.12, clamp(Math.min(W, D) * 0.05, 2.5, 7))
+  return { footH, bt, aw, seatY, seatT, armH, railH, foot }
+}
+
+/**
+ * Sofa: 4 block feet, a base frame, a backrest with a dark top rail, two arms with rounded tops,
+ * seat cushions split by width, and back cushions resting on the seat. The front is -z.
+ */
 function sofa(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const sh = H * 0.38, bt = Math.min(24, D * 0.26), aw = clamp(W * 0.1, 10, 18)
-  span(c, -W / 2 + aw, W / 2 - aw, 0, sh, -D / 2, D / 2 - bt, s.dark)
-  box(c, 0, 0, D / 2 - bt / 2, W, H, bt, s.base)
-  box(c, -(W / 2 - aw / 2), 0, -bt / 2, aw, H * 0.65, D - bt, s.base)
-  box(c, W / 2 - aw / 2, 0, -bt / 2, aw, H * 0.65, D - bt, s.base)
-  const n = W >= 200 ? 3 : W >= 130 ? 2 : 1, iw = W - 2 * aw, cw = iw / n
-  for (let i = 0; i < n; i++) {
-    span(c, -iw / 2 + i * cw + 0.5, -iw / 2 + (i + 1) * cw - 0.5, sh, sh + H * 0.12, -D / 2 + 1, D / 2 - bt, s.light)
+  const { footH, bt, aw, seatY, seatT, armH, railH, foot } = sofaMetrics(c)
+  const baseZ1 = D / 2 - bt, zc = (-D / 2 + baseZ1) / 2, dz = baseZ1 + D / 2
+  // Feet under the base, at the four corners of the seating body.
+  const fx = W / 2 - Math.max(aw, foot) / 2 - 1
+  feet(c, s, [[-fx, D / 2 - bt - foot], [fx, D / 2 - bt - foot], [-fx, -D / 2 + foot / 2 + 1], [fx, -D / 2 + foot / 2 + 1]], footH, foot)
+  // Base frame, backrest and the two arms.
+  if (seatY > footH) span(c, -W / 2, W / 2, footH, seatY, -D / 2, baseZ1, s.base)
+  if (H > footH) span(c, -W / 2, W / 2, footH, H, baseZ1, D / 2, s.base)
+  const armTopY = Math.max(footH, armH)
+  if (armTopY > footH && dz > 0) {
+    const ar = Math.min(aw * 0.45, (armTopY - footH) / 2)
+    for (const sx of [-1, 1]) rbox(c, sx * (W / 2 - aw / 2), footH, zc, aw, armTopY - footH, dz, s.base, [ar, ar, 0, 0])
+  }
+  // Dark top rail on the front face of the backrest, between the arms.
+  const railY0 = H - railH * 1.8
+  if (railH > MIN_SIZE && railY0 > armTopY) {
+    box(c, 0, railY0, baseZ1 - railH / 2, Math.max(MIN_SIZE, W - 2 * aw - 2 * MIN_SIZE), railH * 1.2, railH, s.dark)
+  }
+  // Seat cushions split by width, then back cushions on top of them against the backrest.
+  const n = W >= 200 ? 3 : W >= 130 ? 2 : 1
+  const cx0 = -W / 2 + aw + 0.6, cx1 = W / 2 - aw - 0.6
+  if (seatT > 0) cushionRow(c, s.light, cx0, cx1, seatY, seatY + seatT, -D / 2 + 1, baseZ1, n)
+  const bcD = Math.min(bt, Math.max(0, clamp(bt * 0.55, 8, 16)))
+  const bcY1 = railH > MIN_SIZE && railY0 > seatY + seatT ? railY0 : H
+  if (bcD > MIN_SIZE && bcY1 > seatY + seatT) {
+    cushionRow(c, s.light, cx0, cx1, seatY + seatT, bcY1, baseZ1 - bcD, baseZ1, n)
   }
 }
 
+/**
+ * Corner sofa, in the style of the sofa: feet, base, backrest with a dark top rail, an arm at the free
+ * end and a long arm along the chaise, seat cushions and back cushions. The back run is along +z and the
+ * chaise runs forward (-z) at the +x end, so the front corner opposite the chaise stays empty.
+ */
 function cornerSofa(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const sh = H * 0.38, ds = clamp(D * 0.56, 40, 100), bt = Math.min(22, ds * 0.3)
-  const cw = clamp(W * 0.36, 40, 100), aw = clamp(W * 0.065, 8, 18)
-  const cushion = sh + H * 0.12
-  // Main seat along the back, then the chaise running forward along +x.
-  // Seats stop at the arms and the back so no two solids share a coplanar face.
-  span(c, -W / 2 + aw, W / 2 - aw, 0, sh, D / 2 - ds, D / 2 - bt, s.dark)
-  span(c, W / 2 - cw, W / 2 - aw, 0, sh, -D / 2, D / 2 - ds, s.dark)
-  span(c, -W / 2, W / 2, 0, H, D / 2 - bt, D / 2, s.base)
-  span(c, -W / 2, -W / 2 + aw, 0, H * 0.65, D / 2 - ds, D / 2 - bt, s.base)
-  span(c, W / 2 - aw, W / 2, 0, H * 0.65, -D / 2, D / 2 - bt, s.base)
-  const x0 = -W / 2 + aw, x1 = W / 2 - cw
-  const n = x1 - x0 >= 110 ? 2 : 1, w = (x1 - x0) / n
-  for (let i = 0; i < n; i++) span(c, x0 + i * w + 0.5, x0 + (i + 1) * w - 0.5, sh, cushion, D / 2 - ds + 1, D / 2 - bt, s.light)
-  span(c, W / 2 - cw + 0.5, W / 2 - aw, sh, cushion, -D / 2 + 1, D / 2 - ds - 0.5, s.light)
+  const { footH, bt, aw, seatY, seatT, armH, railH, foot } = sofaMetrics(c)
+  const ds = Math.min(Math.max(bt, D - 2 * bt), Math.max(0, clamp(D * 0.56, 40, 110))) // depth of the back run
+  const cw = Math.min(Math.max(aw * 2, W * 0.5), Math.max(0, clamp(W * 0.34, 45, 110))) // chaise width
+  const backZ0 = D / 2 - bt, seatZ0 = D / 2 - ds // front face of the backrest, front edge of the back run
+  const chaiseX0 = W / 2 - cw, armX1 = W / 2 - aw
+  // Feet: two under the back run, two under the front of the chaise.
+  const fz = backZ0 - foot
+  feet(c, s, [[-W / 2 + foot, fz], [chaiseX0 + foot, fz], [W / 2 - foot, -D / 2 + foot], [chaiseX0 + foot, -D / 2 + foot]], footH, foot)
+  // Base of the back run and of the chaise, the backrest, the free-end arm and the chaise arm.
+  if (seatY > footH) {
+    if (backZ0 > seatZ0) span(c, -W / 2, W / 2, footH, seatY, seatZ0, backZ0, s.base)
+    span(c, chaiseX0, W / 2, footH, seatY, -D / 2, Math.max(-D / 2, seatZ0), s.base)
+  }
+  if (H > footH) span(c, -W / 2, W / 2, footH, H, backZ0, D / 2, s.base)
+  const armTopY = Math.max(footH, armH)
+  if (armTopY > footH) {
+    const ar = Math.min(aw * 0.45, (armTopY - footH) / 2)
+    if (backZ0 > seatZ0) rbox(c, -W / 2 + aw / 2, footH, (seatZ0 + backZ0) / 2, aw, armTopY - footH, backZ0 - seatZ0, s.base, [ar, ar, 0, 0])
+    const armZ0 = -D / 2, armZ1 = Math.max(-D / 2, backZ0)
+    if (armZ1 > armZ0) rbox(c, W / 2 - aw / 2, footH, (armZ0 + armZ1) / 2, aw, armTopY - footH, armZ1 - armZ0, s.base, [ar, ar, 0, 0])
+  }
+  // Dark top rail on the front face of the backrest.
+  const railY0 = H - railH * 1.8
+  if (railH > MIN_SIZE && railY0 > armTopY) {
+    box(c, 0, railY0, backZ0 - railH / 2, Math.max(MIN_SIZE, W - 2 * aw - 2 * MIN_SIZE), railH * 1.2, railH, s.dark)
+  }
+  // Seat cushions: a split run along the back and one long cushion on the chaise, then back cushions.
+  const cx0 = -W / 2 + aw + 0.6, cx1 = Math.max(cx0, chaiseX0)
+  const n = cx1 - cx0 >= 130 ? 2 : 1
+  if (seatT > 0) {
+    if (cx1 > cx0 && backZ0 > seatZ0) cushionRow(c, s.light, cx0, cx1, seatY, seatY + seatT, seatZ0 + 1, backZ0, n)
+    if (armX1 > chaiseX0) cushionRow(c, s.light, chaiseX0, armX1, seatY, seatY + seatT, -D / 2 + 1, backZ0, 1)
+  }
+  const bcD = Math.min(bt, Math.max(0, clamp(bt * 0.55, 8, 16)))
+  const bcY1 = railH > MIN_SIZE && railY0 > seatY + seatT ? railY0 : H
+  if (bcD > MIN_SIZE && bcY1 > seatY + seatT && cx1 > cx0) {
+    cushionRow(c, s.light, cx0, cx1, seatY + seatT, bcY1, backZ0 - bcD, backZ0, n)
+    // Corner back cushion, over the chaise cushion.
+    if (armX1 > chaiseX0) cushionRow(c, s.light, chaiseX0, armX1, seatY + seatT, bcY1, backZ0 - bcD, backZ0, 1)
+  }
 }
 
+/**
+ * Dining chair: 2 front legs that stop under the seat, 2 back stiles that run up to the top rail, the
+ * seat, a top rail and 2 slats between the stiles, and 3 stretchers between the legs. The front is -z.
+ */
 function chair(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const sy0 = H * 0.45, st = 5, leg = clamp(Math.min(W, D) * 0.08, 2.5, 5)
-  box(c, 0, sy0, 0, W, st, D, s.base)
-  box(c, 0, sy0 + st, D / 2 - 2, W, H - sy0 - st, 4, s.light)
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    box(c, sx * (W / 2 - leg / 2 - 1), 0, sz * (D / 2 - leg / 2 - 1), leg, sy0, leg, s.dark)
+  const leg = Math.min(Math.min(W, D) * 0.2, clamp(Math.min(W, D) * 0.08, 2.2, 5))
+  const seatT = Math.min(clamp(H * 0.05, 2.5, 6), H * 0.25)
+  const seatY = Math.min(H - seatT, Math.max(leg * 2 + 2, clamp(H * 0.45, 18, 46))) // top of the seat
+  const lx = Math.max(0, W / 2 - leg / 2 - 1), lz = Math.max(0, D / 2 - leg / 2 - 1)
+  const stile = Math.min(W * 0.25, leg * 1.1)
+  const sxS = Math.max(0, W / 2 - stile / 2 - 0.8) // centre of a back stile
+  const zBack = D / 2 - leg - 1 // front face of the back stiles
+  const seatY0 = seatY - seatT
+  // Front legs, from the floor to the seat frame.
+  for (const sx of [-1, 1]) box(c, sx * lx, 0, -lz, leg, Math.max(0, seatY0), leg, s.dark)
+  // Back stiles, from the floor to the top of the chair.
+  for (const sx of [-1, 1]) box(c, sx * sxS, 0, D / 2 - leg / 2 - 1, stile, H, leg, s.dark)
+  // Seat, between the front edge and the back stiles.
+  if (seatT > 0) {
+    const z0 = -D / 2 + 1, z1 = Math.max(z0 + MIN_SIZE, zBack)
+    box(c, 0, seatY0, (z0 + z1) / 2, Math.max(MIN_SIZE, W - 1), seatT, z1 - z0, s.base)
+  }
+  // Backrest: a top rail and 2 slats between the stiles.
+  const railH = Math.min(clamp(H * 0.07, 3, 7), Math.max(0, H - seatY))
+  const innerW = Math.max(MIN_SIZE, 2 * sxS - stile)
+  if (railH > MIN_SIZE) box(c, 0, H - railH, D / 2 - leg / 2 - 1, innerW, railH, leg, s.base)
+  const slatH = Math.min(railH * 0.7, Math.max(0, H - seatY) * 0.16)
+  const slatZ = D / 2 - leg / 2 - 1
+  if (slatH > MIN_SIZE) {
+    for (const k of [0.32, 0.62]) {
+      const y = seatY + Math.max(0, H - seatY) * k
+      if (y + slatH <= H - railH) box(c, 0, y, slatZ, innerW, slatH, leg * 0.8, s.dark)
+    }
+  }
+  // Stretchers: two side rails near the floor and one front rail.
+  const st = Math.min(leg, 2.4), stY = Math.min(seatY0 * 0.35, 18)
+  if (stY > 0) {
+    const zSpan = D - 2 * leg - 2, zMid = -0.5
+    for (const sx of [-1, 1]) box(c, sx * lx, stY, zMid, st, st, Math.max(MIN_SIZE, zSpan), s.dark)
+    box(c, 0, stY, -lz, Math.max(MIN_SIZE, 2 * lx), st, st, s.dark)
   }
 }
 
@@ -428,87 +596,264 @@ function officeChair(c: Ctx, s: Shades) {
   }
 }
 
+/** Table: a top (rounded when the item has corner radii), an apron on the four sides and 4 inset legs. */
 function table(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const t = Math.min(4, H * 0.2), leg = clamp(Math.min(W, D) * 0.07, 3, 7)
+  const t = Math.min(H * 0.4, clamp(H * 0.06, 2.5, 5)) // top thickness
+  const topY = H - t
+  const leg = Math.min(Math.min(W, D) * 0.2, clamp(Math.min(W, D) * 0.07, 3, 8))
   const r = clamp(Math.max(...c.radii.map(pos)), 0, Math.min(W, D) / 2)
   // The leg's outer corner must stay inside the curved corner: inset by about 0.3 * r more.
-  const ix = leg / 2 + 3 + (r > 0 ? r * 0.3 : 0)
-  if (r > 0) rbox(c, 0, H - t, 0, W, t, D, s.base, c.radii)
-  else box(c, 0, H - t, 0, W, t, D, s.base)
+  const ix = leg / 2 + 2.5 + (r > 0 ? r * 0.3 : 0)
+  const lx = Math.max(leg / 2, W / 2 - ix), lz = Math.max(leg / 2, D / 2 - ix)
+  if (r > 0) rbox(c, 0, topY, 0, W, t, D, s.base, c.radii)
+  else box(c, 0, topY, 0, W, t, D, s.base)
+  // 4 legs, inset from the edges and running from the floor to the top.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    box(c, sx * (W / 2 - ix), 0, sz * (D / 2 - ix), leg, H - t, leg, s.dark)
+    box(c, sx * lx, 0, sz * lz, leg, Math.max(0, topY), leg, s.dark)
+  }
+  // Apron: 4 rails just under the top, between the legs.
+  const ap = Math.min(topY, clamp(Math.min(W, D) * 0.12, 4, 11))
+  const aY0 = topY - ap
+  if (ap > MIN_SIZE && aY0 >= 0) {
+    const ax = Math.max(0, lx - leg / 2), az = Math.max(0, lz - leg / 2)
+    const at = Math.max(MIN_SIZE, leg * 0.7)
+    if (ax > 0) for (const sz of [-1, 1]) box(c, 0, aY0, sz * lz, 2 * ax, ap, at, s.base)
+    if (az > 0) for (const sx of [-1, 1]) box(c, sx * lx, aY0, 0, at, ap, 2 * az, s.base)
   }
 }
 
+/**
+ * Desk: a top, a side panel at the -x end, a drawer pedestal at the +x end with 3 drawer fronts and
+ * metal handles, and a modesty panel at the back (+z). The user sits at -z.
+ */
 function desk(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const t = Math.min(4, H * 0.1), p = 3
-  box(c, 0, H - t, 0, W, t, D, s.base)
-  box(c, -(W / 2 - p / 2 - 2), 0, 0, p, H - t, D - 6, s.dark)
-  box(c, W / 2 - p / 2 - 2, 0, 0, p, H - t, D - 6, s.dark)
-  box(c, 0, H - t - H * 0.3, D / 2 - 5, W - 2 * (p + 2), H * 0.3, 2, s.deep)
+  const t = Math.min(H * 0.3, clamp(H * 0.05, 2.5, 4.5)) // top thickness
+  const topY = H - t
+  box(c, 0, topY, 0, W, t, D, s.base)
+  const p = Math.min(W * 0.12, clamp(W * 0.025, 2, 4.5)) // side panel thickness
+  const dz = Math.min(D * 0.3, 6) // panel inset from the front and the back edge
+  const z0 = -D / 2 + dz, z1 = D / 2 - dz
+  // -x end: a side panel leg.
+  if (topY > 0) span(c, -W / 2, -W / 2 + p, 0, topY, z0, z1, s.dark)
+  // +x end: a drawer pedestal, with its front face clear of the body.
+  const dw = Math.min(W * 0.45, clamp(W * 0.3, 20, 46))
+  const px1 = W / 2 - p, px0 = Math.max(-W / 2 + p, px1 - dw)
+  const frontZ = z0
+  const n = topY >= 55 ? 3 : 2
+  if (topY > 0 && px1 - px0 > MIN_SIZE) {
+    span(c, px0, px1, 0, topY, frontZ, z1, s.base)
+    // Drawer fronts on the front face, with a handle at the top of each.
+    const fw = Math.max(MIN_SIZE, px1 - px0 - 2)
+    const fx = (px0 + px1) / 2
+    const fh = (topY - 3) / n
+    const frontT = Math.min(frontZ + D / 2 - 1, FR)
+    for (let i = 0; i < n; i++) {
+      const y0 = 1.5 + i * fh + 0.6, hh = Math.max(MIN_SIZE, fh - 1.2)
+      if (hh <= MIN_SIZE) continue
+      box(c, fx, y0, frontZ - frontT / 2, fw, hh, frontT, s.light)
+      const hz = frontZ - frontT - 0.7
+      const hy = y0 + hh - Math.min(4, hh * 0.35)
+      box(c, fx, hy, hz, Math.max(3, fw * 0.5), 1.2, 1.4, s.metal)
+    }
+  }
+  // Modesty panel at the back, between the side panel and the pedestal.
+  const mpH = Math.min(topY, clamp(topY * 0.45, 6, 34))
+  const mx0 = -W / 2 + p, mx1 = px0
+  if (mpH > MIN_SIZE && mx1 - mx0 > MIN_SIZE) {
+    box(c, (mx0 + mx1) / 2, Math.max(0, topY - mpH), z1 - 1, mx1 - mx0, mpH, 2, s.dark)
+  }
 }
 
+/**
+ * One table pedestal at item-local (x, z): a foot disc, a shoulder ring and the column up to `colTop`.
+ */
+function pedestalColumn(c: Ctx, s: Shades, x: number, z: number, footH: number, foot: number, col: number, colTop: number) {
+  cyl(c, x, 0, z, foot, footH, foot, s.dark)
+  const shH = Math.min(3, Math.max(0, colTop - footH))
+  if (shH > MIN_SIZE) cyl(c, x, footH, z, Math.max(col * 1.7, foot * 0.55), shH, Math.max(col * 1.7, foot * 0.55), s.metal)
+  const colBot = colTop - shH
+  if (colBot - footH > MIN_SIZE) cyl(c, x, footH + shH, z, col, colBot - footH, col, s.dark)
+}
+
+/**
+ * Round or oval table: a round top with a darker rim under it, and a central pedestal column on a foot
+ * disc, or two pedestals on a long oval. All parts are cylinders.
+ */
 function roundTable(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const t = 3.5, ft = 2.5
-  cyl(c, 0, H - t, 0, W, t, D, s.base)
   const long = Math.max(W, D), short = Math.min(W, D)
+  const t = Math.min(H * 0.3, clamp(H * 0.05, 2, 4.5)) // top thickness
+  const topY = H - t
+  cyl(c, 0, topY, 0, W, t, D, s.base)
+  // A smaller disc just under the top reads as the edge of the top.
+  const rimT = Math.min(topY, Math.max(0, clamp(t * 0.6, 1, 3)))
+  if (rimT > 0) cyl(c, 0, topY - rimT, 0, W * 0.86, rimT, D * 0.86, s.dark)
+  const footH = Math.min(topY, Math.max(0, clamp(H * 0.06, 1.5, 4)))
+  const colTop = Math.max(footH, topY - rimT)
+  const col = Math.min(short * 0.3, clamp(short * 0.12, 3.5, 11))
   if (long > 1.35 * short) {
-    // Oval: two pedestals along the long axis, each with a round foot disc.
+    // Oval: two pedestals along the long axis.
     const alongX = W >= D
-    const off = long * 0.24
-    const col = Math.max(4, short * 0.12), foot = short * 0.5
+    const off = Math.max(0, (long - short) * 0.4)
+    const foot = Math.max(col, Math.min(short * 0.5, long * 0.3))
     for (const k of [-1, 1]) {
-      const px = alongX ? k * off : 0, pz = alongX ? 0 : k * off
-      cyl(c, px, ft, pz, col, H - t - ft, col, s.dark)
-      cyl(c, px, 0, pz, foot, ft, foot, s.dark)
+      pedestalColumn(c, s, alongX ? k * off : 0, alongX ? 0 : k * off, footH, foot, col, colTop)
     }
     return
   }
-  cyl(c, 0, ft, 0, Math.max(4, W * 0.12), H - t - ft, Math.max(4, D * 0.12), s.dark)
-  cyl(c, 0, 0, 0, W * 0.5, ft, D * 0.5, s.dark)
+  // A metal collar just under the top, then the column on its foot disc.
+  const collarH = Math.min(2, Math.max(0, colTop - footH))
+  if (collarH > 0) cyl(c, 0, colTop - collarH, 0, col * 1.35, collarH, col * 1.35, s.metal)
+  pedestalColumn(c, s, 0, 0, footH, Math.max(col, short * 0.45), col, colTop - collarH)
 }
 
+/** Free gap in front of the front panels of a cabinet, where the handles stand, cm. */
+function frontGap(c: Ctx) {
+  return Math.min(1.6, Math.max(0.6, c.D * 0.04))
+}
+
+/**
+ * A metal bar handle standing in the free gap `gap` in front of a panel face at `zFace`.
+ * `x` and `y0` are the centre on x and the bottom, `len` the length of the bar, `vertical` its axis.
+ */
+function barHandle(c: Ctx, s: Shades, x: number, y0: number, zFace: number, gap: number, len: number, vertical = false) {
+  const t = Math.max(MIN_SIZE, Math.min(gap, 1.3)) // bar section
+  const d = Math.max(MIN_SIZE, gap * 0.9) // how far the bar stands off the faces
+  const l = Math.max(MIN_SIZE, len)
+  box(c, x, y0, zFace - gap / 2, vertical ? t : l, vertical ? l : t, d, s.metal)
+}
+
+/**
+ * Bedside cabinet / printer stand: a recessed plinth, the carcass, a top slab, and 3 drawer fronts with
+ * metal bar handles. The front is -z.
+ */
 function pedestal(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const t = 3
-  span(c, -W / 2 + 2, W / 2 - 2, 0, H - t, -D / 2 + FR, D / 2 - 2, s.base)
+  const gap = frontGap(c)
+  const t = Math.min(H * 0.25, clamp(H * 0.07, 1.5, 4)) // top slab
+  const ph = Math.min(H * 0.3, clamp(H * 0.06, 1.5, 8)) // plinth
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  // Recessed plinth, carcass, top slab.
+  box(c, 0, 0, (zFace + D / 2) / 2, Math.max(MIN_SIZE, W - 4), ph, Math.max(MIN_SIZE, D / 2 - zFace), s.dark)
+  span(c, -W / 2, W / 2, ph, Math.max(ph, H - t), zFace, D / 2, s.base)
   box(c, 0, H - t, 0, W, t, D, s.light)
-  box(c, 0, (H - t) * 0.45, -D / 2 + FR / 2, W - 8, (H - t) * 0.4, FR, s.dark)
+  // 3 drawer fronts with a reveal line between them, each with a bar handle near its top edge.
+  const y0 = ph + 1, y1 = Math.max(y0, H - t - 1)
+  const dh = (y1 - y0) / 3
+  const fw = Math.max(MIN_SIZE, W - 4)
+  for (let i = 0; i < 3; i++) {
+    const a = y0 + i * dh + 0.4, b = y0 + (i + 1) * dh - 0.4
+    if (b - a <= MIN_SIZE) continue
+    box(c, 0, a, zFace - FR / 2, fw, b - a, FR, s.light)
+    barHandle(c, s, 0, a + (b - a) * 0.62, zFace - FR, gap, Math.min(fw * 0.5, 18))
+  }
 }
 
+/**
+ * Wardrobe / shoe cabinet: a recessed plinth, the carcass, 2 doors with a reveal line between them and at
+ * the sides, long vertical bar handles next to the centre gap, and a top slab. The front is -z.
+ */
 function tallStorage(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const ph = Math.min(8, H * 0.06)
-  box(c, 0, 0, FR / 2 + 1.5, W - 6, ph, D - FR - 3, s.dark)
-  span(c, -W / 2, W / 2, ph, H, -D / 2 + FR, D / 2, s.base)
-  const dh = H - ph - 3
-  span(c, -W / 2 + 1.5, -0.5, ph + 1.5, ph + 1.5 + dh, -D / 2, -D / 2 + FR, s.light)
-  span(c, 0.5, W / 2 - 1.5, ph + 1.5, ph + 1.5 + dh, -D / 2, -D / 2 + FR, s.light)
+  const gap = frontGap(c)
+  const ph = Math.min(H * 0.2, clamp(H * 0.04, 2, 8)) // plinth
+  const cornice = Math.min(H * 0.15, clamp(H * 0.02, 1.5, 4)) // top slab
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  box(c, 0, 0, (zFace + D / 2) / 2, Math.max(MIN_SIZE, W - 6), ph, Math.max(MIN_SIZE, D / 2 - zFace), s.dark)
+  span(c, -W / 2, W / 2, ph, Math.max(ph, H - cornice), zFace, D / 2, s.base)
+  box(c, 0, H - cornice, 0, W, cornice, D, s.light)
+  // Two doors, from the plinth up to the top slab, with a reveal line at each side and in the middle.
+  const dGap = Math.min(1.2, W * 0.015)
+  const dw = Math.max(MIN_SIZE, (W - 3 * dGap) / 2)
+  const y0 = ph + 0.5, y1 = Math.max(y0, H - cornice - 0.5)
+  const dh = Math.max(MIN_SIZE, y1 - y0)
+  for (let i = 0; i < 2; i++) {
+    box(c, -W / 2 + dGap + i * (dw + dGap) + dw / 2, y0, zFace - FR / 2, dw, dh, FR, s.light)
+  }
+  // Two long vertical bar handles, one each side of the centre reveal line.
+  const hl = Math.min(dh * 0.4, 40)
+  const hy = y0 + dh * 0.58
+  for (const sx of [-1, 1]) barHandle(c, s, sx * (dGap + 2.2), Math.min(hy, y1 - hl), zFace - FR, gap, hl, true)
 }
 
+/**
+ * Bookshelf: 2 side panels, a top panel, a back panel, a bottom board, shelves spaced by the height, and
+ * blocks of books in varied shades standing on the boards. The front is -z.
+ */
 function bookshelf(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  box(c, 0, 0, FR / 2, W, H, D - FR, s.dark)
-  const n = H >= 140 ? 4 : 3
-  for (let i = 1; i <= n; i++) box(c, 0, (H * i) / (n + 1) - 1.5, -D / 2 + FR / 2, W - 6, 3, FR, s.light)
+  const side = Math.min(W * 0.15, clamp(W * 0.03, 1, 3)) // side panel thickness
+  const board = Math.min(H * 0.05, clamp(H * 0.015, 1, 3)) // board thickness
+  const back = Math.min(D * 0.2, clamp(D * 0.05, 0.6, 1.6)) // back panel thickness
+  const x0 = -W / 2 + side, x1 = W / 2 - side
+  const zf = -D / 2, zb = Math.max(zf + 1, D / 2 - back) // inner back plane
+  // Side panels, top panel and back panel.
+  span(c, -W / 2, -W / 2 + side, 0, H, zf, D / 2, s.base)
+  span(c, W / 2 - side, W / 2, 0, H, zf, D / 2, s.base)
+  span(c, -W / 2, W / 2, Math.max(0, H - board), H, zf, D / 2, s.light)
+  span(c, x0, x1, 0, H, Math.max(zf, zb), D / 2, s.dark)
+  // Bottom board, then the shelves evenly spaced between it and the top panel.
+  span(c, x0, x1, 0, board, zf, zb, s.light)
+  const levels = clamp(Math.round(H / 34), 2, 6) // open spaces between the boards
+  const space = Math.max(MIN_SIZE, (Math.max(board, H - board) - board) / levels)
+  for (let i = 1; i < levels; i++) span(c, x0, x1, board + i * space - board, board + i * space, zf, zb, s.light)
+  // Book blocks on the boards: 2 per space, in varied shades, with a gap above each one.
+  const shades = [s.dark, s.base, s.deep, s.metal]
+  const bw = Math.max(MIN_SIZE, (x1 - x0) * 0.38)
+  const bd = Math.max(MIN_SIZE, (zb - zf) * 0.7)
+  const bz = Math.max(zf + bd / 2, zf + bd * 0.6)
+  for (let i = 1; i <= levels; i++) {
+    const y = board + (i - 1) * space
+    const bh = Math.max(MIN_SIZE, Math.min(space * 0.82 - board, clamp(space * 0.7, 6, 26)))
+    for (const k of [-1, 1]) {
+      box(c, (x0 + x1) / 2 + k * bw * 0.56, y, bz, bw, bh, bd, shades[(i + (k > 0 ? 1 : 0)) % shades.length])
+    }
+  }
 }
 
-/** Low cabinet body of height `hs` (drawer fronts or door fronts). */
+/**
+ * Sideboard body of height `hs`: 4 short legs, the carcass, a top slab, and front panels (doors across a
+ * wide unit, stacked drawers on a narrow one) with metal bar handles. The front is -z.
+ */
 function lowStorageBody(c: Ctx, s: Shades, hs: number) {
   const { W, D } = c
-  const ph = Math.min(6, hs * 0.08)
-  box(c, 0, 0, FR / 2 + 1.5, W - 6, ph, D - FR - 3, s.dark)
-  span(c, -W / 2, W / 2, ph, hs, -D / 2 + FR, D / 2, s.base)
-  const bh = hs - ph
+  const gap = frontGap(c)
+  const legH = Math.min(hs * 0.35, clamp(hs * 0.1, 2, 10)) // short legs
+  const legT = Math.min(W * 0.1, clamp(Math.min(W, D) * 0.06, 2, 5))
+  const topT = Math.min(hs * 0.25, clamp(hs * 0.045, 1.5, 4)) // top slab
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  const bodyTop = Math.max(legH + MIN_SIZE, hs - topT)
+  // 4 short legs, the carcass and the top slab.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(c, sx * (W / 2 - legT / 2 - 0.8), 0, sz * (D / 2 - legT / 2 - 0.8), legT, legH, legT, s.dark)
+  }
+  span(c, -W / 2, W / 2, legH, bodyTop, zFace, D / 2, s.base)
+  box(c, 0, bodyTop, 0, W, topT, D, s.light)
+  const y0 = legH + 1, y1 = Math.max(y0, bodyTop - 1)
+  const fw = Math.max(MIN_SIZE, W - 4)
   if (W < 100) {
-    const n = bh >= 60 ? 4 : 3, h = bh / n
-    for (let i = 0; i < n; i++) span(c, -W / 2 + 2, W / 2 - 2, ph + i * h + 1, ph + (i + 1) * h - 1, -D / 2, -D / 2 + FR, s.light)
+    // Narrow unit: 3 or 4 stacked drawer fronts, each with a bar handle near its top edge.
+    const n = y1 - y0 >= 55 ? 4 : 3
+    const dh = (y1 - y0) / n
+    for (let i = 0; i < n; i++) {
+      const a = y0 + i * dh + 0.4, b = y0 + (i + 1) * dh - 0.4
+      if (b - a <= MIN_SIZE) continue
+      box(c, 0, a, zFace - FR / 2, fw, b - a, FR, s.light)
+      barHandle(c, s, 0, a + (b - a) * 0.62, zFace - FR, gap, Math.min(fw * 0.5, 18))
+    }
   } else {
-    const n = W >= 150 ? 4 : 3, w = W / n
-    for (let i = 0; i < n; i++) span(c, -W / 2 + i * w + 1.5, -W / 2 + (i + 1) * w - 1.5, ph + 2, hs - 2, -D / 2, -D / 2 + FR, s.light)
+    // Wide unit: 3 to 5 door fronts with a reveal line, each with a bar handle at its top inner corner.
+    const n = clamp(Math.round(W / 55), 2, 5)
+    const dw = Math.max(MIN_SIZE, W / n)
+    const dh = Math.max(MIN_SIZE, y1 - y0)
+    for (let i = 0; i < n; i++) {
+      const x0 = -W / 2 + i * dw
+      box(c, x0 + dw / 2, y0, zFace - FR / 2, Math.max(MIN_SIZE, dw - 1.2), dh, FR, s.light)
+      const hl = Math.min(dw * 0.5, 20)
+      barHandle(c, s, x0 + dw / 2 + (i % 2 === 0 ? dw * 0.22 : -dw * 0.22), y1 - 5, zFace - FR, gap, hl)
+    }
   }
 }
 
@@ -516,25 +861,54 @@ function lowStorage(c: Ctx, s: Shades) {
   lowStorageBody(c, s, c.H)
 }
 
-/** TV unit: a low cabinet with a flat-screen TV standing on top. */
+/**
+ * TV unit: 4 short legs, a carcass with an open shelf compartment in the middle (a dark cavity with a shelf
+ * board) and a drawer front with a bar handle on each side, a top slab, and a flat-screen TV standing on top.
+ * The front is -z.
+ */
 function tvUnit(c: Ctx, s: Shades) {
   const { W, D, H } = c
   // Cabinet height: a real stand is about 50 cm; a short item gives the cabinet a bit less than half.
   const sh = H >= 80 ? Math.min(50, H * 0.42) : H * 0.45
-  lowStorageBody(c, s, sh)
-  const gap = 8 // foot + neck under the panel
-  const ph = Math.min(H - sh - gap, (W * 0.9) * 9 / 16)
+  const gap = frontGap(c)
+  const legH = Math.min(sh * 0.3, clamp(sh * 0.1, 2, 8)) // short legs
+  const legT = Math.min(W * 0.06, clamp(Math.min(W, D) * 0.06, 2, 5))
+  const topT = Math.min(sh * 0.25, clamp(sh * 0.05, 1.5, 4)) // top slab
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  const bodyTop = Math.max(legH + MIN_SIZE, sh - topT)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    box(c, sx * (W / 2 - legT / 2 - 0.8), 0, sz * (D / 2 - legT / 2 - 0.8), legT, legH, legT, s.dark)
+  }
+  span(c, -W / 2, W / 2, legH, bodyTop, zFace, D / 2, s.base)
+  box(c, 0, bodyTop, 0, W, topT, D, s.light)
+  // Open shelf compartment in the middle: a dark cavity, slightly behind the drawer fronts, with a shelf.
+  const cw = Math.min(W * 0.55, Math.max(MIN_SIZE, clamp(W * 0.34, 20, 90)))
+  const cavD = Math.max(MIN_SIZE, Math.min(D * 0.75, D - 2))
+  const cavY0 = legH + 1, cavY1 = Math.max(cavY0, bodyTop - 1)
+  if (cavY1 - cavY0 > MIN_SIZE) {
+    span(c, -cw / 2, cw / 2, cavY0, cavY1, zFace - 0.4, zFace - 0.4 + cavD, s.deep)
+    const midY = cavY0 + (cavY1 - cavY0) * 0.5
+    box(c, 0, midY, zFace - 0.2 + cavD / 2, Math.max(MIN_SIZE, cw - 2), Math.min(2, (cavY1 - cavY0) * 0.2), cavD * 0.9, s.light)
+  }
+  // 2 drawer fronts, one on each side of the open shelf, each with a bar handle near its top edge.
+  const fw = Math.max(MIN_SIZE, (W - cw) / 2 - 3)
+  const fh = Math.max(MIN_SIZE, bodyTop - legH - 3)
+  for (const sx of [-1, 1]) {
+    const x = sx * (cw / 2 + 1.5 + fw / 2)
+    box(c, x, legH + 1.5, zFace - FR / 2, fw, fh, FR, s.light)
+    barHandle(c, s, x, legH + 1.5 + fh * 0.6, zFace - FR, gap, Math.min(fw * 0.6, 24))
+  }
+  // A flat-screen TV on the cabinet top: foot plate, neck, panel and the screen face.
+  const tvGap = Math.min(8, H * 0.07) // foot + neck under the panel
+  const ph = Math.min(H - sh - tvGap, ((W * 0.9) * 9) / 16)
   if (ph < 10) return
-  const tw = ph * 16 / 9
+  const tw = ph * (16 / 9)
   const frame = shade(s.base, 0.18)
   const screen = shade(s.base, 0.08)
-  const y0 = sh + gap
-  // Foot plate on the cabinet top, and a neck up to the panel.
+  const y0 = sh + tvGap
   box(c, 0, sh, 0, Math.min(tw * 0.35, 40), 1.5, Math.min(D * 0.5, 22), frame)
-  box(c, 0, sh + 1.5, 0, 6, gap - 1.5 + 2, 3, frame)
-  // Panel (bezel), 4 cm deep, centred in depth.
+  box(c, 0, sh + 1.5, 0, 6, tvGap - 1.5 + 2, 3, frame)
   box(c, 0, y0, 0, tw, ph, 4, frame)
-  // Screen face on the front (-z) side of the panel.
   box(c, 0, y0 + 1, -2.2, tw - 2, ph - 2, 0.4, screen)
 }
 
@@ -547,8 +921,41 @@ function counterBody(c: Ctx, s: Shades, hc: number) {
   box(c, 0, hc - wt, 0, W, wt, D, s.light)
 }
 
+/**
+ * Kitchen base unit at the item height: the shared carcass with its 4 cm worktop, then door fronts with a
+ * reveal line and metal bar handles (3 stacked drawers on a narrow unit). The front is -z.
+ */
 function counter(c: Ctx, s: Shades) {
-  counterBody(c, s, c.H)
+  const { W, D, H } = c
+  counterBody(c, s, H)
+  // The front zone of the carcass is the free strip in front of it: 1.2 cm of panel and a handle gap.
+  const gap = Math.min(FR * 0.5, Math.max(0.3, D * 0.01))
+  const pT = Math.max(MIN_SIZE, FR - gap) // door or drawer panel thickness
+  const zPanel = -D / 2 + gap // front face of a panel
+  const wt = 4, ph = Math.min(8, H * 0.1)
+  const y0 = ph + 0.5, y1 = Math.max(y0, H - wt - 0.5)
+  if (y1 - y0 <= MIN_SIZE) return
+  const fw = Math.max(MIN_SIZE, W - 3)
+  if (W < 100) {
+    // Narrow unit: 3 stacked drawer fronts, each with a bar handle near its top edge.
+    const dh = (y1 - y0) / 3
+    for (let i = 0; i < 3; i++) {
+      const a = y0 + i * dh + 0.3, b = y0 + (i + 1) * dh - 0.3
+      if (b - a <= MIN_SIZE) continue
+      box(c, 0, a, zPanel + pT / 2, fw, b - a, pT, s.light)
+      barHandle(c, s, 0, a + (b - a) * 0.62, zPanel, gap, Math.min(fw * 0.5, 18))
+    }
+    return
+  }
+  // Wide unit: one door front per 60 cm module, each with a horizontal bar handle near its top edge.
+  const n = clamp(Math.round(W / 60), 2, 5)
+  const dw = Math.max(MIN_SIZE, W / n)
+  const dh = Math.max(MIN_SIZE, y1 - y0)
+  for (let i = 0; i < n; i++) {
+    const x0 = -W / 2 + i * dw
+    box(c, x0 + dw / 2, y0, zPanel + pT / 2, Math.max(MIN_SIZE, dw - 1.2), dh, pT, s.light)
+    barHandle(c, s, x0 + dw / 2, y1 - 5.5, zPanel, gap, Math.min(dw * 0.5, 20))
+  }
 }
 
 function sink(c: Ctx, s: Shades) {
@@ -592,13 +999,51 @@ function sink(c: Ctx, s: Shades) {
   box(c, 3.2, H + 6, tz, 4.5, 1.2, 1.5, s.metal, { overTop: 30 })
 }
 
+/**
+ * Free-standing cooker: a recessed plinth, the body with a 4 cm worktop at counter height, a hob with 4
+ * burner rings and their pan supports, a control strip with 4 knobs, and an oven door with a glass window
+ * and a bar handle. The front is -z.
+ */
 function cooker(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  span(c, -W / 2, W / 2, 0, H - 2, -D / 2 + FR, D / 2, s.base)
-  box(c, 0, H * 0.18, -D / 2 + FR / 2, W - 8, H * 0.5, FR, s.dark)
-  box(c, 0, H - 2, 0, W, 2, D, s.dark)
-  const bd = Math.min(W, D) * 0.26
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl(c, sx * W * 0.22, H, sz * D * 0.22, bd, 1, bd, s.metal, { overTop: 2 })
+  const gap = frontGap(c)
+  // A built-in unit at counter height gets a 4 cm worktop, so its top is level with the counter.
+  const bodyH = H >= 88 ? H - 4 : H
+  const zFace = -D / 2 + gap + FR // plain front plane of the body
+  const ph = Math.min(bodyH * 0.2, clamp(bodyH * 0.06, 1, 6)) // plinth
+  box(c, 0, 0, (zFace + 1 + D / 2) / 2, Math.max(MIN_SIZE, W - 4), ph, Math.max(MIN_SIZE, D / 2 - zFace - 1), s.dark)
+  span(c, -W / 2, W / 2, ph, bodyH, zFace, D / 2, s.base)
+  // Hob: the 4 cm worktop, or a thin hob plate on a lower unit.
+  if (H >= 88) box(c, 0, H - 4, 0, W, 4, D, s.light)
+  else if (bodyH > 2) box(c, 0, bodyH - 2, 0, W, 2, D, s.dark)
+  // 4 burner rings on the hob, each in a pan support of 2 crossed metal bars.
+  const ring = Math.min(W, D) * 0.2
+  const bar = Math.max(MIN_SIZE, ring * 0.14)
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const bx = sx * W * 0.23, bz = sz * D * 0.23
+    cyl(c, bx, H, bz, ring, 1.2, ring, s.metal, { overTop: 2 })
+    box(c, bx, H + 1.2, bz, ring * 1.7, 0.6, bar, s.metal, { overTop: 2 })
+    box(c, bx, H + 1.2, bz, bar, 0.6, ring * 1.7, s.metal, { overTop: 2 })
+  }
+  // Control strip with 4 knobs, above the oven door.
+  const stripH = Math.max(2, Math.min(bodyH * 0.1, 9))
+  const stripY1 = Math.max(ph + 2, bodyH - 1.5), stripY0 = Math.max(ph + 1, stripY1 - stripH)
+  span(c, -W / 2 + 0.5, W / 2 - 0.5, stripY0, stripY1, zFace - FR, zFace, s.dark)
+  const kd = Math.max(MIN_SIZE, Math.min(stripH * 0.75, 4.5))
+  const kT = Math.max(MIN_SIZE, gap * 0.8)
+  for (let i = 0; i < 4; i++) {
+    const kx = (i - 1.5) * Math.min(W * 0.2, 11)
+    cyl(c, kx, (stripY0 + stripY1) / 2 - kd / 2, -D / 2 + kT / 2, kd, kT, kd, s.metal, { rotationX: Math.PI / 2 })
+  }
+  // Oven door: a panel with a translucent glass window, and a bar handle above the window.
+  const dY0 = ph + 0.5, dY1 = Math.max(dY0, stripY0 - 0.5)
+  if (dY1 - dY0 > MIN_SIZE) {
+    const dh = dY1 - dY0
+    box(c, 0, dY0, zFace - FR / 2, Math.max(MIN_SIZE, W - 2), dh, FR, s.light)
+    const gw = Math.max(MIN_SIZE, (W - 2) * 0.72), gh = Math.max(MIN_SIZE, dh * 0.5)
+    box(c, 0, dY0 + dh * 0.12, zFace - FR - 0.3, gw, gh, 0.5, GLASS_COLOR, { translucent: true })
+    barHandle(c, s, 0, dY1 - Math.min(5, dh * 0.3), zFace - FR, gap, Math.min(W * 0.8, 46))
+  }
 }
 
 function appliance(c: Ctx, s: Shades) {
@@ -639,42 +1084,141 @@ function drumAppliance(c: Ctx, s: Shades) {
   if (H >= 88) box(c, 0, H - 4, 0, W, 4, D, s.light)
 }
 
+/**
+ * American fridge: a tall carcass, 2 tall doors with a reveal line, long vertical bar handles beside the
+ * centre gap, an ice and water dispenser on one door, and a plinth grille at the bottom. The front is -z.
+ */
 function americanFridge(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  span(c, -W / 2, W / 2, 0, H, -D / 2 + FR, D / 2, s.base)
-  span(c, -W / 2 + 1, -1, 1, H - 1, -D / 2, -D / 2 + FR, s.light)
-  span(c, 1, W / 2 - 1, 1, H - 1, -D / 2, -D / 2 + FR, s.light)
-  box(c, 0, 1, -D / 2 + FR * 0.75, 2, H - 2, FR / 2, s.dark)
+  const gap = frontGap(c)
+  const ph = Math.min(H * 0.08, clamp(H * 0.03, 2, 8)) // plinth
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  span(c, -W / 2, W / 2, 0, H, zFace, D / 2, s.base)
+  // Plinth grille: a dark band across the bottom with 2 metal slats.
+  const gz = zFace - FR / 2
+  box(c, 0, 0, gz, Math.max(MIN_SIZE, W - 3), ph, FR, s.deep)
+  for (let i = 0; i < 2; i++) {
+    box(c, 0, ph * (0.25 + i * 0.4), gz - FR / 2 - 0.15, Math.max(MIN_SIZE, W - 8), Math.max(MIN_SIZE, ph * 0.15), 0.4, s.metal)
+  }
+  // 2 tall doors side by side, with a reveal line at each side and in the middle.
+  const dGap = Math.min(1.5, W * 0.02)
+  const dw = Math.max(MIN_SIZE, (W - 3 * dGap) / 2)
+  const y0 = ph + 0.6, y1 = Math.max(y0, H - 0.8)
+  const dh = Math.max(MIN_SIZE, y1 - y0)
+  for (let i = 0; i < 2; i++) {
+    box(c, -W / 2 + dGap + i * (dw + dGap) + dw / 2, y0, zFace - FR / 2, dw, dh, FR, s.light)
+  }
+  // Long vertical bar handles, one each side of the centre reveal line.
+  const hl = Math.min(dh * 0.5, 90)
+  for (const sx of [-1, 1]) barHandle(c, s, sx * (dGap + 3), y0 + dh * 0.28, zFace - FR, gap, hl, true)
+  // Ice and water dispenser, recessed in the -x door: a dark panel with a metal button above it.
+  const dz = zFace - FR
+  const dwar = Math.max(MIN_SIZE, dw * 0.5), ddis = Math.max(MIN_SIZE, dh * 0.16)
+  const dx = -W / 2 + dGap + dw / 2
+  box(c, dx, y0 + dh * 0.42, dz - 0.35, dwar, ddis, 0.5, s.deep)
+  box(c, dx, y0 + dh * 0.42 + ddis + 0.6, dz - 0.3, dwar * 0.5, Math.max(MIN_SIZE, ddis * 0.16), 0.5, s.metal)
 }
 
+/**
+ * Bathtub: a base, 4 outer apron walls, a dark inner basin with rounded corners, a rim frame on the four
+ * sides, a tap and a drain at the -x end, and an overflow at the +x end. The long side the user steps over
+ * is -z.
+ */
 function bathtub(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const lowH = H * 0.62, rimTop = H - 5, t = 7
-  rbox(c, 0, 0, 0, W, lowH, D, s.base, [Math.min(14, D / 2), Math.min(14, D / 2), Math.min(14, D / 2), Math.min(14, D / 2)])
-  rbox(c, 0, lowH, 0, W - 2 * t, 1.5, D - 2 * t, s.light, [8, 8, 8, 8])
-  box(c, 0, lowH, -(D / 2 - t / 2), W, rimTop - lowH, t, s.base)
-  box(c, 0, lowH, D / 2 - t / 2, W, rimTop - lowH, t, s.base)
-  box(c, -(W / 2 - t / 2), lowH, 0, t, rimTop - lowH, D - 2 * t, s.base)
-  box(c, W / 2 - t / 2, lowH, 0, t, rimTop - lowH, D - 2 * t, s.base)
-  cyl(c, -(W / 2 - t / 2), rimTop, 0, 4.5, 5, 4.5, s.metal)
+  const t = Math.min(D * 0.3, clamp(D * 0.1, 4, 12)) // apron wall thickness
+  const baseH = Math.min(H * 0.6, clamp(H * 0.28, 5, 22)) // base, up to the basin floor
+  const rimT = Math.min(H * 0.3, clamp(H * 0.04, 1, 3)) // rim thickness
+  const wallTop = Math.max(baseH, H - rimT) // top of the apron walls, under the rim
+  const ix0 = -W / 2 + t, ix1 = W / 2 - t, iz0 = -D / 2 + t, iz1 = D / 2 - t
+  // Base and the 4 apron walls.
+  box(c, 0, 0, 0, W, baseH, D, s.dark)
+  span(c, -W / 2, W / 2, baseH, wallTop, -D / 2, -D / 2 + t, s.base)
+  span(c, -W / 2, W / 2, baseH, wallTop, D / 2 - t, D / 2, s.base)
+  if (ix1 > ix0) for (const sx of [-1, 1]) {
+    span(c, sx < 0 ? -W / 2 : W / 2 - t, sx < 0 ? -W / 2 + t : W / 2, baseH, wallTop, iz0, iz1, s.base)
+  }
+  // Inner basin: a deep plate with rounded corners, which reads through the open rim.
+  const iw = Math.max(MIN_SIZE, ix1 - ix0), id = Math.max(MIN_SIZE, iz1 - iz0)
+  const ir = Math.min(Math.min(iw, id), clamp(Math.min(iw, id) * 0.22, 3, 26))
+  if (wallTop > baseH) rbox(c, 0, baseH, 0, iw, Math.min(0.8, wallTop - baseH), id, s.deep, [ir, ir, ir, ir])
+  // Rim frame at the top: a slab on each of the 4 sides.
+  span(c, -W / 2, W / 2, H - rimT, H, -D / 2, iz0, s.light)
+  span(c, -W / 2, W / 2, H - rimT, H, iz1, D / 2, s.light)
+  for (const sx of [-1, 1]) {
+    span(c, sx < 0 ? -W / 2 : ix1, sx < 0 ? ix0 : W / 2, H - rimT, H, iz0, iz1, s.light)
+  }
+  // Tap at the -x end: a riser on the rim with a spout over the basin, all at or below H.
+  const tx = -W / 2 + t * 0.9
+  const riserH = Math.min(H, Math.max(MIN_SIZE, H * 0.35))
+  cyl(c, tx, Math.max(0, H - riserH), 0, 2.6, riserH, 2.6, s.metal)
+  box(c, tx + Math.min(6, iw * 0.12), Math.max(0, H - 2.6), 0, Math.min(12, iw * 0.24), 1.6, 2.4, s.metal)
+  // Drain in the basin floor at the same end, and an overflow slot at the other end.
+  cyl(c, -W / 2 + t + Math.min(10, iw * 0.12), baseH, 0, 5, 0.6, 5, s.metal)
+  box(c, W / 2 - t - 0.3, baseH + (wallTop - baseH) * 0.7, 0, 0.6, 3, Math.min(6, id * 0.3), s.metal)
 }
 
+/**
+ * Shower: a tray with a rim and a drain, 2 translucent glass panels (the +z side and the +x side), and a
+ * metal shower column in the back corner with a mixer, an arm and a head. The user stands at -z / -x.
+ */
 function shower(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const tray = 6, gh = H - tray - 8
-  box(c, 0, 0, 0, W, tray, D, s.light)
-  box(c, 0, tray, D / 2 - 0.5, W, gh, 1, GLASS_COLOR, { translucent: true })
-  box(c, W / 2 - 0.5, tray, -0.5, 1, gh, D - 1, GLASS_COLOR, { translucent: true })
-  cyl(c, W / 2 - 15, H * 0.7, D / 2 - 15, 2.5, H * 0.3 - 2, 2.5, s.metal)
-  cyl(c, W / 2 - 15, H - 2, D / 2 - 15, 10, 2, 10, s.metal)
+  const tray = Math.min(H * 0.4, clamp(H * 0.03, 3, 8)) // tray height
+  const gt = Math.min(1.4, Math.min(W, D) * 0.012 + 0.4) // glass thickness
+  const glassTop = Math.max(tray + MIN_SIZE, H)
+  const m = Math.min(W, D)
+  // Tray: the pan, a slightly raised rim and a drain in the middle.
+  const rim = Math.min(tray * 0.4, 2)
+  box(c, 0, 0, 0, W, Math.max(MIN_SIZE, tray - rim), D, s.light)
+  box(c, 0, Math.max(0, tray - rim), 0, W - 4, rim, D - 4, s.base)
+  cyl(c, 0, Math.max(0, tray - rim * 0.5 - 0.3), 0, m * 0.14, 0.6, m * 0.14, s.metal)
+  // 2 glass panels: the +z back side and the +x side.
+  box(c, 0, tray, D / 2 - gt / 2, W, Math.max(MIN_SIZE, glassTop - tray), gt, GLASS_COLOR, { translucent: true })
+  box(c, W / 2 - gt / 2, tray, -gt / 2, gt, Math.max(MIN_SIZE, glassTop - tray), Math.max(MIN_SIZE, D - gt), GLASS_COLOR, { translucent: true })
+  // Shower column in the +x +z corner, with a mixer and its lever, an arm and a head.
+  const colX = W / 2 - Math.min(m * 0.16, 14)
+  const colZ = D / 2 - Math.min(m * 0.16, 14)
+  const colT = Math.max(1.6, Math.min(m * 0.05, 4))
+  const headY = Math.max(tray, H - Math.max(2, m * 0.02))
+  cyl(c, colX, tray, colZ, colT, Math.max(MIN_SIZE, headY - tray), colT, s.metal)
+  const mixY = tray + (headY - tray) * 0.42
+  box(c, colX - colT * 0.6, mixY, colZ, colT * 2.2, Math.max(2, m * 0.05), colT * 2.2, s.metal)
+  box(c, colX - colT * 2.4, mixY + 1, colZ, Math.max(2, m * 0.08), 1.4, 1.4, s.metal)
+  const armLen = Math.max(MIN_SIZE, Math.min(m * 0.3, 26))
+  box(c, colX - armLen / 2, headY - 3, colZ, armLen, 1.6, 1.6, s.metal)
+  cyl(c, colX - armLen, headY - 2, colZ, Math.max(MIN_SIZE, m * 0.14), 2, Math.max(MIN_SIZE, m * 0.14), s.metal)
 }
 
+/**
+ * Toilet: a pedestal, an oval bowl, a seat ring with a closed lid (seat height about 41 cm), and a cistern
+ * at the back (+z) with its lid and a flush button. The user faces -z.
+ */
 function toilet(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  const cd = D * 0.22, bh = H * 0.45, bz = D - cd + 1
-  box(c, 0, 0, D / 2 - cd / 2, W, H * 0.85, cd, s.light)
-  cyl(c, 0, 0, -D / 2 + bz / 2, W * 0.95, bh, bz, s.base)
-  cyl(c, 0, bh, -D / 2 + bz / 2, W * 0.9, 2.5, bz * 0.92, s.light)
+  const seatY = clamp(H * 0.52, 38, 44) // top of the seat ring, about 41 cm
+  const bowlD = Math.min(D * 0.64, Math.max(MIN_SIZE, D - 6)) // depth of the bowl pan
+  const bowlW = Math.max(MIN_SIZE, Math.min(W * 0.9, W - 1.5))
+  const bowlZ0 = -D / 2 + 1 // front edge of the bowl
+  const bowlZ = bowlZ0 + bowlD / 2
+  // Cistern at the back (+z), from the back edge of the bowl to the back edge of the item.
+  const cistZ0 = bowlZ0 + bowlD
+  const cistD = Math.max(MIN_SIZE, D / 2 - cistZ0)
+  const cistZ = cistZ0 + cistD / 2
+  const cistLid = Math.min(4, Math.max(MIN_SIZE, H * 0.06))
+  const pedTop = Math.max(MIN_SIZE, seatY * 0.4)
+  // Pedestal and the oval bowl.
+  cyl(c, 0, 0, bowlZ, bowlW * 0.45, pedTop, bowlD * 0.5, s.light)
+  cyl(c, 0, pedTop, bowlZ, bowlW, Math.max(MIN_SIZE, seatY - 1.5 - pedTop), bowlD, s.light)
+  // Seat ring and closed lid on top of the bowl.
+  cyl(c, 0, seatY - 1.5, bowlZ, Math.min(W, bowlW * 1.02), 2, Math.min(D, bowlD * 1.02), s.base)
+  cyl(c, 0, seatY + 0.5, bowlZ, bowlW * 0.94, Math.max(MIN_SIZE, Math.min(2, H - seatY - 0.5)), bowlD * 0.94, s.light)
+  // Cistern: body, lid and a ceramic flush button that stands a little above the lid.
+  const cistTop = Math.max(seatY + 4, H - cistLid)
+  box(c, 0, seatY, cistZ, W, Math.max(MIN_SIZE, cistTop - seatY), cistD, s.base)
+  box(c, 0, Math.max(seatY, cistTop), cistZ, W, cistLid, cistD, s.light)
+  const btn = Math.max(MIN_SIZE, Math.min(W * 0.3, 5))
+  cyl(c, 0, Math.max(0, H - 1), cistZ, btn, Math.min(1, H), Math.min(btn, cistD * 0.6), s.metal)
 }
 
 function basin(c: Ctx, s: Shades) {
