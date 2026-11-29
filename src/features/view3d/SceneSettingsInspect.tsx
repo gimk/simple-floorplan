@@ -78,7 +78,7 @@ export function SceneSettingsInspect() {
           <SwitchRow label="Shadows" checked={viewShadows} onChange={(c) => setUi({ viewShadows: c })} />
           <SwitchRow
             label="Ceiling shadow"
-            description="Walk mode: sun only through the windows"
+            description="Sun only through the windows"
             checked={viewCeilingShadow}
             disabled={!viewShadows}
             onChange={(c) => setUi({ viewCeilingShadow: c })}

@@ -317,6 +317,8 @@ type Built = {
   fill: THREE.DirectionalLight
   /** Ceiling slabs over rooms and thresholds; shown only in walk mode. */
   ceilingGroup: THREE.Group
+  /** Shadow-only copy of the ceiling (no colour, no depth), visible in every mode while the switch is on. */
+  ceilingCaster: THREE.Group
   walls: WallEntry[]
   posts: PostEntry[]
   furniture: THREE.Group[]
@@ -419,23 +421,33 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     scene.add(m)
   }
 
-  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts a shadow (the Ceiling
-  // shadow switch, `setCeilingShadow`, can turn it off): three.js
-  // skips invisible meshes in the shadow pass, so the shadow exists only in walk mode, where the sun
-  // then reaches the rooms only through the windows and openings. Lit from below by the hemisphere ground colour; a small emissive keeps it bright
-  // under every backdrop.
+  // Ceiling: hidden until walk mode. Double-sided so it shows from below. Lit from below by the hemisphere
+  // ground colour; a small emissive keeps it bright under every backdrop. It casts no shadow itself.
+  // The shadow comes from `ceilingCaster`: the same slabs, always visible but drawn with no colour and no
+  // depth, so they only cast a shadow. three.js skips invisible meshes in the shadow pass, so this keeps
+  // the ceiling shadow in the orbit view too: the sun reaches the rooms only through the windows and
+  // openings. The Ceiling shadow switch (`setCeilingShadow`) shows or hides the caster.
   const ceilingGroup = new THREE.Group()
   ceilingGroup.visible = false
   const ceilingMat = mat('ceiling', () => new THREE.MeshStandardMaterial({
     color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
   }))
+  const ceilingCaster = new THREE.Group()
+  const casterMat = mat('ceiling-caster', () => new THREE.MeshBasicMaterial({
+    colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
+  }))
   for (const poly of [...data.floors, ...data.thresholds]) {
-    const m = new THREE.Mesh(geo(flatGeometry(poly.vertices, undefined, undefined, ceilingHeightCm)), ceilingMat)
-    m.castShadow = true
+    const g = geo(flatGeometry(poly.vertices, undefined, undefined, ceilingHeightCm))
+    const m = new THREE.Mesh(g, ceilingMat)
+    m.castShadow = false
     m.receiveShadow = false
     ceilingGroup.add(m)
+    const c = new THREE.Mesh(g, casterMat)
+    c.castShadow = true
+    c.receiveShadow = false
+    ceilingCaster.add(c)
   }
-  scene.add(ceilingGroup)
+  scene.add(ceilingGroup, ceilingCaster)
 
   // Walls: a pivot group at the wall start, on the floor. Scaling its y animates the height.
   const walls: WallEntry[] = []
@@ -610,7 +622,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, aimSun, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
+    scene, sun, hemi, fill, aimSun, ceilingGroup, ceilingCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -868,7 +880,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg)
     }
     const setCeilingShadow = (on: boolean) => {
-      for (const m of built.ceilingGroup.children) m.castShadow = on
+      built.ceilingCaster.visible = on
     }
     setCeilingShadow(ceilingShadowRef.current)
     const setShadows = (on: boolean) => {

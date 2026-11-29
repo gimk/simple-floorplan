@@ -55,7 +55,7 @@ type UiData = {
   viewBackdrop: ViewBackdrop
   /** 3D Views mode: draw shadows in the 3D scene. */
   viewShadows: boolean
-  /** 3D Views mode: the ceiling casts its shadow (seen in walk mode only, where the ceiling shows). */
+  /** 3D Views mode: the ceiling casts its shadow, in the orbit view and in walk mode. */
   viewCeilingShadow: boolean
   /** 3D Views mode: hour of the sun (6 to 20, local time). UI state only. */
   viewSunHour: number
