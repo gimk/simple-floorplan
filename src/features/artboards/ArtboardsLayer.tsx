@@ -1,4 +1,4 @@
-// Artboard frames on the SVG canvas, drawn in world cm (docs/simple-floorplan-2.md §2.1).
+// Artboard frames on the SVG canvas, drawn in world cm (documentation/agent-guide.md).
 //
 // Each artboard is a clean Figma-style frame: a subtle 1 px border over the dark canvas,
 // highlighted when it is the active artboard or the selection. A crisp, screen-sized header

@@ -1,4 +1,4 @@
-// Left-panel content of Design mode (docs/simple-floorplan-2.md §6, Phase 4):
+// Left-panel content of Design mode (documentation/agent-guide.md):
 //   - "Custom shape": name, Rect / Circle, width cm, depth cm, colour swatch and Add shape.
 //   - "Presets": the starter furniture list, grouped by category, one click to add an item.
 //   - Custom presets saved by the user (localStorage) are listed first and can be deleted.

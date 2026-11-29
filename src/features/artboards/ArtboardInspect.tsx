@@ -1,4 +1,4 @@
-// Right-panel Inspect card for one artboard (docs/simple-floorplan-2.md §2.6):
+// Right-panel Inspect card for one artboard (documentation/agent-guide.md):
 // name, ceiling height, total area, room list, and the Duplicate / Add / Delete artboard actions.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
 // primitives in src/shell/panel. Sub-headings reuse the panel LABEL style (12 px medium ink-2), one

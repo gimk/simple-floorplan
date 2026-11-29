@@ -59,7 +59,7 @@ export const furnitureSchema = z.object({
   model: z.enum(FURNITURE_MODELS).optional(),
 })
 
-/** Saved 3D camera view of an artboard (docs/3d-and-finishes.md §3). */
+/** Saved 3D camera view of an artboard (documentation/agent-guide.md). */
 export const savedViewSchema = z.object({
   id: z.string().min(1),
   name: z.string(),

@@ -1,5 +1,5 @@
 // Tiny toast store. Mount <ToastHost /> (./ToastHost) once from any layer/panel.
-// Used for destructive-action feedback (docs/plan.md 7.2 #15): "Room deleted · Undo".
+// Used for destructive-action feedback (documentation/agent-guide.md): "Room deleted · Undo".
 import { create } from 'zustand'
 
 export type ToastKind = 'info' | 'success' | 'error'

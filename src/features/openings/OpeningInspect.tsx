@@ -1,4 +1,4 @@
-// Right-panel Inspect card for one selected opening (docs/simple-floorplan-2.md §2.6):
+// Right-panel Inspect card for one selected opening (documentation/agent-guide.md):
 // breadcrumb back to the artboard, the kind (door / window / opening), the style variant, the width
 // in cm, the height and sill in cm (used by the 3D view), the hinge and swing flips (only where the
 // style has them) and Delete.

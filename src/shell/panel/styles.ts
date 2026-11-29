@@ -78,7 +78,7 @@ export const CHIP_IDLE = 'border-t-2 border-t-transparent bg-transparent text-in
 /** Value state colours: grey estimated, green measured, amber mismatch, accent solved. */
 export const MEASURED_TEXT = 'text-success'
 export const MEASURED_FILL = 'fill-success'
-/** A measured value the plan does not fit: amber, with the "~" of the text (docs/measurements-plan.md). */
+/** A measured value the plan does not fit: amber, with the "~" of the text (documentation/agent-guide.md). */
 export const MISMATCH_TEXT = 'text-warning'
 export const MISMATCH_FILL = 'fill-warning'
 export const MISMATCH_HEX = '#9A5B00'

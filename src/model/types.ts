@@ -128,7 +128,7 @@ export type WallViewMode = 'off' | 'cutaway' | 'on'
 /** Camera model of a 3D view. */
 export type ViewProjection = 'perspective' | 'ortho'
 
-/** A saved 3D camera of an artboard (docs/3d-and-finishes.md §3). */
+/** A saved 3D camera of an artboard (documentation/agent-guide.md). */
 export type SavedView = {
   id: string
   name: string

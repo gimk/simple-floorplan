@@ -1,4 +1,4 @@
-// 3D Views mode renderer (docs/3d-and-finishes.md). Draws the SceneData of buildScene with Three.js.
+// 3D Views mode renderer (documentation/agent-guide.md). Draws the SceneData of buildScene with Three.js.
 // Loaded lazily from App.tsx so that 'three' stays out of the 2D entry bundle.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -36,7 +36,7 @@ const AZIMUTH = 0.55
 const MIN_SCALE = 0.001
 const THRESHOLD_Y = 0.05
 const EDGE_OPACITY = 0.16
-// Béton & Verre 3D studio (DESIGN.md, "3D studio"). Ink poche at the cutaway top edge, glass, leaves
+// Béton & Verre 3D studio (documentation/agent-guide.md). Ink poche at the cutaway top edge, glass, leaves
 // and the one signal accent; nothing glows, so the selection material carries no emissive.
 const INK = 0x17191b
 const GLASS = 0xbfd3da

@@ -1,4 +1,4 @@
-// Shared sidebar primitives (docs/sidebar-plan.md §3). Feature panels import from
+// Shared sidebar primitives (documentation/agent-guide.md). Feature panels import from
 // '../shell/panel' (or the right relative path) and must not restyle fields themselves.
 export { PanelSection } from './PanelSection'
 export type { PanelSectionProps } from './PanelSection'

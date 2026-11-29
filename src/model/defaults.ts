@@ -1,5 +1,5 @@
 // Default vertical dimensions (cm) of the model, in one place.
-// The 2D inspectors and the 3D view (docs/3d-and-finishes.md §1) both read them from here, so a
+// The 2D inspectors and the 3D view (documentation/agent-guide.md) both read them from here, so a
 // default is never copied twice. Units: cm. y points down in 2D; heights go up from the floor.
 import type { FurnitureItem, Opening, OpeningKind } from './types'
 

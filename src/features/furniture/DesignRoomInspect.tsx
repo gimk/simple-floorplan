@@ -1,4 +1,4 @@
-// Right-panel Inspect card for one room in Design mode (docs/simple-floorplan-2.md §6, Phase 4):
+// Right-panel Inspect card for one room in Design mode (documentation/agent-guide.md):
 // the name, the measured area, the floor colour of the room, and the furniture that sits in it
 // (front-most first, with the two stack steps). The geometry of the room is read-only here: walls
 // and dimensions belong to Plan mode.

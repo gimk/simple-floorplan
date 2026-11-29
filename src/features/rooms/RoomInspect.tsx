@@ -1,4 +1,4 @@
-// Right-panel Inspect card for the selected room(s) (docs/simple-floorplan-2.md §2.6):
+// Right-panel Inspect card for the selected room(s) (documentation/agent-guide.md):
 //   - one room: breadcrumb back to the artboard, editable name, area + perimeter, the wall list
 //     with one exact-length field per wall, and Delete Room.
 //   - two or more rooms: room count, combined area, Merge Rooms and Delete Selected.

@@ -1,4 +1,4 @@
-// Right-panel Inspect card for one selected wall (docs/simple-floorplan-2.md §2.6):
+// Right-panel Inspect card for one selected wall (documentation/agent-guide.md):
 // back link to the room, "‹ Wall X of N ›" to cycle the walls, the exact length in cm, the wall
 // type, the wall colour (room.wallColors, visual only, the same field Design mode paints), the
 // openings hosted on the wall (click one to select it), Delete Wall, and a collapsed Geometry

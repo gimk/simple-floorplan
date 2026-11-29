@@ -1,5 +1,5 @@
 // Right-panel Inspect card for one selected furniture item in Design mode
-// (docs/simple-floorplan-2.md §6, Phase 4): name, shape, stack order, width × depth, rotation (with
+// (documentation/agent-guide.md): name, shape, stack order, width × depth, rotation (with
 // quick quarter turns), optional height for the future 3D view, colour, Duplicate and Delete.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
 // sidebar primitives in src/shell/panel. Units: cm and degrees.

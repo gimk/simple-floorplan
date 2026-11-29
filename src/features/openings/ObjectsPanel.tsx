@@ -1,4 +1,4 @@
-// Left-panel content of Plan mode (docs/simple-floorplan-2.md §2.4):
+// Left-panel content of Plan mode (documentation/agent-guide.md):
 //   - "Architectural Objects": Door / Window / Opening picker buttons. A click arms the
 //     place-opening tool with that kind; a second click on the active item goes back to Select.
 //   - "Reference Images": the canvas images of the project, one click to select one, plus a

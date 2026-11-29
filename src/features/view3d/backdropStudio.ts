@@ -1,6 +1,6 @@
 // Backdrop values of the 3D Views mode, with no Three.js import: the Views panel and the tests read
 // them without pulling 'three' out of the lazy 3D chunk. backdrops.ts paints the actual scene from
-// these values (DESIGN.md, "3D studio").
+// these values (documentation/agent-guide.md).
 import type { ViewBackdrop } from '../../shell/uiStore'
 
 // Béton & Verre 3D studio: one light concrete cyclorama, no horizon line.
