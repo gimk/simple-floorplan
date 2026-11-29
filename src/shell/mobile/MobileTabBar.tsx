@@ -33,7 +33,7 @@ export function MobileTabBar() {
               const ui = useUi.getState()
               if (ui.mode !== m) ui.set(modeUiPatch(m, ui.selection))
             }}
-            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 text-xs ${
+            className={`flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 text-xs [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-2 ${
               active ? 'border-t-accent bg-ink font-semibold text-paper' : 'border-t-transparent text-ink-2 active:bg-slab-press'
             }`}
           >

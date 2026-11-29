@@ -12,10 +12,10 @@ import { RoomsLayer } from '../../features/rooms/RoomsLayer'
 import { ToastHost } from '../../features/toast/ToastHost'
 import type { View3DHandle } from '../../features/view3d/cameraPresets'
 import { MobileViewsBar } from '../../features/view3d/MobileViewsBar'
-import { artboardBounds, useDoc } from '../../model/store'
+import { artboardBounds, docBounds, useDoc } from '../../model/store'
 import { CanvasGrid } from '../CanvasGrid'
 import { useUi } from '../uiStore'
-import { fitAll, fitBounds } from '../zoom'
+import { fitView } from '../viewMath'
 import { MobileTabBar } from './MobileTabBar'
 import { MobileTopBar } from './MobileTopBar'
 import { PlansList } from './PlansList'
@@ -26,6 +26,17 @@ import { isEmptyPlan } from './plans'
 const View3D = lazy(() => import('../../features/view3d/View3D'))
 
 const noop = () => {}
+/** Margin around the plan when it is fitted, in px. Small: a phone canvas has no spare width. */
+const FIT_PAD_PX = 16
+
+type FitBox = { minX: number; minY: number; maxX: number; maxY: number }
+/** Fit the phone canvas to a world box (cm) with a thin margin. Does nothing if the canvas is not mounted. */
+function fitCanvas(b: FitBox) {
+  const r = document.querySelector<SVGSVGElement>('svg[data-testid="floorplan-canvas"]')?.getBoundingClientRect()
+  if (!r) return
+  useUi.getState().set({ view: fitView(b, r.width, r.height, FIT_PAD_PX) })
+}
+const fitAll = () => fitCanvas(docBounds(useDoc.getState().doc))
 /** Height of the artboard name row above a frame, in cm (same value as model/store docBounds). */
 const HEADER_CM = 40
 
@@ -64,7 +75,7 @@ export function MobileApp() {
     const a = useDoc.getState().doc.artboards.find((x) => x.id === id)
     if (!a || useUi.getState().mode === 'views') return
     const b = artboardBounds(a)
-    fitBounds({ minX: b.minX, minY: b.minY - HEADER_CM, maxX: b.maxX, maxY: b.maxY })
+    fitCanvas({ minX: b.minX, minY: b.minY - HEADER_CM, maxX: b.maxX, maxY: b.maxY })
   }
 
   return (

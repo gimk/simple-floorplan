@@ -6,6 +6,8 @@ import type { RefObject } from 'react'
 import { Footprints, LogOut } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import { useUi } from '../../shell/uiStore'
+import { useMediaQuery } from '../../shell/useDesktop'
+import { TouchJoystick } from './TouchStick'
 import type { CameraPreset, View3DHandle } from './cameraPresets'
 
 const PRESETS: { preset: CameraPreset; label: string }[] = [
@@ -24,6 +26,7 @@ const BAR_BTN =
 
 export function MobileViewsBar({ handleRef }: { handleRef: RefObject<View3DHandle | null> }) {
   const walkMode = useUi((s) => s.walkMode)
+  const coarsePointer = useMediaQuery('(pointer: coarse)')
   const activeId = useUi((s) => s.activeArtboardId)
   const artboards = useDoc((s) => s.doc.artboards)
   const artboard = artboards.find((a) => a.id === activeId) ?? artboards[0]
@@ -37,11 +40,20 @@ export function MobileViewsBar({ handleRef }: { handleRef: RefObject<View3DHandl
 
   if (walkMode) {
     return (
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center p-2" data-testid="mobile-walk-bar">
-        <button type="button" className={BAR_BTN} data-testid="mobile-walk-exit" onClick={exitWalk}>
-          <LogOut size={18} strokeWidth={1.25} aria-hidden="true" /> Exit walk
-        </button>
-      </div>
+      <>
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center p-2" data-testid="mobile-walk-bar">
+          <button type="button" className={BAR_BTN} data-testid="mobile-walk-exit" onClick={exitWalk}>
+            <LogOut size={18} strokeWidth={1.25} aria-hidden="true" /> Exit walk
+          </button>
+        </div>
+        {coarsePointer && (
+          <p className="glass-hud pointer-events-none absolute inset-x-0 top-14 z-30 mx-auto w-fit max-w-[calc(100%-1rem)] border border-rule! px-2 py-1 text-xs text-ink-2">
+            Stick to walk, drag to look
+          </p>
+        )}
+        {/* Thumb stick: bottom centre of the 3D area (which ends above the tab bar). */}
+        {coarsePointer && <TouchJoystick />}
+      </>
     )
   }
 

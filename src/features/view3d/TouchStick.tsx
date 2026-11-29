@@ -48,7 +48,7 @@ export function TouchJoystick() {
     e.preventDefault()
     pointerId.current = e.pointerId
     setDragging(true)
-    baseRef.current?.setPointerCapture?.(e.pointerId)
+    try { baseRef.current?.setPointerCapture?.(e.pointerId) } catch { /* pointer already gone: the drag still works through the move events */ }
     const rect = baseRef.current?.getBoundingClientRect()
     origin.current = rect
       ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
@@ -69,7 +69,7 @@ export function TouchJoystick() {
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (pointerId.current !== e.pointerId) return
     e.stopPropagation()
-    baseRef.current?.releasePointerCapture?.(e.pointerId)
+    try { baseRef.current?.releasePointerCapture?.(e.pointerId) } catch { /* capture already lost */ }
     release()
   }
 
