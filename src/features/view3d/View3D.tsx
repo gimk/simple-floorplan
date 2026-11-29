@@ -317,8 +317,11 @@ type Built = {
   fill: THREE.DirectionalLight
   /** Ceiling slabs over rooms and thresholds; shown only in walk mode. */
   ceilingGroup: THREE.Group
-  /** Shadow-only copy of the ceiling (no colour, no depth), visible in every mode while the switch is on. */
-  ceilingCaster: THREE.Group
+  /**
+   * Shadow-only copies (no colour, no depth) of the ceiling and of the walls and corner posts at full
+   * height, visible in every mode while the Ceiling shadow switch is on.
+   */
+  shadowCaster: THREE.Group
   walls: WallEntry[]
   posts: PostEntry[]
   furniture: THREE.Group[]
@@ -423,16 +426,17 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
 
   // Ceiling: hidden until walk mode. Double-sided so it shows from below. Lit from below by the hemisphere
   // ground colour; a small emissive keeps it bright under every backdrop. It casts no shadow itself.
-  // The shadow comes from `ceilingCaster`: the same slabs, always visible but drawn with no colour and no
+  // The shadow comes from `shadowCaster`: the same slabs, always visible but drawn with no colour and no
   // depth, so they only cast a shadow. three.js skips invisible meshes in the shadow pass, so this keeps
   // the ceiling shadow in the orbit view too: the sun reaches the rooms only through the windows and
-  // openings. The Ceiling shadow switch (`setCeilingShadow`) shows or hides the caster.
+  // openings. The walls add their own full-height copies below, so a cutaway (lowered) wall does not
+  // let the sun in under the ceiling. The Ceiling shadow switch (`setCeilingShadow`) shows or hides the caster.
   const ceilingGroup = new THREE.Group()
   ceilingGroup.visible = false
   const ceilingMat = mat('ceiling', () => new THREE.MeshStandardMaterial({
     color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
   }))
-  const ceilingCaster = new THREE.Group()
+  const shadowCaster = new THREE.Group()
   const casterMat = mat('ceiling-caster', () => new THREE.MeshBasicMaterial({
     colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide,
   }))
@@ -445,9 +449,9 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     const c = new THREE.Mesh(g, casterMat)
     c.castShadow = true
     c.receiveShadow = false
-    ceilingCaster.add(c)
+    shadowCaster.add(c)
   }
-  scene.add(ceilingGroup, ceilingCaster)
+  scene.add(ceilingGroup, shadowCaster)
 
   // Walls: a pivot group at the wall start, on the floor. Scaling its y animates the height.
   const walls: WallEntry[] = []
@@ -457,6 +461,11 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     const theta = Math.atan2(-dz, dx)
     group.position.set(w.start.x, 0, w.start.z)
     group.rotation.y = theta
+    // Same pivot as the wall, but in the shadow caster: its scale never changes.
+    const wallCaster = new THREE.Group()
+    wallCaster.position.copy(group.position)
+    wallCaster.rotation.y = theta
+    shadowCaster.add(wallCaster)
     const s = w.outwardNormal.x * Math.sin(theta) + w.outwardNormal.z * Math.cos(theta) >= 0 ? 1 : -1
     const [o0, o1] = wallSideOffsets(w)
     const zc = (s * (o0 + o1)) / 2
@@ -531,6 +540,11 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
         mesh.castShadow = true
         mesh.receiveShadow = true
         group.add(mesh)
+        // Full-height shadow copy: never lowered by the cutaway, so the ceiling shadow stays closed.
+        const caster = new THREE.Mesh(g, casterMat)
+        caster.castShadow = true
+        caster.position.copy(mesh.position)
+        wallCaster.add(caster)
         const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g)), edgeMat)
         lines.position.copy(mesh.position)
         group.add(lines)
@@ -584,6 +598,9 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     const mesh = new THREE.Mesh(g, std(DEFAULT_WALL_OUTER_COLOR))
     mesh.castShadow = true
     mesh.receiveShadow = true
+    const caster = new THREE.Mesh(g, casterMat)
+    caster.castShadow = true
+    shadowCaster.add(caster)
     const group = new THREE.Group()
     group.add(mesh)
     group.scale.y = MIN_SCALE
@@ -622,7 +639,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, aimSun, ceilingGroup, ceilingCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
+    scene, sun, hemi, fill, aimSun, ceilingGroup, shadowCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -880,7 +897,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg)
     }
     const setCeilingShadow = (on: boolean) => {
-      built.ceilingCaster.visible = on
+      built.shadowCaster.visible = on
     }
     setCeilingShadow(ceilingShadowRef.current)
     const setShadows = (on: boolean) => {
