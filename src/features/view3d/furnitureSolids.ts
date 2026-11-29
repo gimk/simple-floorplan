@@ -603,15 +603,19 @@ function cooker(c: Ctx, s: Shades) {
 
 function appliance(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  span(c, -W / 2, W / 2, 0, H, -D / 2 + FR, D / 2, s.base)
   if (H >= 140) {
+    span(c, -W / 2, W / 2, 0, H, -D / 2 + FR, D / 2, s.base)
     const sp = H * 0.68
     span(c, -W / 2 + 1, W / 2 - 1, 1, sp - 1, -D / 2, -D / 2 + FR, s.light)
     span(c, -W / 2 + 1, W / 2 - 1, sp + 1, H - 1, -D / 2, -D / 2 + FR, s.light)
     box(c, 0, sp - 1, -D / 2 + FR * 0.75, W - 2, 2, FR / 2, s.dark)
   } else {
-    span(c, -W / 2 + 1, W / 2 - 1, 1, H * 0.84, -D / 2, -D / 2 + FR, s.light)
-    span(c, -W / 2 + 1, W / 2 - 1, H * 0.86, H - 1, -D / 2, -D / 2 + FR, s.dark)
+    // A built-in appliance at counter height gets a 4 cm worktop, so its top is level with the counter.
+    const bodyH = H >= 88 ? H - 4 : H
+    span(c, -W / 2, W / 2, 0, bodyH, -D / 2 + FR, D / 2, s.base)
+    span(c, -W / 2 + 1, W / 2 - 1, 1, bodyH * 0.84, -D / 2, -D / 2 + FR, s.light)
+    span(c, -W / 2 + 1, W / 2 - 1, bodyH * 0.86, bodyH - 1, -D / 2, -D / 2 + FR, s.dark)
+    if (H >= 88) box(c, 0, H - 4, 0, W, 4, D, s.light)
   }
 }
 

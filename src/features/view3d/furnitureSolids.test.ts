@@ -361,6 +361,19 @@ describe('furnitureSolids', () => {
       expect(furnitureArchetype({ name: 'Kitchen Washing Machine', shape: 'rect' }, 90)).toBe('drumAppliance')
     })
 
+    it('dishwasher: a 4 cm worktop puts the appliance top at 90; H = 85 has no full-size top slab', () => {
+      // The Dishwasher preset is 60 x 60 x 90 and uses the appliance model.
+      const dishwasher: FurnitureItem = { ...unit('appliance'), id: 'dishwasher', name: 'Dishwasher', heightCm: 90 }
+      const top90 = furnitureParts(dishwasher, 90, radii).filter(
+        (q) => Math.abs(top(q) - 90) < 0.01 && Math.abs(q.sx - W) < 0.01 && Math.abs(q.sz - D) < 0.01,
+      )
+      expect(top90).toHaveLength(1)
+
+      const low = furnitureParts({ ...dishwasher, heightCm: 85 }, 85, radii)
+      const fullTop85 = low.filter((q) => q.kind === 'box' && Math.abs(q.sx - W) < EPS && Math.abs(q.sz - D) < EPS && Math.abs(top(q) - 85) < EPS)
+      expect(fullTop85).toHaveLength(0)
+    })
+
     it('cooker: the hob top is at H and the burners rise at most 2 cm above it', () => {
       const parts = partsOf('cooker')
       const burners = parts.filter((q) => q.kind === 'cylinder')
