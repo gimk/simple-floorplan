@@ -23,6 +23,7 @@ import {
   forwardDirection,
   stepWalkPose,
   touchLookSensitivity,
+  clampTouchLookScale,
 } from './walkMode'
 import type { WalkInput, WalkPose } from './walkMode'
 
@@ -333,12 +334,28 @@ describe('applyLookDelta', () => {
 describe('touchLookSensitivity', () => {
   const degPerPx = (widthPx: number) => (touchLookSensitivity(widthPx) * 180) / Math.PI
 
-  it('is 0.25 deg per px at the reference width', () => {
+  it('is 100 / 720 deg per px at the reference width', () => {
     expect(degPerPx(TOUCH_REFERENCE_WIDTH_PX)).toBeCloseTo(TOUCH_LOOK_DEG_PER_PX, 12)
-    expect(degPerPx(TOUCH_REFERENCE_WIDTH_PX)).toBeCloseTo(0.25, 12)
+    expect(degPerPx(TOUCH_REFERENCE_WIDTH_PX)).toBeCloseTo(100 / 720, 12)
   })
 
-  it('turns a full width swipe by about 180 degrees on a phone', () => {
+  it('uses the lower defaults', () => {
+    expect(TOUCH_SWIPE_DEG).toBe(100)
+    expect(MAX_TOUCH_LOOK_DEG_PER_PX).toBe(0.35)
+    expect(MIN_TOUCH_LOOK_DEG_PER_PX).toBe(0.08)
+  })
+
+  it('multiplies by the user scale and clamps the scale to 0.4..2', () => {
+    const base = touchLookSensitivity(390)
+    expect(touchLookSensitivity(390, 2)).toBeCloseTo(base * 2, 12)
+    expect(touchLookSensitivity(390, 0.5)).toBeCloseTo(base * 0.5, 12)
+    expect(touchLookSensitivity(390, 100)).toBeCloseTo(base * 2, 12)
+    expect(touchLookSensitivity(390, 0)).toBeCloseTo(base * 0.4, 12)
+    expect(touchLookSensitivity(390, Number.NaN)).toBeCloseTo(base, 12)
+    expect(clampTouchLookScale(1.3)).toBe(1.3)
+  })
+
+  it('turns a full width swipe by about 100 degrees on a phone', () => {
     // 390 px is a common phone width in CSS pixels.
     expect(degPerPx(390) * 390).toBeCloseTo(TOUCH_SWIPE_DEG, 6)
     expect(degPerPx(430) * 430).toBeCloseTo(TOUCH_SWIPE_DEG, 6)

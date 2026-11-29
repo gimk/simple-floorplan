@@ -932,8 +932,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         const dx = e.clientX - last.x, dy = e.clientY - last.y
         last.x = e.clientX
         last.y = e.clientY
-        // Sensitivity follows the view width, so a full width swipe turns about 180 degrees.
-        lookBy(dx, dy, touchLookSensitivity(canvas.clientWidth))
+        // Sensitivity follows the view width, so a full width swipe turns about 100 degrees (times the user scale).
+        lookBy(dx, dy, touchLookSensitivity(canvas.clientWidth, useUi.getState().walkTouchLookScale))
         return
       }
       if (!isDraggingLook) return

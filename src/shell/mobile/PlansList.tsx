@@ -1,6 +1,6 @@
 // Plans list of the phone viewer: plans on this device, cloud plans, sign in / sign out.
 // It only opens plans (hydrate). No new, rename, delete or duplicate.
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Cloud, Loader2, LogIn, LogOut } from 'lucide-react'
 import { toast } from '../../features/toast'
 import { useDoc } from '../../model/store'
@@ -18,13 +18,19 @@ import { markCloudSynced, resumeCloudAutosave } from '../../sync/cloudAutosave'
 import { relativeTime } from '../../sync/relativeTime'
 import { BTN_PRIMARY, INPUT } from '../panel'
 import { useUi } from '../uiStore'
-import { listLocalPlans, type LocalPlan } from './plans'
+import { duplicateSuffixes, listLocalPlans, planCounts, type LocalPlan } from './plans'
 
-const HEAD = 'px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3'
+const HEAD = 'px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-[0.08em] text-ink-2'
 const ROW =
   'flex min-h-14 w-full min-w-0 flex-col justify-center border-b border-rule-hair px-3 py-2 text-left active:bg-slab-press disabled:opacity-50'
 
 type Cloud = { state: 'loading' } | { state: 'ready'; projects: CloudProjectSummary[] } | { state: 'locked' } | { state: 'unavailable' }
+
+/** Full local date and time of an ISO string; empty when unreadable. */
+const fullTime = (iso: string): string => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
 
 /** Reset the UI around a freshly opened plan. */
 const resetUiForNewPlan = () =>
@@ -47,6 +53,10 @@ export function PlansList({ onOpened }: { onOpened?: () => void }) {
       setCloud(err instanceof CloudUnauthorizedError ? { state: 'locked' } : { state: 'unavailable' })
     }
   }, [])
+
+  const localSuffix = useMemo(() => duplicateSuffixes((local ?? []).map((p) => ({ title: p.title || 'Untitled plan', time: p.savedAt }))), [local])
+  const cloudProjects = cloud.state === 'ready' ? cloud.projects : null
+  const cloudSuffix = useMemo(() => duplicateSuffixes((cloudProjects ?? []).map((p) => ({ title: p.title || 'Untitled', time: p.updatedAt }))), [cloudProjects])
 
   useEffect(() => {
     let alive = true
@@ -125,14 +135,17 @@ export function PlansList({ onOpened }: { onOpened?: () => void }) {
         <p className="px-3 py-2 text-sm text-ink-3">No plan saved on this device.</p>
       ) : (
         <ul>
-          {local.map((p) => (
+          {local.map((p, i) => (
             <li key={p.id}>
               <button type="button" disabled={busy} className={ROW} onClick={() => void openLocal(p.id)} aria-current={p.id === docId ? 'true' : undefined}>
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-sm font-medium text-ink">{p.title || 'Untitled plan'}</span>
-                  {p.id === docId && <span className="shrink-0 border border-ink px-1 font-mono text-[11px] uppercase text-ink">Open</span>}
+                  <span className="truncate text-sm font-medium text-ink">{(p.title || 'Untitled plan') + localSuffix[i]}</span>
+                  {p.id === docId && <span className="shrink-0 border border-ink px-1 font-mono text-xs uppercase text-ink">Open</span>}
                 </span>
-                <span className="font-mono text-[11px] text-ink-3">{relativeTime(p.savedAt)}</span>
+                <span className="font-mono text-xs text-ink-3">
+                  {relativeTime(p.savedAt)} · {planCounts(p.floors, p.rooms)}
+                </span>
+                <span className="font-mono text-xs text-ink-3">{fullTime(p.savedAt)}</span>
               </button>
             </li>
           ))}
@@ -178,11 +191,14 @@ export function PlansList({ onOpened }: { onOpened?: () => void }) {
         <p className="px-3 py-2 text-sm text-ink-3">No cloud plan yet.</p>
       ) : (
         <ul>
-          {cloud.projects.map((p) => (
+          {cloud.projects.map((p, i) => (
             <li key={p.id}>
               <button type="button" disabled={busy} className={ROW} onClick={() => void openCloud(p.id)}>
-                <span className="truncate text-sm font-medium text-ink">{p.title || 'Untitled'}</span>
-                <span className="font-mono text-[11px] text-ink-3">{relativeTime(p.updatedAt)}</span>
+                <span className="truncate text-sm font-medium text-ink">{(p.title || 'Untitled') + cloudSuffix[i]}</span>
+                <span className="font-mono text-xs text-ink-3">
+                  {relativeTime(p.updatedAt)}{p.version !== undefined ? ` · v${p.version}` : ''}
+                </span>
+                <span className="font-mono text-xs text-ink-3">{fullTime(p.updatedAt)}</span>
               </button>
             </li>
           ))}

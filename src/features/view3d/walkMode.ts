@@ -24,15 +24,22 @@ export const MOUSE_SENSITIVITY_RAD_PER_PX = 0.0022
 /** Pitch limit, in radians: just short of straight up or straight down. */
 export const MAX_PITCH_RAD = Math.PI / 2 - 0.05
 /** Turn of touch look for a swipe as wide as the view, in degrees. */
-export const TOUCH_SWIPE_DEG = 180
+export const TOUCH_SWIPE_DEG = 100
 /** Width of the view at which a touch swipe turns TOUCH_LOOK_DEG_PER_PX degrees per pixel. */
 export const TOUCH_REFERENCE_WIDTH_PX = 720
-/** Touch look sensitivity at TOUCH_REFERENCE_WIDTH_PX, in degrees of turn per pixel (180 / 720). */
-export const TOUCH_LOOK_DEG_PER_PX = 0.25
+/** Touch look sensitivity at TOUCH_REFERENCE_WIDTH_PX, in degrees of turn per pixel (100 / 720). */
+export const TOUCH_LOOK_DEG_PER_PX = TOUCH_SWIPE_DEG / TOUCH_REFERENCE_WIDTH_PX
 /** Slowest touch look, in degrees per pixel: wide tablet and desktop touch screens. */
-export const MIN_TOUCH_LOOK_DEG_PER_PX = 0.15
+export const MIN_TOUCH_LOOK_DEG_PER_PX = 0.08
 /** Fastest touch look, in degrees per pixel: narrow phone screens. */
-export const MAX_TOUCH_LOOK_DEG_PER_PX = 0.6
+export const MAX_TOUCH_LOOK_DEG_PER_PX = 0.35
+
+/** Lowest user scale of the touch look speed. */
+export const MIN_TOUCH_LOOK_SCALE = 0.4
+/** Highest user scale of the touch look speed. */
+export const MAX_TOUCH_LOOK_SCALE = 2
+/** Touch look speed scale used by default (no change). */
+export const DEFAULT_TOUCH_LOOK_SCALE = 1
 
 /** Where the eye is and where it looks. Angles are in radians. */
 export interface WalkPose {
@@ -192,11 +199,18 @@ export function applyLookDelta(
  * Touch look sensitivity, in radians per pixel, for a view `widthPx` wide.
  * A swipe as wide as the view turns TOUCH_SWIPE_DEG, kept inside the slow / fast limits, so a
  * phone swipe and a tablet swipe feel the same. A width that is not usable gives the reference.
+ * `scale` is the user look speed (0.4 to 2), applied after the limits.
  */
-export function touchLookSensitivity(widthPx: number): number {
+export function touchLookSensitivity(widthPx: number, scale: number = DEFAULT_TOUCH_LOOK_SCALE): number {
   const degPerPx = Number.isFinite(widthPx) && widthPx > 0 ? TOUCH_SWIPE_DEG / widthPx : TOUCH_LOOK_DEG_PER_PX
   const clamped = Math.min(Math.max(degPerPx, MIN_TOUCH_LOOK_DEG_PER_PX), MAX_TOUCH_LOOK_DEG_PER_PX)
-  return (clamped * Math.PI) / 180
+  return (clamped * clampTouchLookScale(scale) * Math.PI) / 180
+}
+
+/** User look speed scale limited to its range; a non-finite value gives 1. */
+export function clampTouchLookScale(scale: number): number {
+  if (!Number.isFinite(scale)) return DEFAULT_TOUCH_LOOK_SCALE
+  return Math.min(Math.max(scale, MIN_TOUCH_LOOK_SCALE), MAX_TOUCH_LOOK_SCALE)
 }
 
 /** Unit forward vector of the YXZ rotation (pitch, yaw, 0). */

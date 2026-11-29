@@ -2,7 +2,33 @@
 import { parseProjectDoc } from '../../model/schema'
 import type { ProjectDoc } from '../../model/types'
 
-export type LocalPlan = { id: string; title: string; savedAt: string }
+export type LocalPlan = { id: string; title: string; savedAt: string; floors: number; rooms: number }
+
+/**
+ * Suffix for entries that share a name: '' when the name is unique, else ' · n' where n counts the
+ * entries of that name from the oldest (1) to the newest. The result has the same order as `entries`.
+ * `time` is an ISO date; a date that cannot be read counts as the oldest.
+ */
+export function duplicateSuffixes(entries: readonly { title: string; time: string }[]): string[] {
+  const stamp = (t: string) => { const n = new Date(t).getTime(); return Number.isNaN(n) ? -Infinity : n }
+  const groups = new Map<string, number[]>()
+  entries.forEach((e, i) => {
+    const key = e.title.trim().toLowerCase()
+    groups.set(key, [...(groups.get(key) ?? []), i])
+  })
+  const out = entries.map(() => '')
+  for (const idx of groups.values()) {
+    if (idx.length < 2) continue
+    const byAge = [...idx].sort((a, b) => stamp(entries[a].time) - stamp(entries[b].time) || a - b)
+    byAge.forEach((entryIndex, n) => { out[entryIndex] = ` · ${n + 1}` })
+  }
+  return out
+}
+
+/** "2 floors · 5 rooms" (singular when 1). */
+export function planCounts(floors: number, rooms: number): string {
+  return `${floors} ${floors === 1 ? 'floor' : 'floors'} · ${rooms} ${rooms === 1 ? 'room' : 'rooms'}`
+}
 
 /** True when the plan has nothing to show: no room, no opening, no furniture, no visible image. */
 export function isEmptyPlan(doc: ProjectDoc): boolean {
@@ -32,7 +58,13 @@ export function listLocalPlans(): Promise<LocalPlan[]> {
         const out: LocalPlan[] = []
         for (const r of rows) {
           const p = parseProjectDoc(r.doc)
-          if (p.ok) out.push({ id: r.id, title: p.doc.title, savedAt: r.savedAt })
+          if (p.ok) out.push({
+            id: r.id,
+            title: p.doc.title,
+            savedAt: r.savedAt,
+            floors: p.doc.artboards.length,
+            rooms: p.doc.artboards.reduce((n, a) => n + a.rooms.length, 0),
+          })
         }
         out.sort((a, b) => b.savedAt.localeCompare(a.savedAt))
         resolve(out)

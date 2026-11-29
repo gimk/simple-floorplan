@@ -63,6 +63,8 @@ type UiData = {
   walkEyeHeightCm: number
   /** Walk mode: vertical field of view of the first-person camera, in degrees. */
   walkFovDeg: number
+  /** Walk mode: user scale of the touch swipe look speed (0.4 to 2, 1 = default). UI state only. */
+  walkTouchLookScale: number
   /** Walk mode: the pointer is captured, so the mouse only looks around and keys move. */
   walkPointerLocked: boolean
   /**
@@ -101,6 +103,7 @@ export const useUi = create<UiState>((set) => ({
   walkMode: false,
   walkEyeHeightCm: 165,
   walkFovDeg: 50,
+  walkTouchLookScale: 1,
   walkPointerLocked: false,
   viewerMode: isMobileViewerNow(),
   set: (patch) => set(patch),

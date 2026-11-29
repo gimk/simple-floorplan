@@ -68,3 +68,46 @@ Checked and fine: touch targets (Plans 48 px, Fit 48, chips 44, Walk 44, Close 4
 - Safe-area insets (notch, home bar) and the iOS address-bar height (`h-dvh`).
 - Landscape with a coarse pointer (viewer query uses `pointer: coarse and max-height: 500px`).
 - Empty state with a really empty plan; floor select with two artboards.
+
+# Round 2
+
+Date: 2026-11-29. Not committed.
+
+## What changed
+- **View settings sheet.** A "View settings" button (SlidersHorizontal, 44 px) shows at the right end of the chips row and next to "Exit walk". It opens a bottom sheet (`MobileViewSettings.tsx`): scrim, handle, close button, max 70 vh, scroll, safe-area padding. It has Walls (Off / Back / On), Backdrop (Studio / Daylight / City), Eye height, Field of view and Look speed. All values are ui store state. The plan document is not written. Nothing is persisted: the ui store does not persist, so no persistence was added.
+- **Touch look.** `TOUCH_SWIPE_DEG` 180 -> 100. Max 0.6 -> 0.35 deg/px. Min 0.15 -> 0.08 deg/px. New ui value `walkTouchLookScale` (default 1, range 0.4 to 2, step 0.1) multiplies touch look in `View3D.tsx` (touch only). `walkMode.test.ts` updated, with new tests for the scale.
+- **F6 Plans list.** Local entries show relative time, floor count, room count and full date and time. Cloud entries show relative time, version and full date and time (the list API has no other field). Equal names get a suffix "· n", oldest = 1 (`duplicateSuffixes` in `plans.ts`, with tests). Local and cloud lists are numbered separately. Server API not changed.
+- **F7 Active chip.** The last tapped saved view is filled (ink) with `aria-pressed=true`. It clears on a pointer down or wheel on the 3D canvas, and on walk start.
+- **F9.** `role="status"` `aria-live="polite"` region says "Walk mode started" / "Walk mode ended".
+- **F10.** Plans section heads are now 12 px, `ink-2`. Small mono labels in the list are 12 px.
+- F8 and F11 not changed.
+
+## Checks
+| Check | Result |
+|---|---|
+| `npx tsc -b` | Pass |
+| `npx vitest run` | Pass (2003 tests) |
+| `npx oxlint` | No new warnings (the remaining ones were there before) |
+
+## Chrome test (390 px iframe, service worker and caches cleared first)
+| Test | Result |
+|---|---|
+| New build runs: settings button exists, 44 x 44 px | Pass |
+| Sheet opens, shows 3 groups, 5 controls; height 434 px of 780 | Pass |
+| Backdrop Daylight / City changes the 3D background | Pass |
+| Walls Off: low walls seen in 3D | Pass |
+| Eye height, FOV, Look speed sliders change value and number field; ranges 40-235, 30-110, 0.4-2 | Pass |
+| Close button closes the sheet | Pass |
+| Walk mode: gear button shows next to Exit walk; FOV changed while walking; sheet closes; Exit works | Pass |
+| Live region text on walk start and stop | Pass |
+| Plans list: 12 px heads, counts, full time, "· n" suffixes | Pass |
+| Active chip: pressed after tap, cleared by canvas pointer down, cleared by walk | Pass |
+| Desktop 1280 px: no mobile shell, no gear button, Walk mode checkbox present | Pass |
+
+The server on port 8788 was stopped.
+
+## Needs a real phone
+- The feel of the new look speed (default 100 deg per width, slider 0.4x to 2x) with a thumb.
+- Eye height and FOV change felt in walk mode (only the sheet values were checked here; the 3D change in walk mode was not seen by eye).
+- Sheet scrolling and slider drag with a finger, and safe-area padding at the home bar.
+- Orbit with a finger clears the active chip (tested with a mouse event only).
