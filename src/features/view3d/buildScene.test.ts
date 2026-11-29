@@ -1402,11 +1402,40 @@ describe('furniture elevationCm and emissive material', () => {
 
   it('produces emissive material options for emissive parts', async () => {
     const { furniturePartMaterialOptions } = await import('./View3D')
-    expect(furniturePartMaterialOptions({ color: '#fff1cc', emissive: true })).toEqual({
+    expect(furniturePartMaterialOptions({ color: '#fff1cc', emissive: true }, 0)).toEqual({
       emissive: '#fff1cc',
       emissiveIntensity: 0.9,
       roughness: 0.4,
     })
-    expect(furniturePartMaterialOptions({ color: '#4b5563' })).toEqual({ roughness: 0.7 })
+    expect(furniturePartMaterialOptions({ color: '#4b5563' }, 0)).toEqual({ roughness: 0.7 })
+  })
+
+  it('pushes later furniture parts in front of coplanar earlier ones', async () => {
+    const { furniturePartMaterialOptions } = await import('./View3D')
+    // The first part gets no offset at all: the exact old options.
+    expect(furniturePartMaterialOptions({ color: '#4b5563' }, 0)).toEqual({ roughness: 0.7 })
+    // A later part grows the offset with its index: -0.3 and -6 at index 3.
+    const at3 = furniturePartMaterialOptions({ color: '#4b5563' }, 3)
+    expect(at3.polygonOffset).toBe(true)
+    expect(at3.polygonOffsetFactor).toBeCloseTo(-0.3, 6)
+    expect(at3.polygonOffsetFactor).toBe(-3 * 0.1)
+    expect(at3.polygonOffsetUnits).toBe(-6)
+    expect(at3.roughness).toBe(0.7)
+    // The offset is capped at rank 40, so a long part list stays in a sane depth range: -4 and -80.
+    const capped = furniturePartMaterialOptions({ color: '#4b5563' }, 100)
+    expect(capped.polygonOffset).toBe(true)
+    expect(capped.polygonOffsetFactor).toBe(-40 * 0.1)
+    expect(capped.polygonOffsetUnits).toBe(-80)
+    // The emissive options survive the offset.
+    expect(furniturePartMaterialOptions({ color: '#fff1cc', emissive: true }, 2)).toEqual({
+      emissive: '#fff1cc',
+      emissiveIntensity: 0.9,
+      roughness: 0.4,
+      polygonOffset: true,
+      polygonOffsetFactor: -2 * 0.1,
+      polygonOffsetUnits: -4,
+    })
+    // A negative index is treated as the first part.
+    expect(furniturePartMaterialOptions({ color: '#4b5563' }, -5)).toEqual({ roughness: 0.7 })
   })
 })

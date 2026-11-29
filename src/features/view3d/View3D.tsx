@@ -267,17 +267,43 @@ function applyWallHeight(part: ClipPart, height: number) {
 }
 type PostEntry = { group: THREE.Group; wallIds: [string, string] }
 
-/** Material options for a solid or glowing furniture part (translucent glass uses `glassMat`). */
+/** Depth rank of a furniture part: its index in the part list, clamped, used for the polygon offset. */
+function furniturePartRank(index: number): number {
+  return Math.min(Math.max(0, index), 40)
+}
+
+/**
+ * Polygon offset of a part rank: overlapping parts of one model can have coplanar faces, so push every later
+ * part (usually a detail on a bigger part) in front, and it wins the depth test instead of flickering.
+ */
+function furniturePartPolygonOffset(rank: number): THREE.MeshStandardMaterialParameters {
+  return rank > 0
+    ? { polygonOffset: true, polygonOffsetFactor: -rank * 0.1, polygonOffsetUnits: -rank * 2 }
+    : {}
+}
+
+/**
+ * Material options for a solid or glowing furniture part (translucent glass uses `glassMat`).
+ * `index` is the part position in the part list: coplanar faces of overlapping parts are pushed apart so that
+ * a later part is drawn in front of an earlier one.
+ */
 export function furniturePartMaterialOptions(
   p: Pick<FurniturePartData, 'color' | 'emissive'>,
+  index: number,
 ): THREE.MeshStandardMaterialParameters {
+  const offset = furniturePartPolygonOffset(furniturePartRank(index))
   return p.emissive
-    ? { emissive: p.color, emissiveIntensity: 0.9, roughness: 0.4 }
-    : { roughness: 0.7 }
+    ? { emissive: p.color, emissiveIntensity: 0.9, roughness: 0.4, ...offset }
+    : { roughness: 0.7, ...offset }
 }
 
 /** One furniture item: its pivot group, its id and the solid parts the selection can repaint. */
-type FurnitureEntry = { id: string; group: THREE.Group; painted: { mesh: THREE.Mesh; mat: THREE.Material }[] }
+type FurnitureEntry = {
+  id: string
+  group: THREE.Group
+  /** The repaintable parts, each with its own material and its depth rank (the clamped part index). */
+  painted: { mesh: THREE.Mesh; mat: THREE.Material; rank: number }[]
+}
 
 type Built = {
   scene: THREE.Scene
@@ -294,6 +320,8 @@ type Built = {
   /** Vermilion materials of the selection (disposed with the scene). */
   selWallMats: THREE.Material[]
   selFurnMat: THREE.Material
+  /** Selection material of a part of depth rank `r`, with the same polygon offset as the part. */
+  selFurnMatFor: (rank: number) => THREE.Material
   dispose: () => void
 }
 
@@ -341,6 +369,16 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   // Vermilion marks the selection, matte: no emissive, no glow, no outline halo.
   const selWallMat = mat('sel-wall', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.95, metalness: 0 }))
   const selFurnMat = mat('sel-furn', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.7, metalness: 0 }))
+  // A selected part keeps the polygon offset of the part it repaints, or it would z-fight again.
+  const selFurnMatFor = (rank: number): THREE.Material => rank === 0
+    ? selFurnMat
+    : mat(`sel-furn|${rank}`, () => {
+      const m = selFurnMat.clone()
+      m.polygonOffset = true
+      m.polygonOffsetFactor = -rank * 0.1
+      m.polygonOffsetUnits = -rank * 2
+      return m
+    })
   const selWallMats = [selWallMat, selWallMat, selWallMat]
   const geometries: THREE.BufferGeometry[] = []
   const geo = <T extends THREE.BufferGeometry>(g: T): T => { geometries.push(g); return g }
@@ -532,22 +570,22 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     group.position.set(f.x, 0, f.z)
     group.rotation.y = f.rotationY
     const painted: FurnitureEntry['painted'] = []
-    for (const p of f.parts) {
+    f.parts.forEach((p, i) => {
       const g = geo(partGeometry(p))
       const partMat = p.translucent
         ? glassMat
-        : std(p.color, furniturePartMaterialOptions(p))
+        : std(p.color, furniturePartMaterialOptions(p, i))
       const mesh = new THREE.Mesh(g, partMat)
       mesh.position.set(p.cx, p.cy, p.cz)
       mesh.castShadow = !p.translucent && !p.emissive
       mesh.receiveShadow = !p.emissive
       group.add(mesh)
-      if (!p.translucent) painted.push({ mesh, mat: partMat })
+      if (!p.translucent) painted.push({ mesh, mat: partMat, rank: furniturePartRank(i) })
       // Blueprint look: an edge outline on every part.
       const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g, 30)), edgeMat)
       lines.position.copy(mesh.position)
       group.add(lines)
-    }
+    })
     group.scale.y = MIN_SCALE
     scene.add(group)
     furniture.push(group)
@@ -555,7 +593,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat,
+    scene, sun, hemi, fill, ceilingGroup, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -815,7 +853,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       }
       for (const f of built.furnitureEntries) {
         const hit = keys.furniture.has(f.id)
-        for (const p of f.painted) p.mesh.material = hit ? built.selFurnMat : p.mat
+        for (const p of f.painted) p.mesh.material = hit ? built.selFurnMatFor(p.rank) : p.mat
       }
     }
     const half = Math.tan((FOV * Math.PI) / 360)
