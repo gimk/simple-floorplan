@@ -57,6 +57,7 @@ const PRECISION_OPTIONS = [
 export function ArtboardInspect({ artboardId, className, readOnly = false }: ArtboardInspectProps) {
   const artboards = useDoc((s) => s.doc.artboards)
   const projectTitle = useDoc((s) => s.doc.title)
+  const projectNorth = useDoc((s) => s.doc.northDeg)
   const activeArtboardId = useUi((s) => s.activeArtboardId)
   const mode = useUi((s) => s.mode)
   const selection = useUi((s) => s.selection)
@@ -107,8 +108,9 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const commitNorth = (value: number | null): boolean | void => {
     if (value == null || !Number.isFinite(value)) return false
     const deg = normalizeDeg(value)
-    if (deg === northDegOf(artboard) && artboard.northDeg !== undefined) return
-    patch((a) => { a.northDeg = deg })
+    if (projectNorth !== undefined && deg === northDegOf({ northDeg: projectNorth })) return
+    // North belongs to the whole project, not to this artboard.
+    useDoc.getState().update((doc) => { doc.northDeg = deg })
   }
 
   /** An emptied field clears the floor level (not set). */
@@ -174,6 +176,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   // Export options: Design mode always shows the furniture; Plan mode only when there is some.
   const exportOptions = {
     projectTitle,
+    northDeg: projectNorth,
     includeFurniture: mode === 'design' || artboard.furniture.length > 0,
     includeWallLabels: true,
   }
@@ -245,11 +248,11 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           />
         </FieldRow>
 
-        <FieldRow label="North" htmlFor={northId} hint="or drag the compass">
+        <FieldRow label="North" htmlFor={northId} hint="all plans; or drag the compass">
           <NumberField
             id={northId}
             ariaLabel="North direction"
-            value={northDegOf(artboard)}
+            value={northDegOf({ northDeg: projectNorth })}
             unit="°"
             disabled={readOnly}
             onCommit={commitNorth}

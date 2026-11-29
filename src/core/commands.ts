@@ -32,8 +32,6 @@ export type ArtboardPatch = {
   ceilingHeightCm?: number
   wallThicknessCm?: number
   precisionCm?: 0.1 | 0.5 | 1
-  /** Degrees clockwise from the top of the plan to north. Any value; stored in [0, 360). */
-  northDeg?: number
   /** Integer floor level: 0 = ground floor, negative = basement. */
   floor?: number
 }
@@ -42,6 +40,7 @@ type OnArtboard = { artboardId?: string }
 
 export type AgentCommand =
   | { type: 'set_title'; title: string }
+  | { type: 'set_north'; northDeg: number }
   | { type: 'add_artboard'; name?: string; xCm?: number; yCm?: number; widthCm?: number; heightCm?: number; ceilingHeightCm?: number; wallThicknessCm?: number }
   | ({ type: 'update_artboard'; patch: ArtboardPatch } & OnArtboard)
   | ({ type: 'duplicate_artboard'; name?: string } & OnArtboard)
@@ -219,6 +218,11 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       d.title = needStr(cmd.title, 'title')
       return { title: d.title }
     }
+    case 'set_north': {
+      if (typeof cmd.northDeg !== 'number' || !Number.isFinite(cmd.northDeg)) return fail('northDeg must be a finite number.')
+      d.northDeg = normalizeDeg(cmd.northDeg)
+      return { northDeg: d.northDeg }
+    }
     case 'add_artboard': {
       const a = createArtboard(cmd.name ?? nextArtboardName(d.artboards), 0, 0)
       if (cmd.xCm !== undefined || cmd.yCm !== undefined) {
@@ -236,13 +240,11 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
     case 'update_artboard': {
       const a = getArtboard(d, cmd.artboardId)
       if (!cmd.patch || typeof cmd.patch !== 'object') return fail('patch is required.')
-      const { northDeg, floor } = cmd.patch
-      if (northDeg !== undefined && !Number.isFinite(northDeg)) return fail('northDeg must be a finite number.')
+      const { floor } = cmd.patch
       if (floor !== undefined && !(Number.isInteger(floor) && floor >= MIN_FLOOR && floor <= MAX_FLOOR)) {
         return fail(`floor must be an integer from ${MIN_FLOOR} to ${MAX_FLOOR}.`)
       }
       Object.assign(a, definedEntries(cmd.patch))
-      if (northDeg !== undefined) a.northDeg = normalizeDeg(northDeg)
       return { artboardId: a.id }
     }
     case 'duplicate_artboard': {

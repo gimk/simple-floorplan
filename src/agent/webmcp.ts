@@ -30,7 +30,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 
 const COMMAND_SCHEMA = {
   type: 'object',
-  description: 'One command. "type" is one of: set_title, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture. Other fields depend on the type (see /llms.txt). Units: cm and degrees.',
+  description: 'One command. "type" is one of: set_title, set_north, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture. Other fields depend on the type (see /llms.txt). Units: cm and degrees.',
   properties: { type: { type: 'string' } },
   required: ['type'],
   additionalProperties: true,

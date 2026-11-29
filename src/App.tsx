@@ -550,6 +550,7 @@ function DesktopApp() {
         e.preventDefault()
         void copyArtboardPng(ab, {
           projectTitle: doc.title,
+          northDeg: doc.northDeg,
           includeFurniture: ui.mode === 'design' || ab.furniture.length > 0,
           includeWallLabels: true,
         }).then(

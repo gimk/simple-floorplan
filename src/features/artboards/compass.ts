@@ -1,7 +1,7 @@
 // Pure compass maths for an artboard: the plan orientation (north) and the floor level of the
 // apartment. No React here, so the canvas, the SVG export and the Worker can share it.
 // Angles are degrees clockwise from the top of the plan (screen up, plan -y), because y points down.
-import type { Artboard } from '../../model/types'
+import type { ProjectDoc } from '../../model/types'
 
 /** Lowest and highest floor level that the UI and the commands accept. */
 export const MIN_FLOOR = -10
@@ -13,8 +13,8 @@ export function normalizeDeg(deg: number): number {
   return r === 360 ? 0 : r
 }
 
-/** Direction of north on the plan: degrees clockwise from the top of the plan. Omitted = 0, north up. */
-export const northDegOf = (a: Pick<Artboard, 'northDeg'>): number => normalizeDeg(a.northDeg ?? 0)
+/** Direction of north on the plans of a project: degrees clockwise from the top of the plan. Omitted = 0, north up. */
+export const northDegOf = (doc: Pick<ProjectDoc, 'northDeg'>): number => normalizeDeg(doc.northDeg ?? 0)
 
 /** Short label of a floor level: 0 = "Ground floor", 3 = "Floor 3", -1 = "Basement 1". */
 export function floorLabel(floor: number): string {

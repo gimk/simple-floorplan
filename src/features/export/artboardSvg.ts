@@ -28,6 +28,8 @@ export type ExportOptions = {
   includeWallLabels?: boolean
   /** Project name shown in the header, above the artboard name. */
   projectTitle?: string
+  /** Project north, degrees clockwise from the top of the plan. The compass is drawn only when it is set. */
+  northDeg?: number
 }
 
 // White paper sheet, ink linework, no selection colour (an export never shows a selection).
@@ -557,13 +559,13 @@ function headerSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, 
   return out
 }
 
-/** Compass in the top-right corner under the header, only when the artboard has a north direction. */
-function compassSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, u: (px: number) => number): string[] {
-  if (a.northDeg === undefined) return []
+/** Compass in the top-right corner under the header, only when the project has a north direction. */
+function compassSvg(northDeg: number | undefined, sheetX: number, sheetW: number, sheetY: number, u: (px: number) => number): string[] {
+  if (northDeg === undefined) return []
   const r = u(14)
   const cx = sheetX + sheetW - u(30)
   const cy = sheetY + HEADER_BAND_CM + u(34)
-  const g = compassGeometry(cx, cy, r, northDegOf(a))
+  const g = compassGeometry(cx, cy, r, northDegOf({ northDeg }))
   return [
     `    <g>`,
     `      <circle cx="${num(cx)}" cy="${num(cy)}" r="${num(r)}" fill="${BG}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
@@ -621,7 +623,7 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
   for (const room of artboard.rooms) body.push(...roomSvg(room, ctx, doorThresholds.get(room.id)))
   if (includeFurniture) for (const f of artboard.furniture) body.push(...furnitureSvg(f, ctx))
   for (const op of artboard.openings) body.push(...openingSvg(op, ctx, openingWall(artboard.rooms, op, ctx.wallThicknessCm)))
-  body.push(...compassSvg(artboard, sheetX, sheetW, sheetY, ctx.u))
+  body.push(...compassSvg(opts.northDeg, sheetX, sheetW, sheetY, ctx.u))
 
   const svg = [
     '<?xml version="1.0" encoding="UTF-8"?>',

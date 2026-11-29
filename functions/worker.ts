@@ -365,7 +365,7 @@ export async function renderProject(env: Env, id: string, request: Request): Pro
   const wanted = new URL(request.url).searchParams.get('artboard')
   const artboard = wanted ? doc.artboards.find((a) => a.id === wanted) : doc.artboards[0]
   if (!artboard) return json({ error: 'Artboard not found' }, 404)
-  return new Response(renderArtboardSvg(artboard).svg, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } })
+  return new Response(renderArtboardSvg(artboard, { northDeg: doc.northDeg }).svg, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8' } })
 }
 
 // ---------------------------------------------------------------------------
@@ -545,7 +545,6 @@ const PROJECT_DOC_DEFS = {
       wallThicknessCm: { type: 'number', minimum: 0, maximum: 50, description: 'Omitted means 10. 0 turns thick walls off.' },
       widthCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame width. Acts as the minimum frame size.' },
       heightCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame height. Acts as the minimum frame size.' },
-      northDeg: { type: 'number', minimum: 0, exclusiveMaximum: 360, description: 'Direction of north, degrees clockwise from the top of the plan. Omitted means 0 (north up).' },
       floor: { type: 'integer', minimum: -10, maximum: 200, description: 'Floor level: 0 = ground floor, negative = basement. Omitted means not set.' },
       rooms: { type: 'array', items: { $ref: '#/$defs/Room' } },
       openings: { type: 'array', items: { $ref: '#/$defs/Opening' } },
@@ -589,6 +588,7 @@ const PROJECT_DOC_BODY = {
       items: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
       description: 'Custom colours the user added, lower-case #rrggbb, oldest first.',
     },
+    northDeg: { type: 'number', minimum: 0, exclusiveMaximum: 360, description: 'Direction of north for every plan, degrees clockwise from the top of the plan. Omitted means 0 (north up).' },
   },
 }
 
@@ -722,7 +722,7 @@ const OPENAPI_SCHEMAS = toComponentRefs({
     required: ['type'],
     description:
       'One command, for example {"type":"add_room_rect","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}. ' +
-      'Types: set_title, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, ' +
+      'Types: set_title, set_north, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, ' +
       'move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, ' +
       'add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture, group_furniture, ungroup_furniture. ' +
       'Most commands take an optional artboardId (default: the first artboard).',

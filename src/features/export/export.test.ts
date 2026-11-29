@@ -85,7 +85,7 @@ describe('renderArtboardSvg', () => {
     const plain = renderArtboardSvg(artboard({ rooms: [rect('r1', 'Living', 0, 0, 400, 300)] })).svg
     expect(plain).not.toContain('>N</text>')
     expect(plain).not.toContain('Floor 3')
-    const set = renderArtboardSvg(artboard({ northDeg: 90, floor: 3, rooms: [rect('r1', 'Living', 0, 0, 400, 300)] })).svg
+    const set = renderArtboardSvg(artboard({ floor: 3, rooms: [rect('r1', 'Living', 0, 0, 400, 300)] }), { northDeg: 90 }).svg
     expect(set).toContain('>N</text>')
     expect(set).toContain('Floor 3 · ')
     expect((set.match(/<polygon /g) ?? []).length).toBeGreaterThanOrEqual(2)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MIN_FURNITURE_CM } from '../features/furniture/geometry'
-import { createDefaultProject } from '../model/schema'
+import { createDefaultProject, parseProjectDoc } from '../model/schema'
 import type { ProjectDoc } from '../model/types'
 import { applyCommand, applyCommands, computeOpeningOnWall, isSelfIntersecting, summarizeProject, validateProject } from './index'
 import type { AgentCommand } from './index'
@@ -344,18 +344,28 @@ describe('applyCommand: title and artboards', () => {
     expect(applyCommand(doc, { type: 'update_artboard', artboardId: 'nope', patch: { name: 'x' } }).ok).toBe(false)
   })
 
-  it('update_artboard sets the north direction and the floor level', () => {
-    const r = ok(createDefaultProject(), { type: 'update_artboard', patch: { northDeg: -30, floor: 3 } })
-    expect(r.doc.artboards[0]).toMatchObject({ northDeg: 330, floor: 3 })
-    const dry = applyCommand(createDefaultProject(), { type: 'update_artboard', patch: { northDeg: 45 } }, { dryRun: true })
+  it('set_north sets one north direction for the whole project', () => {
+    const r = ok(createDefaultProject(), { type: 'set_north', northDeg: -30 })
+    expect(r.doc.northDeg).toBe(330)
+    expect(r.doc.artboards[0]).not.toHaveProperty('northDeg')
+    const dry = applyCommand(createDefaultProject(), { type: 'set_north', northDeg: 45 }, { dryRun: true })
     expect(dry.ok).toBe(true)
+    expect(applyCommand(createDefaultProject(), { type: 'set_north', northDeg: Number.NaN }).ok).toBe(false)
   })
 
-  it('update_artboard rejects a bad floor level and a bad north direction', () => {
+  it('update_artboard sets the floor level of one artboard and rejects a bad one', () => {
     const doc = createDefaultProject()
+    expect(ok(doc, { type: 'update_artboard', patch: { floor: 3 } }).doc.artboards[0].floor).toBe(3)
     expect(applyCommand(doc, { type: 'update_artboard', patch: { floor: 2.5 } }).ok).toBe(false)
     expect(applyCommand(doc, { type: 'update_artboard', patch: { floor: 500 } }).ok).toBe(false)
-    expect(applyCommand(doc, { type: 'update_artboard', patch: { northDeg: Number.NaN } }).ok).toBe(false)
+  })
+
+  it('moves a north saved on an artboard (older files) to the project on load', () => {
+    const old = createDefaultProject() as unknown as { artboards: Record<string, unknown>[] }
+    old.artboards[0].northDeg = 120
+    const p = parseProjectDoc(old)
+    expect(p.ok && p.doc.northDeg).toBe(120)
+    expect(p.ok && p.doc.artboards[0]).not.toHaveProperty('northDeg')
   })
 
   it('duplicate_artboard copies content with new ids and re-points openings', () => {

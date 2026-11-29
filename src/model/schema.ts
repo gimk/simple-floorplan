@@ -80,7 +80,6 @@ export const artboardSchema = z.object({
   wallThicknessCm: num.min(0).max(50).optional(),
   widthCm: num.positive().optional(),
   heightCm: num.positive().optional(),
-  northDeg: num.min(0).lt(360).optional(),
   floor: z.number().int().min(-10).max(200).optional(),
   rooms: z.array(roomSchema),
   openings: z.array(openingSchema),
@@ -111,7 +110,21 @@ export const projectDocSchema = z.object({
   artboards: z.array(artboardSchema).min(1),
   // The project palette. The field must be listed here: a Zod object strips unknown keys.
   customColors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(24).optional(),
+  northDeg: num.min(0).lt(360).optional(),
 })
+
+/**
+ * For one deploy, north was stored on each artboard (`artboard.northDeg`). Move the first such
+ * value to the project, before Zod strips the artboard key. Returns the input when there is
+ * nothing to move; never changes the input.
+ */
+export function liftArtboardNorth(data: unknown): unknown {
+  if (!data || typeof data !== 'object') return data
+  const d = data as { northDeg?: unknown; artboards?: unknown }
+  if (d.northDeg !== undefined || !Array.isArray(d.artboards)) return data
+  const found = d.artboards.find((a) => a && typeof a === 'object' && typeof (a as { northDeg?: unknown }).northDeg === 'number')
+  return found ? { ...d, northDeg: (found as { northDeg: number }).northDeg } : data
+}
 
 export const newId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -130,7 +143,7 @@ export type ParseResult = { ok: true; doc: ProjectDoc } | { ok: false; error: st
 
 /** Validate unknown data as a ProjectDoc. Never throws. */
 export function parseProjectDoc(data: unknown): ParseResult {
-  const r = projectDocSchema.safeParse(data)
+  const r = projectDocSchema.safeParse(liftArtboardNorth(data))
   if (r.success) return { ok: true, doc: r.data as ProjectDoc }
   const i = r.error.issues[0]
   return { ok: false, error: i ? `${i.path.join('.') || 'document'}: ${i.message}` : 'Invalid project file' }

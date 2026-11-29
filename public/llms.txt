@@ -98,7 +98,7 @@ Validation errors return `400 { "error": "invalid_document", "issues": [{ code, 
 - A batch is all or nothing.
 - Success: `{ ok: true, dryRun, version, updatedAt, result }`. `updatedAt` is not set on a dry run, and `version` is the current version.
 - Failure: `400 { ok: false, error, issues? }`. Conflict: `409`.
-- Command types: `set_title`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
+- Command types: `set_title`, `set_north`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
 - Most commands take an optional `artboardId`. The default is the first artboard.
 - Example: `{"command":{"type":"add_room_rect","name":"Kitchen","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}}`
 
@@ -171,8 +171,8 @@ Notes:
 - `precisionCm` is `0.1`, `0.5` or `1`. Default `1`.
 - `ceilingHeightCm` is greater than 0. Default `250` when omitted by the app schema.
 - `wallThicknessCm` (0 to 50) is optional. Omitted means 10. `0` turns thick walls off.
-- `northDeg` (0 to less than 360) is optional: the direction of north, in degrees clockwise from the top of the plan. Omitted means 0 (north up). `update_artboard` accepts any finite value and stores it in [0, 360).
-- `floor` (integer, -10 to 200) is optional: the floor level of the apartment. `0` is the ground floor, a negative value is a basement. Omitted means not set. Example: `{"type":"update_artboard","patch":{"northDeg":30,"floor":3}}`.
+- `northDeg` on the project (0 to less than 360) is optional: the direction of north for every plan, in degrees clockwise from the top of the plan. Omitted means 0 (north up). Set it with `{"type":"set_north","northDeg":30}`; any finite value is stored in [0, 360).
+- `floor` on an artboard (integer, -10 to 200) is optional: the floor level of that plan. `0` is the ground floor, a negative value is a basement. Omitted means not set. Example: `{"type":"update_artboard","patch":{"floor":3}}`.
 - `wallKinds` is optional. It maps edge indices as strings (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`; an edge with no entry is a normal wall. A fence is a low railing (for example a balcony parapet) about 100 cm high.
 - Lengths are in cm. Angles are in degrees.
 

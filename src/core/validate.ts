@@ -2,7 +2,7 @@
 // No React, no store, no DOM. Units: cm.
 import { dist, projectOnSegment } from '../model/geometry'
 import type { Vec } from '../model/geometry'
-import { projectDocSchema } from '../model/schema'
+import { liftArtboardNorth, projectDocSchema } from '../model/schema'
 import type { Artboard, Opening, ProjectDoc, Room } from '../model/types'
 
 export type ValidationIssue = {
@@ -145,7 +145,7 @@ export function semanticIssues(doc: ProjectDoc): ValidationIssue[] {
  * `doc` is set whenever the schema passes (even with semantic errors). Never throws.
  */
 export function validateProject(input: unknown): ValidationResult {
-  const parsed = projectDocSchema.safeParse(input)
+  const parsed = projectDocSchema.safeParse(liftArtboardNorth(input))
   if (!parsed.success) {
     const issues: ValidationIssue[] = parsed.error.issues.map((i) => ({
       code: `schema.${i.code}`,

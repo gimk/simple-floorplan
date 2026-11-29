@@ -563,7 +563,7 @@ const COMPASS_STEP_DEG = 5
 
 /**
  * Compass in the top-right corner inside the frame, screen-constant size: the needle points to
- * north (`a.northDeg`), with the floor level under it when it is set. In Plan mode (not on the
+ * north (the project `northDeg`, the same on every frame), with the artboard floor level under it when it is set. In Plan mode (not on the
  * phone viewer) a drag turns the needle to the pointer, in 5 degree steps: one undo step per drag.
  * It draws under the rooms, so at a far zoom a room near the corner covers it.
  */
@@ -576,7 +576,7 @@ const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { art
   const r = px(14)
   const cx = frame.maxX - px(30)
   const cy = frame.y + px(32)
-  const northDeg = northDegOf(artboard)
+  const northDeg = useDoc((s) => northDegOf(s.doc))
   const g = compassGeometry(cx, cy, r, northDeg)
 
   const turnTo = (clientX: number, clientY: number) => {
@@ -584,8 +584,7 @@ const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { art
     const raw = angleToPoint(cx, cy, w.x, w.y)
     const deg = isFreeSnap(getModifiers()) ? raw : snapDeg(raw, COMPASS_STEP_DEG)
     useDoc.getState().updateSilent((doc) => {
-      const a = doc.artboards.find((x) => x.id === artboard.id)
-      if (a && northDegOf(a) !== deg) a.northDeg = deg
+      if (northDegOf(doc) !== deg) doc.northDeg = deg
     })
   }
 

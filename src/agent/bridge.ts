@@ -183,7 +183,8 @@ export function createAgentBridge(): SfpAgentBridge {
     exportSvg: (artboardId) => {
       const ab = targetArtboard(artboardId)
       if (!ab) return { ok: false, error: artboardId ? `Artboard "${artboardId}" not found.` : 'The project has no artboard.' }
-      const { svg } = renderArtboardSvg(ab, { projectTitle: useDoc.getState().doc.title })
+      const { doc } = useDoc.getState()
+      const { svg } = renderArtboardSvg(ab, { projectTitle: doc.title, northDeg: doc.northDeg })
       return { ok: true, svg, artboardId: ab.id }
     },
     worldToScreen: (xCm, yCm) => {
