@@ -826,7 +826,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.shadowMap.enabled = shadowsRef.current
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    renderer.shadowMap.type = THREE.PCFShadowMap // r187 removed PCFSoftShadowMap; the soft edge comes from shadow.radius
     // Neutral tone mapping: no change to the mid tones of the day look, but the bright spots near a lamp
     // roll off softly instead of burning to flat white.
     renderer.toneMapping = THREE.NeutralToneMapping
