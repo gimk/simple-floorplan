@@ -16,7 +16,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
   wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
-  'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', fridge: 'appliance',
+  'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', 'kitchen-washing-machine': 'drumAppliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
@@ -49,8 +49,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 105 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(105)
+  it('covers all 106 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(106)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -313,11 +313,13 @@ describe('furnitureSolids', () => {
     })
     const partsOf = (model: FurnitureModel) => furnitureParts(unit(model), H, radii)
     const top = (q: FurniturePartData) => q.cy + q.sy / 2
-    /** The highest part that covers at least 80% of the width by depth: the worktop. */
+    /** The highest part that covers at least 80% of the width by depth (or the 4 worktop slabs of a recessed sink). */
     const worktop = (parts: FurniturePartData[]) => {
       const wide = parts.filter((q) => q.sx * q.sz >= 0.8 * W * D)
-      expect(wide.length).toBeGreaterThanOrEqual(1)
-      return wide.reduce((a, b) => (top(b) > top(a) ? b : a))
+      const slabs = parts.filter((q) => q.kind === 'box' && q.sx >= 5 && q.sz >= 5 && q.sy <= 4 + EPS && q.sy >= 1)
+      const candidates = wide.length > 0 && slabs.length === 0 ? wide : slabs.length > 0 ? slabs : wide
+      expect(candidates.length).toBeGreaterThanOrEqual(1)
+      return candidates.reduce((a, b) => (top(b) > top(a) ? b : a))
     }
 
     it('counter, sink and cooker have their worktop surface at H', () => {
@@ -329,21 +331,34 @@ describe('furnitureSolids', () => {
 
     it('sink: the basin is sunk in the worktop and the tap rises above it, near the back', () => {
       const parts = partsOf('sink')
-      // The dark basin plate sits in the worktop: its top is 1 mm above H (no z-fighting), its bottom not deeper than its thickness.
-      const basin = parts.filter((q) => q.kind === 'roundedBox')
-      expect(basin).toHaveLength(1)
-      expect(top(basin[0])).toBeCloseTo(H + 0.1)
-      expect(basin[0].sy).toBeCloseTo(1.5)
+      const sh = deriveShades('#6b8fb5')
+      // Recessed bowl: 4 inner walls + bottom plate + drain below H.
+      const metalWalls = parts.filter((q) => q.kind === 'box' && q.color === sh.metal && top(q) <= H + EPS)
+      expect(metalWalls.length).toBeGreaterThanOrEqual(4)
+      const drain = parts.filter((q) => q.kind === 'cylinder' && q.color === sh.deep && top(q) < H)
+      expect(drain).toHaveLength(1)
       // The tap is above the worktop, at most 30 cm above it, and at the back (+z).
-      const tap = parts.filter((q) => q.kind !== 'roundedBox' && top(q) > H + EPS)
-      expect(tap.length).toBeGreaterThanOrEqual(1)
+      const tap = parts.filter((q) => top(q) > H + 0.5)
+      expect(tap.length).toBeGreaterThanOrEqual(3)
       for (const q of tap) expect(top(q)).toBeLessThanOrEqual(H + 30 + EPS)
       expect(Math.max(...tap.map(top))).toBeGreaterThan(H)
       expect(Math.max(...tap.map(top))).toBeLessThanOrEqual(120)
-      const riser = tap.filter((q) => q.kind === 'cylinder')
-      expect(riser).toHaveLength(1)
-      expect(riser[0].cz).toBeGreaterThan(0)
+      const risers = tap.filter((q) => q.kind === 'cylinder')
+      expect(risers.length).toBeGreaterThanOrEqual(1)
+      expect(risers.every((q) => q.cz > 0)).toBe(true)
       expect(Math.max(...tap.map((q) => q.cz))).toBeGreaterThan(0)
+    })
+
+    it('drumAppliance: H = 90 has a full W x D worktop at 90; H = 85 has no full-size top slab', () => {
+      const kitchen = furnitureParts({ ...unit('drumAppliance'), heightCm: 90 }, 90, radii)
+      const fullTop90 = kitchen.filter((q) => q.kind === 'box' && Math.abs(q.sx - W) < EPS && Math.abs(q.sz - D) < EPS && Math.abs(top(q) - 90) < EPS)
+      expect(fullTop90).toHaveLength(1)
+
+      const bath = furnitureParts({ ...unit('drumAppliance'), heightCm: 85 }, 85, radii)
+      const fullTop85 = bath.filter((q) => q.kind === 'box' && Math.abs(q.sx - W) < EPS && Math.abs(q.sz - D) < EPS && Math.abs(top(q) - 85) < EPS)
+      expect(fullTop85).toHaveLength(0)
+
+      expect(furnitureArchetype({ name: 'Kitchen Washing Machine', shape: 'rect' }, 90)).toBe('drumAppliance')
     })
 
     it('cooker: the hob top is at H and the burners rise at most 2 cm above it', () => {

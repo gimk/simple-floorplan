@@ -91,7 +91,7 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
   wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
-  'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', fridge: 'appliance',
+  'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', 'kitchen-washing-machine': 'drumAppliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
@@ -553,14 +553,43 @@ function counter(c: Ctx, s: Shades) {
 
 function sink(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  // The worktop top is the item height H, the same as a counter. The basin is a dark plate sunk into it,
-  // and the tap and its spout rise above H (overTop), so the height stays the worktop height.
-  counterBody(c, s, H)
-  // 1 mm above the worktop, so the two top faces do not flicker (z-fighting).
-  rbox(c, 0, H - 1.4, -D * 0.05, W * 0.55, 1.5, D * 0.5, s.deep, [4, 4, 4, 4], { overTop: 0.1 })
-  const tz = D / 2 - 5
-  cyl(c, 0, H, tz, 3, 25, 3, s.metal, { overTop: 30 })
-  box(c, 0, H + 25 - 2.5, tz - 6, 3, 2.5, 12, s.metal, { overTop: 30 })
+  const wt = 4, ph = Math.min(8, H * 0.1)
+  const hw = Math.min(W * 0.34, 28), hx0 = -hw, hx1 = hw
+  const hz0 = -D * 0.32, hz1 = D * 0.22
+  const bowlBot = Math.max(ph, H - Math.min(18, Math.max(4, H - ph - 2)))
+  // Plinth and cabinet built around the recessed bowl so looking down into the hole is open.
+  box(c, 0, 0, (FR + 1) / 2, W - 4, ph, D - FR - 5, s.dark)
+  if (bowlBot > ph) span(c, -W / 2, W / 2, ph, bowlBot, -D / 2 + FR, D / 2, s.base)
+  if (H - wt > bowlBot) {
+    span(c, -W / 2, W / 2, bowlBot, H - wt, -D / 2 + FR, hz0, s.base)
+    span(c, -W / 2, W / 2, bowlBot, H - wt, hz1, D / 2, s.base)
+    span(c, -W / 2, hx0, bowlBot, H - wt, hz0, hz1, s.base)
+    span(c, hx1, W / 2, bowlBot, H - wt, hz0, hz1, s.base)
+  }
+  // Worktop as 4 slabs around the bowl hole, top surface at H.
+  span(c, -W / 2, W / 2, H - wt, H, -D / 2, hz0, s.light)
+  span(c, -W / 2, W / 2, H - wt, H, hz1, D / 2, s.light)
+  span(c, -W / 2, hx0, H - wt, H, hz0, hz1, s.light)
+  span(c, hx1, W / 2, H - wt, H, hz0, hz1, s.light)
+  // Recessed stainless bowl: 4 thin inner walls, darker bottom plate, drain disc, and rim.
+  const wallT = 1
+  span(c, hx0, hx1, bowlBot, H, hz0, hz0 + wallT, s.metal)
+  span(c, hx0, hx1, bowlBot, H, hz1 - wallT, hz1, s.metal)
+  span(c, hx0, hx0 + wallT, bowlBot, H, hz0 + wallT, hz1 - wallT, s.metal)
+  span(c, hx1 - wallT, hx1, bowlBot, H, hz0 + wallT, hz1 - wallT, s.metal)
+  span(c, hx0 + wallT, hx1 - wallT, bowlBot, bowlBot + 1, hz0 + wallT, hz1 - wallT, shade(s.metal, 0.85))
+  cyl(c, 0, bowlBot + 1.1, (hz0 + hz1) / 2, 5, 0.3, 5, s.deep)
+  box(c, 0, H, hz0 - 0.6, hx1 - hx0 + 2.4, 0.4, 1.2, s.metal, { overTop: 0.4 })
+  box(c, 0, H, hz1 + 0.6, hx1 - hx0 + 2.4, 0.4, 1.2, s.metal, { overTop: 0.4 })
+  box(c, hx0 - 0.6, H, (hz0 + hz1) / 2, 1.2, 0.4, hz1 - hz0, s.metal, { overTop: 0.4 })
+  box(c, hx1 + 0.6, H, (hz0 + hz1) / 2, 1.2, 0.4, hz1 - hz0, s.metal, { overTop: 0.4 })
+  // Gooseneck tap at the back (+z), rising above H via overTop (<= 30 cm).
+  const tz = D / 2 - 7
+  cyl(c, 0, H, tz, 2.6, 18, 2.6, s.metal, { overTop: 30 })
+  box(c, 0, H + 17, tz - 2.5, 2.2, 5, 2.2, s.metal, { rotationX: -Math.PI / 4, overTop: 30 })
+  box(c, 0, H + 20, tz - 7.5, 2.2, 2.2, 8, s.metal, { overTop: 30 })
+  cyl(c, 0, H + 16.5, tz - 11.5, 2, 4, 2, s.metal, { overTop: 30 })
+  box(c, 3.2, H + 6, tz, 4.5, 1.2, 1.5, s.metal, { overTop: 30 })
 }
 
 function cooker(c: Ctx, s: Shades) {
@@ -588,11 +617,22 @@ function appliance(c: Ctx, s: Shades) {
 
 function drumAppliance(c: Ctx, s: Shades) {
   const { W, D, H } = c
-  span(c, -W / 2, W / 2, 0, H, -D / 2 + FR, D / 2, s.base)
-  span(c, -W / 2 + 1, W / 2 - 1, 1, H * 0.84, -D / 2 + FR / 2, -D / 2 + FR, s.light)
-  span(c, -W / 2 + 1, W / 2 - 1, H * 0.86, H - 1, -D / 2, -D / 2 + FR, s.dark)
+  const bodyH = H >= 88 ? H - 4 : H
+  span(c, -W / 2, W / 2, 0, bodyH, -D / 2 + FR, D / 2, s.base)
+  span(c, -W / 2 + 1, W / 2 - 1, 1, bodyH * 0.84, -D / 2 + FR / 2, -D / 2 + FR, s.light)
+  span(c, -W / 2 + 1, W / 2 - 1, bodyH * 0.86, bodyH - 1, -D / 2 + 0.4, -D / 2 + FR, s.dark)
+  // Dial and detergent drawer on the control strip, staggered in z to avoid z-fighting.
+  const stripBot = bodyH * 0.86
+  const stripH = Math.max(2, bodyH - 1 - stripBot)
+  const dialD = Math.min(4.5, stripH * 0.65)
+  cyl(c, 0, stripBot + (stripH - dialD) / 2, -D / 2 + 0.2, dialD, 0.4, dialD, s.metal, { rotationX: Math.PI / 2 })
+  box(c, -W * 0.28, stripBot + stripH * 0.22, -D / 2 + 0.25, Math.max(4, W * 0.26), stripH * 0.55, 0.3, s.light)
+  // Round door: metal ring around a dark glass disc.
   const dd = Math.min(W, D) * 0.6
-  cyl(c, 0, H * 0.42 - dd / 2, -D / 2 + FR / 2, dd, FR, dd, s.deep, { rotationX: Math.PI / 2 })
+  const gd = dd * 0.76
+  cyl(c, 0, bodyH * 0.42 - dd / 2, -D / 2 + 0.4, dd, FR * 0.5, dd, s.metal, { rotationX: Math.PI / 2 })
+  cyl(c, 0, bodyH * 0.42 - gd / 2, -D / 2 + 0.3, gd, FR * 0.5, gd, s.deep, { rotationX: Math.PI / 2 })
+  if (H >= 88) box(c, 0, H - 4, 0, W, 4, D, s.light)
 }
 
 function americanFridge(c: Ctx, s: Shades) {
@@ -637,11 +677,31 @@ function basin(c: Ctx, s: Shades) {
   const { W, D, H } = c
   const hc = H - 10
   counterBody(c, s, hc)
+  const ph = Math.min(8, hc * 0.1)
+  const ceramic = shade(s.light, 1.65)
   const n = W >= 100 ? 2 : 1, w = W / n
+  const bh = Math.max(2, H - hc)
+  const bd = D * 0.6
+  const bcz = -D * 0.05
+  const tz = bcz + bd / 2 + 3.5
   for (let i = 0; i < n; i++) {
-    const x = -W / 2 + w * (i + 0.5)
-    rbox(c, x, hc, -D * 0.05, w * 0.7, 1.5, D * 0.55, s.deep, [4, 4, 4, 4])
-    cyl(c, x, hc, D / 2 - 5, 3, 10, 3, s.metal)
+    const x0 = -W / 2 + w * i, x1 = x0 + w, x = (x0 + x1) / 2
+    // Vanity drawer + 2 door fronts below the worktop.
+    const drawerBot = Math.max(ph + 2, hc - 4 - 16)
+    span(c, x0 + 1, x1 - 1, drawerBot, hc - 4 - 1, -D / 2, -D / 2 + FR, s.light)
+    if (drawerBot - 1 > ph + 1) {
+      span(c, x0 + 1, x - 0.5, ph + 1, drawerBot - 1, -D / 2, -D / 2 + FR, s.light)
+      span(c, x + 0.5, x1 - 1, ph + 1, drawerBot - 1, -D / 2, -D / 2 + FR, s.light)
+    }
+    // Vessel basin (white ceramic), dark inner recess 1 mm higher, and drain 1 mm above recess (all <= H).
+    const bw = w * 0.7
+    rbox(c, x, hc, bcz, bw, bh - 0.2, bd, ceramic, [8, 8, 8, 8])
+    rbox(c, x, H - 1.1, bcz, bw * 0.82, 1.0, bd * 0.75, s.deep, [6, 6, 6, 6])
+    cyl(c, x, H - 0.2, bcz, 4, 0.2, 4, s.metal)
+    // Tap behind the bowl: column, spout over bowl, lever (all <= H).
+    cyl(c, x, hc, tz, 2.5, Math.max(1, bh - 1.5), 2.5, s.metal)
+    box(c, x, H - 2.5, tz - 4, 2, 1.5, 8, s.metal)
+    box(c, x, H - 1.0, tz, 3, 1.0, 2, s.metal)
   }
 }
 
