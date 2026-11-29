@@ -10,7 +10,7 @@
 import * as THREE from 'three'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { DARK_ROOM, STUDIO_FLOOR, STUDIO_HORIZON, STUDIO_TOP } from './backdropStudio'
-import { horizonDropPx } from './site'
+import { horizonDropPx, sunLight } from './site'
 
 const TEX_W = 2048
 const TEX_H = 1024
@@ -275,7 +275,7 @@ export type BackdropController = {
    * New site: the eye lift above a ground-floor eye (metres), after the caller moved the sun.
    * Repaints the active panorama so the sun disc and the horizon follow. The studio does not change.
    */
-  setSite: (liftM: number) => void
+  setSite: (liftM: number, sunElevationDeg: number) => void
   dispose: () => void
 }
 
@@ -289,6 +289,8 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
   let envRT: THREE.WebGLRenderTarget | null = null
   let current: ViewBackdrop = 'light'
   let liftM = 0
+  let preset: LightPreset = STUDIO
+  let sunElevation = 55
 
   const releaseMaps = () => {
     bgTex?.dispose()
@@ -297,12 +299,16 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
     envRT = null
   }
 
+  /** Low sun: less light and a warmer colour (site.ts `sunLight`), on top of the backdrop preset. */
+  const WARM_SUN = new THREE.Color(0xff9a55)
   const tune = (p: LightPreset) => {
+    preset = p
+    const { scale, warmth } = sunLight(sunElevation)
     lights.hemi.intensity = p.hemi
     lights.hemi.color.set(p.hemiSky)
     lights.hemi.groundColor.set(p.hemiGround)
-    lights.sun.intensity = p.sun
-    lights.sun.color.set(p.sunColor)
+    lights.sun.intensity = p.sun * scale
+    lights.sun.color.set(p.sunColor).lerp(WARM_SUN, warmth)
     lights.fill.intensity = p.fill
   }
 
@@ -373,9 +379,11 @@ export function createBackdropController(renderer: THREE.WebGLRenderer, scene: T
       pmrem = null
       this.apply(current)
     },
-    setSite(lift) {
+    setSite(lift, elevationDeg) {
       liftM = lift
+      sunElevation = elevationDeg
       if (current === 'daylight' || current === 'city') this.apply(current)
+      else tune(preset)
     },
     dispose() {
       scene.background = null

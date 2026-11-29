@@ -10,6 +10,7 @@ import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { wallThicknessOf } from '../rooms/walls'
 import { resolveBackdrop } from './backdropStudio'
+import { DEFAULT_SUN_HOUR, SUNRISE_H, SUNSET_H, SUN_HOUR_STEP, clampSunHour, formatHour } from './site'
 import { CEILING_CLEARANCE_CM, MIN_WALK_EYE_HEIGHT_CM, MIN_WALK_FOV_DEG, MAX_WALK_FOV_DEG, clampEyeHeight, clampFov } from './walkMode'
 
 const WALL_OPTIONS = [
@@ -40,6 +41,7 @@ export function SceneSettingsInspect() {
   const viewBackdrop = resolveBackdrop(useUi((s) => s.viewBackdrop))
   const viewShadows = useUi((s) => s.viewShadows)
   const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
+  const viewSunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
   const walkMode = useUi((s) => s.walkMode)
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)
@@ -73,6 +75,19 @@ export function SceneSettingsInspect() {
             <Segmented options={BACKDROP_OPTIONS} value={viewBackdrop} ariaLabel="Backdrop" onChange={(v) => setUi({ viewBackdrop: v as ViewBackdrop })} />
           </div>
           <SwitchRow label="Shadows" checked={viewShadows} onChange={(c) => setUi({ viewShadows: c })} />
+          <div className="flex flex-col gap-1">
+            <RangeField
+              label="Sun time"
+              value={clampSunHour(viewSunHour)}
+              min={SUNRISE_H}
+              max={SUNSET_H}
+              step={SUN_HOUR_STEP}
+              unit="h"
+              testId="sun-hour"
+              onChange={(v) => setUi({ viewSunHour: clampSunHour(v) })}
+            />
+            <p className={HINT}>{formatHour(viewSunHour)}, turns with the project north</p>
+          </div>
           <SwitchRow label="Simple furniture" checked={viewSimpleFurniture} onChange={(c) => setUi({ viewSimpleFurniture: c })} />
           <StatGrid
             items={[

@@ -55,6 +55,8 @@ type UiData = {
   viewBackdrop: ViewBackdrop
   /** 3D Views mode: draw shadows in the 3D scene. */
   viewShadows: boolean
+  /** 3D Views mode: hour of the sun (6 to 20, local time). UI state only. */
+  viewSunHour: number
   /** 3D Views mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
   viewSimpleFurniture: boolean
   /** 3D Views mode: walk through the scene in first person (WASD + mouse look) instead of orbiting. */
@@ -100,6 +102,7 @@ export const useUi = create<UiState>((set) => ({
   viewBackdrop: 'light',
   viewShadows: true,
   viewSimpleFurniture: false,
+  viewSunHour: 14,
   walkMode: false,
   walkEyeHeightCm: 165,
   walkFovDeg: 50,

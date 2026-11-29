@@ -23,7 +23,7 @@ import { applyLookDelta, clampEyeHeight, clampFov, computeWalkSpawn, forwardDire
 import type { WalkPose } from './walkMode'
 import { getJoystickVector, resetJoystickVector } from './touchJoystick'
 import { COARSE_POINTER_QUERY } from './WalkHud'
-import { eyeLiftM, sunDirection } from './site'
+import { DEFAULT_SUN_HOUR, eyeLiftM, sunDirection, sunPosition } from './site'
 import { useMediaQuery } from '../../shell/useDesktop'
 
 const FOV = PRESET_FOV
@@ -59,8 +59,8 @@ type Api = {
   setWalkMode: (active: boolean) => void
   setWalkEyeHeight: (heightCm: number) => void
   setWalkFov: (fovDeg: number) => void
-  /** Project north and artboard floor: turns the sun and repaints the panorama horizon (no rebuild). */
-  setSite: (northDeg: number | undefined, floor: number | undefined) => void
+  /** Project north, artboard floor and sun hour: turns the sun and repaints the panorama horizon (no rebuild). */
+  setSite: (northDeg: number | undefined, floor: number | undefined, hour: number) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
 
@@ -325,12 +325,12 @@ type Built = {
   selFurnMat: THREE.Material
   /** Selection material of a part of depth rank `r`, with the same polygon offset as the part. */
   selFurnMatFor: (rank: number) => THREE.Material
-  /** Put the sun in the direction of `sunDirection(northDeg)`, at the same distance from the model. */
-  aimSun: (northDeg: number | undefined) => void
+  /** Put the sun in the direction of `sunDirection(northDeg, hour)`, at the same distance from the model. */
+  aimSun: (northDeg: number | undefined, hour: number) => void
   dispose: () => void
 }
 
-function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined): Built {
+function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined, sunHour: number): Built {
   const scene = new THREE.Scene()
   const b = data.bounds
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
@@ -341,17 +341,19 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   const sun = new THREE.DirectionalLight(0xfff4e6, 2.4)
   // The sun follows the project north. Its distance (about 2 R) keeps the shadow frustum below valid.
   const SUN_DIST = R * Math.hypot(0.8, 1.8, 0.5)
-  const aimSun = (n: number | undefined) => {
-    const d = sunDirection(n)
+  const aimSun = (n: number | undefined, hour: number) => {
+    const d = sunDirection(n, hour)
     sun.position.set(b.centerX + d.x * SUN_DIST, d.y * SUN_DIST, b.centerZ + d.z * SUN_DIST)
   }
-  aimSun(northDeg)
+  aimSun(northDeg, sunHour)
   sun.target.position.set(b.centerX, 0, b.centerZ)
   sun.castShadow = shadows
   const sc = sun.shadow.camera
   const ext = R * 1.3
   sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext
-  sc.near = 1; sc.far = R * 5
+  // A negative near plane keeps casters between the sun and the model in the shadow map, even when a
+  // low sun sits under the ceiling height (walk mode: the ceiling must still cast its shadow).
+  sc.near = -SUN_DIST; sc.far = SUN_DIST + R * 3
   sc.updateProjectionMatrix() // not automatic: without it the shadow frustum stays at its +-5 default
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.bias = -0.0004
@@ -415,17 +417,18 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     scene.add(m)
   }
 
-  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts no shadow, so the sun
-  // still lights the rooms. Lit from below by the hemisphere ground colour; a small emissive keeps it bright
+  // Ceiling: hidden until walk mode. Double-sided so it shows from below. It casts a shadow: three.js
+  // skips invisible meshes in the shadow pass, so the shadow exists only in walk mode, where the sun
+  // then reaches the rooms only through the windows and openings. Lit from below by the hemisphere ground colour; a small emissive keeps it bright
   // under every backdrop.
   const ceilingGroup = new THREE.Group()
   ceilingGroup.visible = false
   const ceilingMat = mat('ceiling', () => new THREE.MeshStandardMaterial({
-    color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
+    color: 0xf4f3ef, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, emissive: 0xf4f3ef, emissiveIntensity: 0.12,
   }))
   for (const poly of [...data.floors, ...data.thresholds]) {
     const m = new THREE.Mesh(geo(flatGeometry(poly.vertices, undefined, undefined, ceilingHeightCm)), ceilingMat)
-    m.castShadow = false
+    m.castShadow = true
     m.receiveShadow = false
     ceilingGroup.add(m)
   }
@@ -629,6 +632,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkFovDeg = useUi((s) => s.walkFovDeg)
   const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
   const northDeg = useDoc((s) => s.doc.northDeg)
+  const sunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
   const floor = artboard?.floor
   // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
@@ -651,7 +655,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const walkEyeHeightRef = useRef(walkEyeHeightCm)
   const walkFovRef = useRef(walkFovDeg)
   const ceilingHeightRef = useRef(ceilingHeightCm)
-  const siteRef = useRef({ northDeg, floor })
+  const siteRef = useRef({ northDeg, floor, sunHour })
   // Read inside the renderer effect, which must not rebuild when the pointer type changes.
   const coarsePointerRef = useRef(coarsePointer)
 
@@ -673,9 +677,9 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
 
   useEffect(() => { ceilingHeightRef.current = ceilingHeightCm }, [ceilingHeightCm])
   useEffect(() => {
-    siteRef.current = { northDeg, floor }
-    apiRef.current?.setSite(northDeg, floor)
-  }, [northDeg, floor])
+    siteRef.current = { northDeg, floor, sunHour }
+    apiRef.current?.setSite(northDeg, floor, sunHour)
+  }, [northDeg, floor, sunHour])
   useEffect(() => { coarsePointerRef.current = coarsePointer }, [coarsePointer])
   useEffect(() => {
     apiRef.current?.setWalkMode(walkMode)
@@ -699,7 +703,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const container = containerRef.current
     if (!container || !scene) return
     setContextLost(false)
-    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg)
+    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg, siteRef.current.sunHour)
     const b = scene.bounds
     const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
     const dist = (R / Math.sin((FOV * Math.PI) / 360)) * 0.9
@@ -848,11 +852,11 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     }
     const backdrops: BackdropController = createBackdropController(renderer, built.scene, { hemi: built.hemi, sun: built.sun, fill: built.fill })
     const setBackdrop = (bd: ViewBackdrop) => backdrops.apply(bd)
-    backdrops.setSite(eyeLiftM(siteRef.current.floor))
+    backdrops.setSite(eyeLiftM(siteRef.current.floor), sunPosition(siteRef.current.sunHour).elevationDeg)
     setBackdrop(backdropRef.current)
-    const setSite = (n: number | undefined, f: number | undefined) => {
-      built.aimSun(n)
-      backdrops.setSite(eyeLiftM(f))
+    const setSite = (n: number | undefined, f: number | undefined, hour: number) => {
+      built.aimSun(n, hour)
+      backdrops.setSite(eyeLiftM(f), sunPosition(hour).elevationDeg)
     }
     const setShadows = (on: boolean) => {
       renderer.shadowMap.enabled = on
