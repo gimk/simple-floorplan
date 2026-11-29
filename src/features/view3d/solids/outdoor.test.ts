@@ -109,15 +109,39 @@ describe('OUTDOOR_BUILDERS', () => {
     })
   }
 
-  it('bicycle wheels stand vertical and touch the floor', () => {
-    const c = build('bicycle', 175, 60, 100)
-    const wheels = c.parts.filter((p) => p.rotationX !== undefined && p.sx > 40)
-    expect(wheels).toHaveLength(2)
-    for (const w of wheels) {
-      expect(w.rotationX).toBeCloseTo(Math.PI / 2)
-      expect(w.cy - w.sz / 2).toBeCloseTo(0, 5)
-      expect(w.sx).toBeCloseTo(w.sz, 5) // round wheel seen in the x-y plane
-      expect(w.sy).toBeLessThan(5) // thin
+  it('bicycle: each wheel is a ring of 12 tyre segments, a hub and 2 spokes, not a solid disc', () => {
+    const [W, D, H] = SIZES.bicycle
+    const c = build('bicycle', W, D, H)
+    const wheelR = Math.min(68, H * 0.7) / 2
+    const cx0 = W / 2 - wheelR
+    // No disc fills the wheel: a solid disc of the wheel diameter would hide the spokes.
+    expect(c.parts.filter((p) => p.kind === 'cylinder' && p.sx > wheelR && p.sz > wheelR)).toHaveLength(0)
+    // The tyre: 12 short segments per wheel, turned to the tangent of the rim, in the plane of the wheel.
+    const tyre = c.parts.filter((p) => p.kind === 'cylinder' && p.rotationY !== undefined)
+    expect(tyre).toHaveLength(24)
+    for (const side of [-1, 1]) {
+      const wx = side * cx0
+      const mine = tyre.filter((p) => Math.sign(p.cx) === side)
+      expect(mine).toHaveLength(12)
+      for (const p of mine) {
+        const r = Math.hypot(p.cx - wx, p.cy - wheelR)
+        expect(r).toBeLessThan(wheelR) // inside the wheel
+        expect(r).toBeGreaterThan(wheelR * 0.85) // on the rim, not near the hub
+        expect(p.sy).toBeLessThan(wheelR * 0.8) // a segment of the ring, not the whole rim
+        expect(p.sz).toBeLessThan(5) // about 3 cm thick
+        expect(p.rotationY).toBeCloseTo(Math.PI / 2)
+      }
+      // The lowest segment touches the floor.
+      const lowest = mine.reduce((a, b) => (bottom(a) <= bottom(b) ? a : b))
+      expect(bottom(lowest)).toBeCloseTo(0, 5)
+      // A metal hub at the centre and 2 thin metal spokes through it.
+      const hub = c.parts.filter((p) => p.kind === 'cylinder' && p.rotationY === undefined && Math.abs(p.cx - wx) < 1)
+      expect(hub).toHaveLength(1)
+      expect(hub[0].sx).toBeLessThan(wheelR * 0.3)
+      expect(hub[0].cy).toBeCloseTo(wheelR, 5)
+      const spokes = c.parts.filter((p) => p.kind === 'box' && Math.abs(p.cx - wx) < 1)
+      expect(spokes).toHaveLength(2)
+      expect(spokes.filter((p) => Math.max(p.sx, p.sy) > wheelR)).toHaveLength(2) // through the hub
     }
   })
 })
@@ -222,13 +246,19 @@ describe('model details', () => {
     expect(top(mattress)).toBeLessThan(H * 0.5)
   })
 
-  it('parasol: 5-ring cone canopy on a pole, widest ring lowest, finial at H', () => {
+  it('parasol: 5-ring cone canopy on a pole, widest ring lowest, flattest drum on top, finial at H', () => {
     const [W, , H] = SIZES.parasol
     const c = build('parasol', W, W, H)
-    const canopy = c.parts.filter((p) => p.kind === 'cylinder' && p.sy > 5 && p.sx > W * 0.15 && p.cy > H * 0.7).sort((a, b) => a.cy - b.cy)
+    const canopy = c.parts
+      .filter((p) => p.kind === 'cylinder' && p.sx > W * 0.15 && p.sx < W * 0.985 && p.cy > H * 0.7)
+      .sort((a, b) => a.cy - b.cy)
     expect(canopy).toHaveLength(5)
     for (let i = 1; i < canopy.length; i++) expect(canopy[i].sx).toBeLessThan(canopy[i - 1].sx)
     expect(canopy[0].sx).toBeGreaterThan(W * 0.9) // widest ring at the bottom of the cone
+    // The top drum is shorter than the others: the canopy reads as a shallow cone.
+    const topDrum = canopy[canopy.length - 1]
+    expect(topDrum.sy).toBeLessThan(canopy[0].sy * 0.5)
+    expect(canopy.slice(0, -1).every((p) => p.sy > topDrum.sy)).toBe(true)
     // A hanging edge band under the cone rim.
     const skirt = c.parts.find((p) => p.kind === 'cylinder' && p.sy < 5 && p.sx > W * 0.9)!
     expect(skirt.cy).toBeLessThan(canopy[0].cy)

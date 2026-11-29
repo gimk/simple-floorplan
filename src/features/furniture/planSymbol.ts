@@ -77,7 +77,7 @@ export function planSymbolParts(item: FurnitureItem, opts: { mirror?: boolean } 
   }
   const src = opts.mirror ? item : { ...item, flipX: false, flipY: false }
   const parts = furnitureParts(src, H, furnitureCornerRadiiCm(item))
-  return parts
+  const out = parts
     .map((p) => {
       // A lying cylinder (washing machine door) shows its length (sy) along y from above.
       const lying = !!p.rotationX && Math.abs(Math.sin(p.rotationX)) > 0.5
@@ -100,6 +100,15 @@ export function planSymbolParts(item: FurnitureItem, opts: { mirror?: boolean } 
     .filter(({ part }) => part.w >= MIN_PART_CM || part.h >= MIN_PART_CM)
     .sort((a, b) => a.top - b.top)
     .map(({ part }) => part)
+  // Drum appliance (washing machine, dryer): the round door is turned on x, so the top view loses it.
+  // Draw it last, on top, at the door diameter of the model (0.6 x the short side), centred.
+  if (kind === 'drumAppliance') {
+    const doorD = 0.6 * Math.min(item.widthCm, item.depthCm)
+    if (doorD >= MIN_PART_CM) {
+      out.push({ kind: 'ellipse', x: 0, y: 0, w: doorD, h: doorD, color: deriveShades(item.color).dark })
+    }
+  }
+  return out
 }
 
 /** Cache of the unflipped parts, per item object (the store replaces an item when it changes). */

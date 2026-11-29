@@ -45,4 +45,25 @@ describe('planSymbolParts', () => {
       expect(parts.length).toBeGreaterThanOrEqual(2)
     }
   })
+
+  it('a washing machine shows its round door on top; a dishwasher does not', () => {
+    const washer = item({ name: 'Washing Machine', presetId: 'washing-machine', widthCm: 60, depthCm: 60, heightCm: 85 })
+    const parts = planSymbolParts(washer)
+    const doors = parts.filter((p) => p.kind === 'ellipse')
+    expect(doors).toHaveLength(1)
+    const door = doors[0]
+    // A circle of 0.6 x the short side, at the centre of the item, drawn last (on top).
+    expect(door.w).toBeCloseTo(36, 5)
+    expect(door.h).toBeCloseTo(36, 5)
+    expect(door.x).toBeCloseTo(0, 5)
+    expect(door.y).toBeCloseTo(0, 5)
+    expect(parts[parts.length - 1]).toEqual(door)
+    // The same on a dryer, and on an item that is not square.
+    const dryer = planSymbolParts(item({ name: 'Dryer', presetId: 'dryer', widthCm: 60, depthCm: 55, heightCm: 85 }))
+    expect(dryer[dryer.length - 1].kind).toBe('ellipse')
+    expect(dryer[dryer.length - 1].w).toBeCloseTo(33, 5)
+    // A dishwasher (model 'appliance') has a flat front: no door circle.
+    const dishwasher = item({ name: 'Dishwasher', presetId: 'dishwasher', widthCm: 60, depthCm: 60, heightCm: 90 })
+    expect(planSymbolParts(dishwasher).filter((p) => p.kind === 'ellipse')).toHaveLength(0)
+  })
 })

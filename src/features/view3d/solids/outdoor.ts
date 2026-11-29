@@ -225,7 +225,7 @@ function sunLounger(c: Ctx, s: Shades) {
 
 /**
  * Garden parasol: a heavy base plate with a pole collar, a slim pole, a winding crank on the pole,
- * a 5-step conical canopy with a hanging edge band, and a top vent with a finial.
+ * a 5-step conical canopy (flatter top drum) with a hanging edge band, and a top vent with a finial.
  */
 function parasol(c: Ctx, s: Shades) {
   const { W, D, H } = c
@@ -238,25 +238,30 @@ function parasol(c: Ctx, s: Shades) {
   const finH = clamp(H * 0.025, 2, 6)
   const ventH = clamp(H * 0.015, 1.5, 4)
   const coneH = H * 0.2
-  const coneY0 = Math.max(baseH, H - finH - ventH - coneH)
+  const steps = 5
+  const stepH = coneH / steps
+  // The top drum is about 10 cm lower (in proportion, clamped), so the canopy reads as a shallow cone.
+  const topH = clamp(stepH - clamp(H * 0.04, 1.5, 10), stepH * 0.25, stepH)
+  const canopyH = coneH - (stepH - topH)
+  const coneY0 = Math.max(baseH, H - finH - ventH - canopyH)
   // Pole from the base up to the top of the canopy.
-  cyl(c, 0, baseH * 1.2, 0, poleD, Math.max(MIN_SIZE, coneY0 + coneH * 0.7 - baseH * 1.2), poleD, s.metal)
+  cyl(c, 0, baseH * 1.2, 0, poleD, Math.max(MIN_SIZE, coneY0 + canopyH * 0.7 - baseH * 1.2), poleD, s.metal)
   // Crank housing and handle on the pole, at about 40 % of the height.
   const crankY = clamp(H * 0.4, baseH + 6, H * 0.55)
   box(c, 0, crankY, -poleD * 0.9, poleD * 1.6, poleD * 2, poleD * 2, s.dark)
   box(c, poleD * 0.8, crankY + poleD * 0.6, -poleD * 1.4, poleD * 0.7, poleD * 0.7, poleD * 2.2, s.metal)
   // Canopy: 5 rings of decreasing diameter make the cone; the seams show by the alternating shade.
-  const steps = 5
-  const stepH = coneH / steps
+  // The top drum is the short one (topH), so the cone is shallower at the top.
   for (let i = 0; i < steps; i++) {
     const k = 0.98 - (i * 0.78) / (steps - 1)
-    cyl(c, 0, coneY0 + i * stepH - (i ? 0.3 : 0), 0, W * k, stepH + (i ? 0.6 : 0.4), D * k, i % 2 ? s.light : s.base)
+    const h = i === steps - 1 ? topH : stepH + 0.6
+    cyl(c, 0, coneY0 + i * stepH - (i ? 0.3 : 0), 0, W * k, h + (i ? 0 : 0.4), D * k, i % 2 ? s.light : s.base)
   }
   // Hanging edge band under the canopy rim.
   const skirtH = clamp(H * 0.012, 1.5, 4)
   cyl(c, 0, coneY0 - skirtH, 0, W * 0.99, skirtH + 0.3, D * 0.99, s.light)
   // Top vent (dark hole) and the finial above it.
-  const coneTop = coneY0 + coneH
+  const coneTop = coneY0 + canopyH
   cyl(c, 0, coneTop, 0, m * 0.12, ventH, m * 0.12, s.deep)
   cyl(c, 0, coneTop + ventH, 0, m * 0.06, finH, m * 0.06, s.metal)
 }
@@ -306,17 +311,41 @@ function barbecue(c: Ctx, s: Shades) {
 }
 
 /**
- * Bicycle along x, front to +x: 2 wheels (thin cylinders turned about x), top tube, seat post and
+ * Bicycle along x, front to +x: 2 wheels, each a tyre ring of 12 short segments turned to follow the
+ * rim in the plane of the wheel, a metal hub and 2 thin spokes through it, then top tube, seat post and
  * saddle at the back, head tube and a handlebar across z at the front, crank and chainring low in the middle.
  */
 function bicycle(c: Ctx, s: Shades) {
   const { W, D, H } = c
   const wheelD = Math.min(68, H * 0.7)
-  const wheelT = clamp(W * 0.02, 1.5, 3)
-  for (const sx of [-1, 1]) {
-    cyl(c, sx * (W / 2 - wheelD / 2), 0, 0, wheelD, wheelT, wheelD, s.deep, { rotationX: Math.PI / 2 })
+  const wheelR = wheelD / 2
+  const wheelT = clamp(W * 0.02, 1.5, 3) // thickness of the wheel across z
+  const tyreT = clamp(wheelD * 0.05, 1.8, 3.5) // thickness of the tyre ring
+  const segments = 12
+  const hubD = clamp(wheelD * 0.14, 2, 8)
+  const spokeT = clamp(wheelD * 0.022, 0.6, 1.6)
+  const rimR = Math.max(MIN_SIZE / 2, wheelR - tyreT / 2) // radius of the middle of the tyre
+  const segLen = Math.max(MIN_SIZE, 2 * Math.sin(Math.PI / segments) * rimR * 1.12) // a little long: the ends overlap
+  for (const side of [-1, 1]) {
+    const wx = side * (W / 2 - wheelR)
+    // Tyre: 12 segments around the rim. rotationX turns each one to the tangent of the circle at its
+    // angle and rotationY lays it in the plane of the wheel; both together keep it upright.
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2
+      const midY = wheelR + Math.sin(a) * rimR
+      // Exact vertical extent of a segment turned by -a with a round cross-section.
+      const ey = Math.abs(Math.cos(a)) * segLen + Math.abs(Math.sin(a)) * tyreT
+      cyl(c, wx + Math.cos(a) * rimR, midY - ey / 2, 0, wheelT, segLen, tyreT, s.deep, {
+        rotationX: -a, rotationY: Math.PI / 2,
+      })
+    }
+    // Metal hub at the centre, and 2 thin spokes through it, across the wheel.
+    cyl(c, wx, wheelR - hubD / 2, 0, hubD, wheelT * 1.7, hubD, s.metal, { rotationX: Math.PI / 2 })
+    const spokeLen = Math.max(MIN_SIZE, wheelR - tyreT)
+    box(c, wx, wheelR - spokeLen, 0, 2 * spokeLen, spokeT, spokeT, s.metal)
+    box(c, wx, wheelR - spokeT / 2, 0, spokeT, 2 * spokeLen, spokeT, s.metal)
   }
-  const axleX = W / 2 - wheelD / 2, axleY = wheelD / 2
+  const axleX = W / 2 - wheelR, axleY = wheelR
   const tubeT = clamp(H * 0.035, 1.5, 4)
   const tubeY = H * 0.72
   const seatX = -W * 0.12, headX = W * 0.16
