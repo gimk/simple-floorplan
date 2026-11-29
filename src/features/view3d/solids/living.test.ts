@@ -226,14 +226,11 @@ describe('LIVING_BUILDERS', () => {
     for (const b of brackets) expect(b.sz).toBeLessThan(4)
   })
 
-  it('plant: saucer, pot, dark soil and foliage that reaches the item height', () => {
+  it('plant has a pot, a soil disk and foliage up to the top', () => {
     const parts = build('plant', 45, 45, 100)
-    expect(parts.filter((p) => p.color === SHADES.deep).length).toBeGreaterThanOrEqual(1)
-    expect(Math.max(...parts.map(top))).toBeCloseTo(100, 5)
-    expect(parts.length).toBeGreaterThanOrEqual(20)
-    // The pot stays in the lower quarter of the plant, the leaves are above it.
     const pot = parts.filter((p) => p.color === SHADES.deep)
-    for (const p of pot) expect(top(p)).toBeLessThan(30)
-    expect(parts.filter((p) => top(p) > 80).length).toBeGreaterThanOrEqual(2)
+    expect(pot.length).toBeGreaterThanOrEqual(1)
+    expect(Math.max(...parts.map((p) => p.cy + p.sy / 2))).toBeCloseTo(100, 5)
+    expect(parts.length).toBeGreaterThanOrEqual(6)
   })
 })

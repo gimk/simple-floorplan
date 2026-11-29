@@ -340,61 +340,50 @@ function radiator(c: Ctx, s: Shades) {
   cyl(c, vx, footH + barH * 1.4, -D * 0.1, vd * 0.8, clamp(H * 0.05, 2, 5), vd * 0.8, s.metal)
 }
 
-/**
- * Potted plant: saucer, a pot with 2 tapering rings and a rim, dark soil, a trunk with 3 branches
- * and rosettes of tilted leaf blades that reach the item height.
- */
+/** Potted plant: pot with a dark soil disk, a short trunk, and overlapping foliage blobs. */
 function plant(c: Ctx, s: Shades) {
   const { W, D, H } = c
   const m = Math.min(W, D)
-  const potH = clamp(H * 0.24, 8, H * 0.42)
-  const potD = m * 0.62
-  const saucerH = clamp(potH * 0.07, 0.8, 2.5)
-  const rimH = clamp(potH * 0.15, 1.5, 4.5)
-  const potTop = Math.max(saucerH + 2, potH - rimH)
-  // Saucer, then the pot: a narrow lower ring and a wider upper ring make the taper.
-  cyl(c, 0, 0, 0, potD * 1.06, saucerH, potD * 1.06, s.dark)
-  const h1 = (potTop - saucerH) * 0.5
-  cyl(c, 0, saucerH, 0, potD * 0.78, h1, potD * 0.78, s.deep)
-  cyl(c, 0, saucerH + h1, 0, potD * 0.88, potTop - saucerH - h1, potD * 0.88, s.deep)
-  // Rim of the pot, and the dark soil just inside it.
-  cyl(c, 0, potTop, 0, potD, rimH, potD, s.base)
-  cyl(c, 0, potTop + rimH * 0.3, 0, potD * 0.84, rimH * 0.45, potD * 0.84, shade(s.deep, 0.45))
-  // Trunk and branches.
-  const trunk = clamp(m * 0.05, 1, 4)
-  const trunkY0 = potTop + rimH * 0.3
-  cyl(c, 0, trunkY0, 0, trunk, Math.max(MIN_SIZE, H * 0.6 - trunkY0), trunk, s.dark)
-  const brT = clamp(trunk * 0.6, 0.6, 2)
-  for (const [angle, y, len] of [[0.4, H * 0.52, H * 0.16], [2.7, H * 0.47, H * 0.13], [4.6, H * 0.55, H * 0.11]] as const) {
-    cyl(c, Math.sin(angle) * brT, y, Math.cos(angle) * brT, brT, len, brT, s.dark,
-      { rotationX: -0.75, rotationY: angle })
+  const potH = H * 0.26, potD = m * 0.56
+  const rimH = potH * 0.14
+  // Pot: narrow tapered body, a wider rim, a dark soil disk just under the rim edge.
+  cyl(c, 0, 0, 0, potD * 0.72, potH - rimH, potD * 0.72, s.deep)
+  cyl(c, 0, potH * 0.45, 0, potD * 0.88, potH * 0.41, potD * 0.88, s.deep)
+  cyl(c, 0, potH - rimH, 0, potD, rimH, potD, s.base)
+  cyl(c, 0, potH - rimH * 0.5, 0, potD * 0.86, rimH * 0.6, potD * 0.86, shade(s.deep, 0.5))
+  // Thin stems rising from the soil, each ending under a leaf tier.
+  const stemT = clamp(m * 0.03, 0.6, 2)
+  const stemCol = shade(s.dark, 0.75)
+  const stems: [number, number, number][] = [[0, 0, 1], [0.35, 0.5, 0.62], [-0.3, 0.4, 0.5], [0.1, -0.4, 0.4]]
+  for (const [fx, fz, f] of stems) {
+    box(c, fx * m * 0.12, potH, fz * m * 0.12, stemT, (H - potH) * f, stemT, stemCol)
   }
-  // Leaves: a thin tilted blade, its tip kept inside the footprint.
-  const blade = clamp(H * 0.008, 0.6, 1.6)
-  const leaf = (angle: number, y: number, len: number, wid: number, tilt: number, col: string) => {
-    const dist = Math.max(0, m / 2 - 0.6 - Math.cos(tilt) * len * 0.5)
+  // Leaf blades: flat ellipses tilted up from the horizontal, in tiers that shrink going up.
+  const blade = clamp(H * 0.006, 0.5, 1.2)
+  const leaf = (angle: number, h: number, len: number, wid: number, tilt: number, col: string) => {
+    const dist = Math.min(m * 0.5 - 0.5, len * 0.5 * Math.cos(tilt) + m * 0.04)
     const ey = Math.cos(tilt) * blade + Math.sin(tilt) * len
-    const mid = y + Math.sin(tilt) * len * 0.5
-    cyl(c, Math.sin(angle) * dist, mid - ey / 2, Math.cos(angle) * dist, wid, blade, len, col,
+    const cy = h + Math.sin(tilt) * len * 0.5
+    cyl(c, dist * Math.sin(angle), cy - ey / 2, dist * Math.cos(angle), wid, blade, len, col,
       { rotationX: -tilt, rotationY: angle })
   }
-  const tiers = [
-    { y: 0.44, n: 6, len: 0.46, tilt: 0.3, col: s.dark },
-    { y: 0.6, n: 5, len: 0.42, tilt: 0.6, col: s.base },
-    { y: 0.74, n: 4, len: 0.34, tilt: 0.9, col: s.light },
+  const tiers: { y: number; n: number; len: number; tilt: number; col: string }[] = [
+    { y: 0.32, n: 6, len: 0.5, tilt: 0.35, col: s.dark },
+    { y: 0.46, n: 6, len: 0.46, tilt: 0.6, col: s.base },
+    { y: 0.62, n: 5, len: 0.4, tilt: 0.85, col: s.light },
+    { y: 0.76, n: 4, len: 0.32, tilt: 1.05, col: s.base },
   ]
   tiers.forEach((t, i) => {
-    const len = Math.min(m * t.len, H * 0.34)
+    const len = m * t.len, wid = clamp(len * 0.42, 1.5, 14)
     for (let k = 0; k < t.n; k++) {
-      const ang = ((k + i * 0.5) / t.n) * Math.PI * 2 + i * 0.6
-      leaf(ang, H * t.y, len * (k % 2 ? 0.86 : 1), clamp(len * 0.45, 1.5, 12), t.tilt + (k % 2) * 0.15,
-        k % 3 === 0 ? s.light : t.col)
+      const angle = ((k + (i % 2) * 0.5) / t.n) * Math.PI * 2 + i * 0.4
+      leaf(angle, H * t.y + (k % 2) * H * 0.03, len, wid, t.tilt + (k % 2) * 0.12, k % 3 === 0 ? s.light : t.col)
     }
   })
-  // 2 upright leaves close the plant at the top.
-  const topLen = Math.min(m * 0.34, H * 0.2), topW = clamp(m * 0.12, 1.5, 8)
-  leaf(0.6, H * 0.9, topLen, topW, 1.35, s.light)
-  leaf(3.8, H * 0.87, topLen * 0.9, topW, 1.45, s.base)
+  // Upright leaves at the centre reach the full height.
+  const topLen = H * 0.22
+  leaf(0.5, H * 0.86, topLen, clamp(m * 0.1, 1.5, 8), 1.35, s.light)
+  leaf(3.6, H * 0.84, topLen, clamp(m * 0.1, 1.5, 8), 1.45, s.base)
 }
 
 /** Builders of this group, keyed by model id. */

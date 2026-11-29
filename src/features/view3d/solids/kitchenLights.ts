@@ -105,12 +105,15 @@ function rangeHood(c: Ctx, s: Shades) {
   }
   // Canopy, upper and narrower step.
   box(c, 0, ft + c1, 0, W * 0.8, Math.max(MIN_SIZE, c2), D * 0.85, s.metal)
-  // Chimney duct at the back, and the wall collar at its top.
+  // Chimney duct at the back, and the wider wall collar at its top. Both sit in the same plan area, so the
+  // duct stops 0.3 cm below the collar top: the two top faces never lie in the same plane (no z-fighting).
   const cw = W * 0.34, cd = D * 0.42
+  const collarT = clamp(H * 0.02, 0.5, 2)
   const ductY0 = Math.max(ft + c1, canopyTop - 0.5)
-  box(c, 0, ductY0, Math.max(0, D / 2 - cd / 2), cw, Math.max(MIN_SIZE, H - ductY0), cd, s.metal)
-  const collarT = clamp(H * 0.02, MIN_SIZE, 2)
-  box(c, 0, Math.max(ductY0, H - collarT), Math.max(0, D / 2 - cd / 2), cw * 1.25, Math.max(MIN_SIZE, H - Math.max(ductY0, H - collarT)), cd * 1.15, s.dark)
+  const collarY0 = Math.max(ductY0, H - collarT)
+  const ductTop = Math.max(ductY0 + MIN_SIZE, H - 0.3) // inside the collar, 0.3 cm under its top
+  box(c, 0, ductY0, Math.max(0, D / 2 - cd / 2), cw, Math.max(MIN_SIZE, ductTop - ductY0), cd, s.metal)
+  box(c, 0, collarY0, Math.max(0, D / 2 - cd / 2), cw * 1.25, Math.max(MIN_SIZE, H - collarY0), cd * 1.15, s.dark)
 }
 
 /**
@@ -324,7 +327,10 @@ function ceilingLight(c: Ctx, s: Shades) {
   cyl(c, 0, drumY0, 0, m * 0.95, drumH, m * 0.95, s.base) // drum body
   cyl(c, 0, drumY0 + drumH, 0, m * 0.9, revealT, m * 0.9, s.deep) // shadow line under the plate
   cyl(c, 0, H - plateT, 0, m * 0.6, plateT, m * 0.6, s.metal) // ceiling plate
-  cyl(c, 0, H - plateT * 0.55, 0, m * 0.18, plateT * 0.55, m * 0.18, s.dark) // centre boss of the plate
+  // The boss is smaller than the plate and sits in the same plan area, so it stops 0.3 cm below the plate
+  // top: the two top faces never lie in the same plane (no z-fighting).
+  const bossT = Math.max(MIN_SIZE, plateT * 0.55)
+  cyl(c, 0, H - Math.min(0.3, plateT * 0.5) - bossT, 0, m * 0.18, bossT, m * 0.18, s.dark) // centre boss of the plate
 }
 
 /**

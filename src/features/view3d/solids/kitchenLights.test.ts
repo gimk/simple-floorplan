@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveShades, type Ctx, type Shades } from '../furnitureSolids'
+import { deriveShades, type Ctx, type FurniturePartData, type Shades } from '../furnitureSolids'
 import { KITCHEN_LIGHTS_BUILDERS } from './kitchenLights'
 
 /** Typical size in cm: W x D x H, from the task table. */
@@ -207,6 +207,35 @@ describe('KITCHEN_LIGHTS_BUILDERS', () => {
     expect(lit).toHaveLength(1)
     expect(lit[0].cy - lit[0].sy / 2).toBeCloseTo(0, 5)
   })
+
+  // Two parts that share a plan area must not put their top faces (or their bottom faces) in the same
+  // plane: the GPU would draw both and the faces would flicker (z-fighting).
+  for (const id of ['rangeHood', 'ceilingLight']) {
+    it(`${id}: overlapping parts do not share a top plane or a bottom plane`, () => {
+      const [W, D, H] = TYPICAL[id]
+      const c = ctx(W, D, H)
+      builders[id](c, shades)
+      // A turned part has a footprint that is not its sx by sz: leave those out.
+      const parts = c.parts.filter((p) => p.rotationX === undefined && p.rotationY === undefined)
+      const top = (p: FurniturePartData) => p.cy + p.sy / 2
+      const bottom = (p: FurniturePartData) => p.cy - p.sy / 2
+      const overlapArea = (a: FurniturePartData, b: FurniturePartData) => {
+        const ox = Math.min(a.cx + a.sx / 2, b.cx + b.sx / 2) - Math.max(a.cx - a.sx / 2, b.cx - b.sx / 2)
+        const oz = Math.min(a.cz + a.sz / 2, b.cz + b.sz / 2) - Math.max(a.cz - a.sz / 2, b.cz - b.sz / 2)
+        return Math.min(ox, oz) > 0 ? ox * oz : 0
+      }
+      const bad: string[] = []
+      for (let i = 0; i < parts.length; i++) {
+        for (let j = i + 1; j < parts.length; j++) {
+          const a = parts[i], b = parts[j]
+          if (overlapArea(a, b) <= 0) continue
+          if (Math.abs(top(a) - top(b)) < 0.1) bad.push(`top: parts ${i} and ${j} both at y ${top(a).toFixed(2)}`)
+          if (Math.abs(bottom(a) - bottom(b)) < 0.1) bad.push(`bottom: parts ${i} and ${j} both at y ${bottom(a).toFixed(2)}`)
+        }
+      }
+      expect(bad).toEqual([])
+    })
+  }
 
   it('kitchen trolley: four wheels on their side, three boards, a handle at the top back', () => {
     const c = ctx(45, 40, 85)
