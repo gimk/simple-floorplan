@@ -24,7 +24,7 @@ import type { WalkPose } from './walkMode'
 import { getJoystickVector, resetJoystickVector } from './touchJoystick'
 import { COARSE_POINTER_QUERY } from './WalkHud'
 import { DEFAULT_SUN_HOUR, daylight, eyeLiftM, sunDirection, sunPosition } from './site'
-import { DESKTOP_LAMP_BUDGET, LAMP_COLOR, SPOT_ANGLE, SPOT_PENUMBRA, TOUCH_LAMP_BUDGET, lampIntensity, type LampBudget } from './lamps'
+import { DESKTOP_LAMP_SHADOWS, LAMP_COLOR, SPOT_ANGLE, SPOT_PENUMBRA, TOUCH_LAMP_SHADOWS, lampIntensity } from './lamps'
 import { useMediaQuery } from '../../shell/useDesktop'
 
 const FOV = PRESET_FOV
@@ -350,14 +350,14 @@ type Built = {
   aimSun: (northDeg: number | undefined, hour: number) => void
   /** Ceiling material: its glow follows the sky light. */
   ceilingMat: THREE.MeshStandardMaterial
-  /** Lamp lights (lamps.ts), strongest first; the first `budget.shadows` may cast a static shadow. */
+  /** Lamp lights (lamps.ts), strongest first; the first `maxShadows` may cast a static shadow. */
   lamps: (THREE.PointLight | THREE.SpotLight)[]
   /** Summed flux of the lamps, lumen. */
   lampLumens: number
   dispose: () => void
 }
 
-function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined, sunHour: number, budget: LampBudget): Built {
+function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: number, northDeg: number | undefined, sunHour: number, maxShadows: number): Built {
   const scene = new THREE.Scene()
   const b = data.bounds
   const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
@@ -405,7 +405,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
       light = spot
     } else light = new THREE.PointLight(LAMP_COLOR, intensity, l.rangeCm, 2)
     light.position.set(l.x, l.y, l.z)
-    light.castShadow = shadows && i < budget.shadows
+    light.castShadow = shadows && i < maxShadows
     light.shadow.autoUpdate = false
     light.shadow.needsUpdate = true
     light.shadow.mapSize.set(512, 512)
@@ -729,11 +729,11 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const [webglFailed, setWebglFailed] = useState(false)
   const [contextLost, setContextLost] = useState(false)
   const artboardId = artboard?.id
-  // Touch screens (phones, tablets) get a smaller lamp budget: fewer lights and no lamp shadow.
-  const lampBudget = coarsePointer ? TOUCH_LAMP_BUDGET : DESKTOP_LAMP_BUDGET
+  // Touch screens (phones, tablets): no lamp shadow.
+  const lampShadows = coarsePointer ? TOUCH_LAMP_SHADOWS : DESKTOP_LAMP_SHADOWS
   const scene = useMemo(
-    () => (artboard ? buildScene(artboard, { simplifiedFurniture: viewSimpleFurniture, maxLamps: lampBudget.lights }) : null),
-    [artboard, viewSimpleFurniture, lampBudget],
+    () => (artboard ? buildScene(artboard, { simplifiedFurniture: viewSimpleFurniture }) : null),
+    [artboard, viewSimpleFurniture],
   )
 
   const containerRef = useRef<HTMLDivElement>(null)
@@ -752,7 +752,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const siteRef = useRef({ northDeg, floor, sunHour })
   const ceilingShadowRef = useRef(ceilingShadow)
   const lampsOnRef = useRef(lampsOn)
-  const lampBudgetRef = useRef(lampBudget)
+  const lampShadowsRef = useRef(lampShadows)
   // Read inside the renderer effect, which must not rebuild when the pointer type changes.
   const coarsePointerRef = useRef(coarsePointer)
 
@@ -781,8 +781,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     ceilingShadowRef.current = ceilingShadow
     apiRef.current?.setCeilingShadow(ceilingShadow)
   }, [ceilingShadow])
-  // Before the renderer effect: a new budget rebuilds the scene, and the rebuild reads this ref.
-  useEffect(() => { lampBudgetRef.current = lampBudget }, [lampBudget])
+  // Read by the renderer effect and by setShadows.
+  useEffect(() => { lampShadowsRef.current = lampShadows }, [lampShadows])
   useEffect(() => {
     lampsOnRef.current = lampsOn
     apiRef.current?.setLamps(lampsOn)
@@ -810,7 +810,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const container = containerRef.current
     if (!container || !scene) return
     setContextLost(false)
-    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg, siteRef.current.sunHour, lampBudgetRef.current)
+    const built = buildThreeScene(scene, shadowsRef.current, ceilingHeightRef.current, siteRef.current.northDeg, siteRef.current.sunHour, lampShadowsRef.current)
     const b = scene.bounds
     const R = Math.max(Math.hypot(b.sizeX, b.sizeZ) / 2, 100)
     const dist = (R / Math.sin((FOV * Math.PI) / 360)) * 0.9
@@ -989,7 +989,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     const setShadows = (on: boolean) => {
       renderer.shadowMap.enabled = on
       built.sun.castShadow = on
-      built.lamps.forEach((l, i) => { l.castShadow = on && i < lampBudgetRef.current.shadows })
+      built.lamps.forEach((l, i) => { l.castShadow = on && i < lampShadowsRef.current })
       refreshLampShadows()
       // Materials compile with or without the shadow code: ask for a recompile.
       built.scene.traverse((o) => {

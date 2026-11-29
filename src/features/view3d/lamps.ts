@@ -1,9 +1,8 @@
 // Lamp lights of the 3D view: which furniture items emit light, from where, and how strongly.
 // Pure maths (no three.js import), so the unit tests stay fast. 3D axes: X = plan x, Y up, Z = plan y, cm.
 //
-// The budget keeps the renderer light: three.js shades every light in every pixel, and a point light
-// shadow is 6 render passes. So only a few lights are real (near lamps of one room merge into one),
-// and only the strongest of them cast a shadow.
+// three.js shades every light in every pixel, and a point light shadow is 6 render passes.
+// So near lamps of one room merge into one light, and only the strongest lights cast a shadow.
 
 import type { FurnitureModel } from '../../model/types'
 import type { FurniturePartData } from './furnitureSolids'
@@ -56,10 +55,12 @@ const RANGE_MARGIN_CM = 80
  */
 export const LUX_TO_SCENE = 0.05
 
-export type LampBudget = { lights: number; shadows: number }
-/** Desktop: 8 lights, 4 of them with a shadow. Touch screens (phones, tablets): 4 lights, no shadow. */
-export const DESKTOP_LAMP_BUDGET: LampBudget = { lights: 8, shadows: 4 }
-export const TOUCH_LAMP_BUDGET: LampBudget = { lights: 4, shadows: 0 }
+/**
+ * Lamps that may cast a shadow, strongest first. Each point light shadow takes GPU texture units
+ * (often only 16 in all), so this stays small: desktop 4, touch screens (phones, tablets) 0.
+ */
+export const DESKTOP_LAMP_SHADOWS = 4
+export const TOUCH_LAMP_SHADOWS = 0
 
 type Pt = { x: number; z: number }
 
@@ -94,13 +95,11 @@ export function lampOfItem(
 
 /**
  * Merge the lamps of one room that are nearer than MERGE_DIST_CM (lumen-weighted position, summed
- * flux), then keep the `max` strongest. Each light gets the range of its room. Stable order:
- * strongest first, ties in input order.
+ * flux). Each light gets the range of its room. Stable order: strongest first, ties in input order.
  */
 export function selectLamps(
   lamps: readonly Omit<LampData, 'rangeCm' | 'roomId'>[],
   rooms: readonly { roomId: string; vertices: readonly Pt[] }[],
-  max: number,
 ): LampData[] {
   const roomOf = (p: Pt) => rooms.find((r) => pointInPolygon(p, r.vertices)) ?? null
   const merged: (LampData & { room: (typeof rooms)[number] | null })[] = []
@@ -125,7 +124,6 @@ export function selectLamps(
   return merged
     .map((m, i) => ({ m, i }))
     .sort((a, b) => b.m.lumens - a.m.lumens || a.i - b.i)
-    .slice(0, Math.max(0, max))
     .map(({ m }) => ({ itemIds: m.itemIds, kind: m.kind, x: m.x, y: m.y, z: m.z, lumens: m.lumens, rangeCm: m.rangeCm, roomId: m.roomId }))
 }
 

@@ -39,24 +39,24 @@ describe('lamp lights', () => {
     expect([l.x, l.z]).toEqual([100, 50])
   })
 
-  it('merges near lamps of one room, keeps the strongest, and gives the room range', () => {
+  it('merges near lamps of one room, sorts strongest first, and gives the room range', () => {
     const rooms = [{ roomId: 'A', vertices: square(0, 0, 400, 300) }, { roomId: 'B', vertices: square(400, 0, 800, 300) }]
     const at = (id: string, x: number, lumens: number) => ({ itemIds: [id], kind: 'point' as const, x, y: 100, z: 150, lumens })
-    const out = selectLamps([at('a1', 100, 400), at('a2', 100 + MERGE_DIST_CM - 1, 400), at('b', 420, 1500), at('c', 380, 100)], rooms, 2)
-    // Strongest first; the weak lamp 'c' falls out of the budget of 2.
-    expect(out.map((l) => l.itemIds)).toEqual([['b'], ['a1', 'a2']])
+    const out = selectLamps([at('a1', 100, 400), at('a2', 100 + MERGE_DIST_CM - 1, 400), at('b', 420, 1500), at('c', 380, 100)], rooms)
+    // Strongest first; every lamp gives a light.
+    expect(out.map((l) => l.itemIds)).toEqual([['b'], ['a1', 'a2'], ['c']])
     const merged = out.find((l) => l.itemIds.length === 2)!
     expect(merged.lumens).toBe(800)
     expect(merged.roomId).toBe('A')
     // The farthest corner of room A from the merged light, plus the margin.
     expect(merged.rangeCm).toBeCloseTo(Math.hypot(400 - merged.x, 150) + 80)
     // Lamps on both sides of a wall do not merge, even when near.
-    const two = selectLamps([at('x', 390, 500), at('y', 410, 500)], rooms, 8)
+    const two = selectLamps([at('x', 390, 500), at('y', 410, 500)], rooms)
     expect(two).toHaveLength(2)
   })
 
   it('outside every room a lamp gets a fixed range', () => {
-    const out = selectLamps([{ itemIds: ['o'], kind: 'point', x: -500, y: 100, z: 0, lumens: 300 }], [], 8)
+    const out = selectLamps([{ itemIds: ['o'], kind: 'point', x: -500, y: 100, z: 0, lumens: 300 }], [])
     expect(out[0]).toMatchObject({ roomId: null, rangeCm: 600 })
   })
 

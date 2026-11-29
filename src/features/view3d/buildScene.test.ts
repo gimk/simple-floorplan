@@ -1458,11 +1458,10 @@ describe('lamps', () => {
     expect(l.y).toBeLessThan(160)
   })
 
-  it('keeps the lamp position with simple furniture, and obeys the budget', () => {
+  it('keeps the lamp position with simple furniture, and has no limit on the number of lamps', () => {
     const lamp = (id: string, xCm: number) => item({ id, name: 'Floor Lamp', shape: 'circle', widthCm: 40, depthCm: 40, heightCm: 160, presetId: 'floor-lamp', xCm, yCm: 150 })
     const a = one({ furniture: [lamp('a', 50), lamp('b', 350)] })
     expect(buildScene(a, { simplifiedFurniture: true }).lamps[0].y).toBeCloseTo(buildScene(a).lamps[0].y)
-    expect(buildScene(a, { maxLamps: 1 }).lamps).toHaveLength(1)
     expect(buildScene(a).lamps).toHaveLength(2)
   })
 })
