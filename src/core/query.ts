@@ -6,6 +6,7 @@ import { artboardAreaM2, roomAreaM2 } from '../features/artboards/frame'
 import { hostWallIn } from '../features/openings/sync'
 import { furnitureCornerRadiiCm } from '../features/furniture/geometry'
 import { roomWalls } from '../features/rooms/ops'
+import { artboardsOnPage, pageIdOf } from '../model/pages'
 import { DEFAULT_WALL_THICKNESS_CM } from '../model/types'
 import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, ProjectDoc, Room, WallKind } from '../model/types'
 
@@ -71,6 +72,8 @@ export type FurnitureSummary = {
 export type ArtboardSummary = {
   id: string
   name: string
+  /** Page that holds this artboard (always a page of the document: the first one by default). */
+  pageId: string
   xCm: number
   yCm: number
   widthCm: number | null
@@ -84,10 +87,19 @@ export type ArtboardSummary = {
   furniture: FurnitureSummary[]
 }
 
+export type PageSummary = {
+  id: string
+  name: string
+  /** Artboards of this page, in document order. */
+  artboardIds: string[]
+}
+
 export type ProjectSummary = {
   schemaVersion: number
   id: string
   title: string
+  /** The pages of the project, in the order of the page list. */
+  pages: PageSummary[]
   artboards: ArtboardSummary[]
 }
 
@@ -160,10 +172,18 @@ const summarizeFurniture = (f: FurnitureItem): FurnitureSummary => ({
   cornerRadiiCm: furnitureCornerRadiiCm(f),
 })
 
-function summarizeArtboard(a: Artboard): ArtboardSummary {
+/**
+ * Id of the page that holds `item`. A document with no page (never the case in the app, which
+ * normalizes every document) reports an empty id: this query must not change the document.
+ */
+const pageIdIn = (doc: ProjectDoc, item: { pageId?: string }): string =>
+  doc.pages && doc.pages.length > 0 ? pageIdOf(doc, item) : ''
+
+function summarizeArtboard(doc: ProjectDoc, a: Artboard): ArtboardSummary {
   return {
     id: a.id,
     name: a.name,
+    pageId: pageIdIn(doc, a),
     xCm: a.xCm,
     yCm: a.yCm,
     widthCm: a.widthCm ?? null,
@@ -178,13 +198,21 @@ function summarizeArtboard(a: Artboard): ArtboardSummary {
   }
 }
 
-/** Plain JSON-serializable summary of a project: sizes, areas, walls (with their openings), furniture. */
+/** Plain JSON-serializable summary of a project: pages, artboards, areas, walls (with their openings), furniture. */
 export function summarizeProject(doc: ProjectDoc): ProjectSummary {
+  // A document loaded by the app always has at least one page. A raw document without pages reports
+  // an empty page list and an empty artboard `pageId`: this query never changes the document.
+  const pages: PageSummary[] = (doc.pages ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    artboardIds: artboardsOnPage(doc, p.id).map((a) => a.id),
+  }))
   return {
     schemaVersion: doc.schemaVersion,
     id: doc.id,
     title: doc.title,
-    artboards: doc.artboards.map(summarizeArtboard),
+    pages,
+    artboards: doc.artboards.map((a) => summarizeArtboard(doc, a)),
   }
 }
 

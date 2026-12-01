@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { addPage, artboardsOnPage } from './pages'
 import { parseProjectDoc } from './schema'
 import { artboardFrame } from '../features/artboards/frame'
 import { ARTBOARD_GAP_CM, cloneDoc, docBounds, useDoc } from './store'
@@ -292,5 +293,54 @@ describe('structural sharing', () => {
     expect(s().doc.artboards).toBe(before.artboards)
     s().undo()
     expect(s().doc.title).toBe(before.title)
+  })
+})
+
+describe('pages: bounds and duplicate', () => {
+  /** Two pages: page 1 holds the default artboard, page 2 an artboard 5000 cm to the right. */
+  const twoPages = () => {
+    const first = s().doc.pages![0].id
+    const second = addPage(s().doc)
+    s().update((d) => {
+      const a = d.artboards[0]
+      a.xCm = 0
+      a.yCm = 0
+      const far = { ...a, id: 'far', name: 'Far', xCm: 5000, yCm: 0, pageId: second, rooms: [], openings: [], furniture: [] }
+      d.artboards.push(far)
+    })
+    return { first, second }
+  }
+
+  it('docBounds with a page ignores the items of the other pages', () => {
+    const { first, second } = twoPages()
+    const p1 = docBounds(s().doc, first)
+    const p2 = docBounds(s().doc, second)
+    // Page 1 holds only the artboard at the origin, page 2 only the one at x = 5000.
+    expect(p1.maxX).toBeLessThan(5000)
+    expect(p2.minX).toBeGreaterThan(p1.maxX)
+    // Without a page id the bounds still cover the whole document.
+    expect(docBounds(s().doc).maxX).toBeGreaterThanOrEqual(p2.maxX)
+  })
+
+  it('docBounds with a page ignores the reference images of the other pages', () => {
+    const { second } = twoPages()
+    s().addRefImage({ ...img(), id: 'img2', xCm: 0, yCm: 0, pageId: second })
+    const p1 = docBounds(s().doc, s().doc.pages![0].id)
+    // Page 1's artboard is 600 x 450 cm: the image of page 2 lies far away but is not counted.
+    expect(p1.minX).toBeGreaterThanOrEqual(-40)
+    expect(p1.maxX).toBeLessThan(1000)
+  })
+
+  it('docBounds of a page with nothing gives the default empty area', () => {
+    const { second } = twoPages()
+    s().update((d) => { d.artboards = d.artboards.filter((a) => a.id !== 'far') })
+    expect(docBounds(s().doc, second)).toEqual({ minX: 0, minY: 0, maxX: 400, maxY: 300 })
+  })
+
+  it('duplicateArtboard keeps the page of its source', () => {
+    const { second } = twoPages()
+    const id = s().duplicateArtboard('far')!
+    expect(s().doc.artboards.find((a) => a.id === id)!.pageId).toBe(second)
+    expect(artboardsOnPage(s().doc, second).map((a) => a.id)).toContain(id)
   })
 })

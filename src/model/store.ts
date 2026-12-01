@@ -5,7 +5,7 @@ import { produce, setAutoFreeze } from 'immer'
 import { create, type StoreApi } from 'zustand'
 import { temporal, type TemporalState } from 'zundo'
 import { artboardFrame } from '../features/artboards/frame'
-import { artboardsOnPage, firstPageId, normalizePages, pageIdOf } from './pages'
+import { artboardsOnPage, firstPageId, normalizePages, pageIdOf, refImagesOnPage } from './pages'
 import { createArtboard, createDefaultProject, newId } from './schema'
 import type { Artboard, ProjectDoc, RefImage } from './types'
 
@@ -88,15 +88,23 @@ export function artboardBounds(a: Artboard) {
 /** Space above a frame for the artboard header (cm, for Fit). */
 const HEADER_CM = 40
 
-/** Bounds of everything on the canvas: artboards (with rooms) and reference images. */
-export function docBounds(doc: ProjectDoc) {
+/** Area a fit uses when there is nothing to show (cm). Same as `EMPTY_BOUNDS` in src/shell/viewMath.ts. */
+const EMPTY_DOC_BOUNDS = { minX: 0, minY: 0, maxX: 400, maxY: 300 }
+
+/**
+ * Bounds of everything on the canvas: artboards (with rooms) and reference images. With `pageId`,
+ * only the items of that page count. An area with no item at all gives the default empty area.
+ */
+export function docBounds(doc: ProjectDoc, pageId?: string) {
   const b = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
   const grow = (x0: number, y0: number, x1: number, y1: number) => {
     b.minX = Math.min(b.minX, x0); b.minY = Math.min(b.minY, y0); b.maxX = Math.max(b.maxX, x1); b.maxY = Math.max(b.maxY, y1)
   }
-  for (const a of doc.artboards) { const ab = artboardBounds(a); grow(ab.minX, ab.minY - HEADER_CM, ab.maxX, ab.maxY) }
-  for (const i of doc.refImages) if (i.visible) grow(i.xCm, i.yCm, i.xCm + i.naturalWidth * i.cmPerPx, i.yCm + i.naturalHeight * i.cmPerPx)
-  return b
+  const artboards = pageId ? artboardsOnPage(doc, pageId) : doc.artboards
+  const refImages = pageId ? refImagesOnPage(doc, pageId) : doc.refImages
+  for (const a of artboards) { const ab = artboardBounds(a); grow(ab.minX, ab.minY - HEADER_CM, ab.maxX, ab.maxY) }
+  for (const i of refImages) if (i.visible) grow(i.xCm, i.yCm, i.xCm + i.naturalWidth * i.cmPerPx, i.yCm + i.naturalHeight * i.cmPerPx)
+  return b.minX === Infinity ? { ...EMPTY_DOC_BOUNDS } : b
 }
 
 export const ARTBOARD_GAP_CM = 150

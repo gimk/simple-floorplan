@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { addPage, artboardsOnPage } from '../../model/pages'
+import { createDefaultProject } from '../../model/schema'
 import type { Artboard, Opening, Room } from '../../model/types'
 import {
   boxFromPoints,
@@ -75,6 +77,35 @@ describe('findArtboardAtPoint', () => {
   })
   it('returns null outside every frame', () => {
     expect(findArtboardAtPoint({ x: 5000, y: 5000 }, [a, b])).toBeNull()
+  })
+})
+
+describe('hit test and marquee limit themselves to one page', () => {
+  /** Two pages: page 1 holds `a` at the origin, page 2 holds `b` at (1000, 1000). */
+  const twoPages = () => {
+    const doc = createDefaultProject()
+    const p1 = doc.pages![0].id
+    const p2 = addPage(doc)
+    doc.artboards = [
+      { ...board('a', 0, 0, [rect('r1', 0, 0, 100, 100)]), pageId: p1 },
+      { ...board('b', 1000, 1000, [rect('r2', 0, 0, 100, 100)]), pageId: p2 },
+    ]
+    return { doc, p1, p2 }
+  }
+
+  it('findArtboardAtPoint ignores the artboards of the other pages', () => {
+    const { doc, p1, p2 } = twoPages()
+    // (1100, 1100) is inside the frame of `b` (page 2), (10, 10) inside the frame of `a` (page 1).
+    expect(findArtboardAtPoint({ x: 1100, y: 1100 }, artboardsOnPage(doc, p1))).toBeNull()
+    expect(findArtboardAtPoint({ x: 10, y: 10 }, artboardsOnPage(doc, p2))).toBeNull()
+    expect(findArtboardAtPoint({ x: 1100, y: 1100 }, artboardsOnPage(doc, p2))?.id).toBe('b')
+  })
+
+  it('findRoomsInBox selects the rooms of its own page only', () => {
+    const { doc, p1, p2 } = twoPages()
+    const box = { minX: 900, minY: 900, maxX: 1200, maxY: 1200 }
+    expect(findRoomsInBox(box, artboardsOnPage(doc, p1))).toBeNull()
+    expect(findRoomsInBox(box, artboardsOnPage(doc, p2))).toEqual({ artboardId: 'b', roomIds: ['r2'] })
   })
 })
 

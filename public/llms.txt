@@ -6,7 +6,8 @@
 
 - Web app (React and SVG), installable as a PWA, works offline. Projects are saved in the browser (IndexedDB).
 - Optional cloud sync: project documents are stored in Cloudflare D1, images in Cloudflare R2. Both are reached through the Worker API below.
-- A project is one ProjectDoc (schemaVersion 3). It holds `refImages` and one or more `artboards`. An artboard holds `rooms`, `openings` and `furniture`.
+- A project is one ProjectDoc (schemaVersion 3). It holds `refImages`, one or more `pages` and one or more `artboards`. An artboard holds `rooms`, `openings` and `furniture`.
+- Page: a named group (`pages`, each `{ id, name }`) of artboards and reference images, like a Figma page or a sheet of a drawing set. Every artboard and every reference image has a `pageId`. A missing or unknown `pageId` means the first page. A project always has at least one page.
 - Room: a polygon of `vertices` (interior). Walls are drawn outward from each edge. Each wall has an edge index.
 - Wall kind: `wallKinds` maps an edge index as a string (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`. A fence is a low railing, for example a balcony parapet, about 100 cm high and 4 cm thick. An edge with no entry is a normal wall.
 - Opening: a door, window or opening (`kind`) placed on a wall, with a centre (`xCm`, `yCm`), an `angleDeg`, a `widthCm` and optional style `variant`.
@@ -89,7 +90,16 @@ Validation errors return `400 { "error": "invalid_document", "issues": [{ code, 
 - Every project has an integer `version`. It starts at 1 and goes up by 1 on each write (PUT, PATCH, commands).
 - To avoid overwriting a newer change, send the version you read. Use `baseVersion` in the body, or the `If-Match: "<version>"` header. The body value wins when both are sent.
 - If the stored version is different, the Worker returns `409 { "error": "version_conflict", "currentVersion": N }`. Read the project again, apply your change to the new doc, and retry.
+- A `PUT` that would drop the pages of the stored document returns `409 { "error": "pages_required", "message": "..." }`. That happens when a client built before pages existed reads a document (it strips `pages` and every `pageId`) and saves it back. Reload the app, then send the document back with its `pages` and its `pageId` fields.
 - Without `baseVersion` or `If-Match`, the write does not check the version.
+
+### Pages
+
+- `pages` is an ordered array of `{ id, name }`. The order is the order of the page list. Omitted or empty means one page, `Page 1`, that holds everything.
+- `pageId` on an artboard or a reference image names its page. Omitted or unknown means the first page.
+- Page ids are unique. An unknown `pageId` is refused by the command layer, the same way as an unknown `artboardId`.
+- The last page is never deleted, and a delete that would leave the project with no artboard is refused.
+- Pages are edited with commands (see below): `add_page`, `rename_page`, `move_page`, `duplicate_page`, `delete_page`, `move_artboard_to_page`. `add_artboard` takes an optional `pageId`.
 
 ### Semantic routes
 
@@ -98,13 +108,49 @@ Validation errors return `400 { "error": "invalid_document", "issues": [{ code, 
 - A batch is all or nothing.
 - Success: `{ ok: true, dryRun, version, updatedAt, result }`. `updatedAt` is not set on a dry run, and `version` is the current version.
 - Failure: `400 { ok: false, error, issues? }`. Conflict: `409`.
-- Command types: `set_title`, `set_north`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
-- Most commands take an optional `artboardId`. The default is the first artboard.
+- Command types: `set_title`, `set_north`, `add_page`, `rename_page`, `move_page`, `duplicate_page`, `delete_page`, `move_artboard_to_page`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
+- Most commands take an optional `artboardId`. The default is the first artboard. An unknown `artboardId` or `pageId` is an error.
 - Example: `{"command":{"type":"add_room_rect","name":"Kitchen","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}}`
+
+Page commands (each returns a `result`):
+
+| Command | Fields | Result |
+|---|---|---|
+| `add_page` | `name?` (default `Page N`) | `{ pageId, name }` |
+| `rename_page` | `pageId`, `name` (trimmed, not empty) | `{ pageId, name }` |
+| `move_page` | `pageId`, `toIndex` (clamped to the list) | `{ pageId, index }` |
+| `duplicate_page` | `pageId` | `{ pageId, sourcePageId, name }`. The copy goes right after its source, is named `<name> (copy)`, and gets copies of its artboards and images with new ids. |
+| `delete_page` | `pageId` | `{ deletedPageId }`. Refused for the last page, and when the project would have no artboard. |
+| `move_artboard_to_page` | `artboardId`, `pageId` | `{ artboardId, pageId }` |
+
+- `add_artboard` takes an optional `pageId` (default: the first page). Without `xCm`/`yCm`, the new artboard goes right of the artboards of its page. Its default name (`Plan A`, `Plan B`, ...) counts the artboards of its page.
+- `duplicate_artboard` keeps the `pageId` of its source and puts the copy among the artboards of that page.
+- Examples:
+
+```bash
+# List the pages
+curl -s -X POST http://localhost:8788/api/projects/proj_1/query -H "Authorization: Bearer $SFP_TOKEN" \
+  -d '{"kind":"summary"}'
+
+# Add a page, then an artboard on it
+curl -s -X POST http://localhost:8788/api/projects/proj_1/commands -H "Authorization: Bearer $SFP_TOKEN" \
+  -d '{"command":{"type":"add_page","name":"First floor"}}'
+curl -s -X POST http://localhost:8788/api/projects/proj_1/commands -H "Authorization: Bearer $SFP_TOKEN" \
+  -d '{"command":{"type":"add_artboard","pageId":"<pageId>","name":"Plan A"}}'
+
+# Rename, reorder, duplicate and delete a page
+{"type":"rename_page","pageId":"<pageId>","name":"Ground floor"}
+{"type":"move_page","pageId":"<pageId>","toIndex":0}
+{"type":"duplicate_page","pageId":"<pageId>"}
+{"type":"delete_page","pageId":"<pageId>"}
+
+# Move an artboard to another page
+{"type":"move_artboard_to_page","artboardId":"plan_a","pageId":"<pageId>"}
+```
 
 `POST /api/projects/:id/query` (read scope). Body `{ "kind", "artboardId"? }`. Read-only.
 
-- `summary`: `{ ok, summary }`.
+- `summary`: `{ ok, summary }`. `summary.pages` holds `{ id, name, artboardIds }` in the order of the page list, and each artboard of `summary.artboards` holds its `pageId`.
 - `validate`: `{ ok, valid, issues }`.
 - `artboard`: `{ ok, artboard }`. The first artboard if `artboardId` is not sent.
 - `rooms`: `{ ok, rooms }`.
@@ -126,7 +172,7 @@ Validation errors return `400 { "error": "invalid_document", "issues": [{ code, 
 
 ### Error summary
 
-Errors are JSON: `{ "error": "<message>" }`. `400` invalid JSON or input. `401` missing or wrong credentials. `403` scope too low or wrong project. `404` not found. `405` wrong method for the path. `409` version conflict or id already exists. Unknown path: `404`.
+Errors are JSON: `{ "error": "<message>" }`. `400` invalid JSON or input. `401` missing or wrong credentials. `403` scope too low or wrong project. `404` not found. `405` wrong method for the path. `409` version conflict, `pages_required`, or id already exists. Unknown path: `404`.
 
 ## ProjectDoc v3 example (minimal, valid)
 
@@ -138,10 +184,14 @@ This document passes the app schema (`parseProjectDoc`) and the JSON Schema at `
   "id": "proj_1",
   "title": "Apartment 4B",
   "refImages": [],
+  "pages": [
+    { "id": "page_1", "name": "Page 1" }
+  ],
   "artboards": [
     {
       "id": "plan_a",
       "name": "Plan A",
+      "pageId": "page_1",
       "xCm": 0,
       "yCm": 0,
       "ceilingHeightCm": 250,
@@ -171,6 +221,8 @@ Notes:
 - `precisionCm` is `0.1`, `0.5` or `1`. Default `1`.
 - `ceilingHeightCm` is greater than 0. Default `250` when omitted by the app schema.
 - `wallThicknessCm` (0 to 50) is optional. Omitted means 10. `0` turns thick walls off.
+- `pages` is optional: omitted or empty means one page, `Page 1`, that holds every artboard and image. Each page is `{ "id", "name" }`, ids are unique, and the array order is the page list order.
+- `pageId` on an artboard or a reference image is optional. Omitted or unknown means the first page.
 - `northDeg` on the project (0 to less than 360) is optional: the direction of north for every plan, in degrees clockwise from the top of the plan. Omitted means 0 (north up). Set it with `{"type":"set_north","northDeg":30}`; any finite value is stored in [0, 360).
 - `floor` on an artboard (integer, -10 to 200) is optional: the floor level of that plan. `0` is the ground floor, a negative value is a basement. Omitted means not set. Example: `{"type":"update_artboard","patch":{"floor":3}}`.
 - `wallKinds` is optional. It maps edge indices as strings (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`; an edge with no entry is a normal wall. A fence is a low railing (for example a balcony parapet) about 100 cm high.
@@ -197,8 +249,8 @@ Tools:
 | `list_projects` | read | none | Projects, most recently updated first. A project-limited token sees only its project. |
 | `get_project` | read | `projectId` | Project `id`, `title`, `version`, `updatedAt` and the full ProjectDoc v3. |
 | `create_project` | edit | `title?`, `id?`, `doc?` | The new project (version 1). Without `doc`, it has one empty artboard. |
-| `query_project` | read | `projectId`, `kind` (`summary`, `validate`, `rooms`, `walls`, `artboard`), `artboardId?` | Read-only query result. |
-| `run_commands` | edit | `projectId`, `command` or `commands`, `dryRun?`, `baseVersion?` | Same result as `POST /api/projects/:id/commands`. A batch is all or nothing. |
+| `query_project` | read | `projectId`, `kind` (`summary`, `validate`, `rooms`, `walls`, `artboard`), `artboardId?` | Read-only query result. A `summary` holds `pages` (`id`, `name`, `artboardIds`) and the `pageId` of each artboard. |
+| `run_commands` | edit | `projectId`, `command` or `commands`, `dryRun?`, `baseVersion?` | Same result as `POST /api/projects/:id/commands`, page commands included. A batch is all or nothing. |
 | `render_svg` | read | `projectId`, `artboardId?` | The artboard as SVG text. Default: the first artboard. |
 | `delete_project` | edit | `projectId` | Deletes the project and its images. Cannot be undone. |
 
@@ -233,6 +285,7 @@ Commands:
 | Command | Scope | Result |
 |---|---|---|
 | `projects` | read | List projects. |
+| `pages <id>` | read | The pages of a project as `[{ id, name, artboardIds }]`, in the order of the page list. |
 | `create [title]` | edit | Create a project. |
 | `pull <id> [out.json]` | read | Download the ProjectDoc. Writes a file, or prints to stdout. |
 | `push <id> <file.json> [--base-version n]` | edit | Upload a ProjectDoc (`PUT`). `--base-version` sends `baseVersion`. |
@@ -255,9 +308,9 @@ npm run sfp -- exec proj_1 '{"type":"add_room_rect","xCm":0,"yCm":0,"widthCm":40
 
 The app sets `window.sfp` (version `'3'`) when it starts. It edits the open project through the same command layer as the app. Every successful `exec` is one undo step. All return values are JSON-serializable. Units: cm and degrees.
 
-- Read: `getDoc()` (deep copy of the ProjectDoc), `getUi()` (`mode`, `tool`, `activeArtboardId`, `selection`, `view`), `summarize()`, `validate()` (`{ ok, issues }`).
+- Read: `getDoc()` (deep copy of the ProjectDoc), `getUi()` (`mode`, `tool`, `activeArtboardId`, `activePageId`, `selection`, `view`), `summarize()`, `getPages()` (`[{ id, name, artboardIds }]`), `validate()` (`{ ok, issues }`).
 - Edit: `exec(cmdOrCmds, { dryRun? })` returns `{ ok: true, result, dryRun }` or `{ ok: false, error, issues? }`. An array of commands is all-or-nothing. `dryRun(cmdOrCmds)` checks without changing anything. `undo()` and `redo()` return `true` when the project changed.
-- UI: `setMode('plan' | 'design')`, `setTool(tool)`, `select(selection)`, `setActiveArtboard(id)`, `setView({ x, y, zoom })`, `fitView(artboardId?)`.
+- UI: `setMode('plan' | 'design')`, `setTool(tool)`, `select(selection)`, `setActiveArtboard(id)`, `setActivePage(pageId)` (returns `false` for an unknown page), `setView({ x, y, zoom })`, `fitView(artboardId?)`.
 - Files: `loadProject(input)` (validates, then replaces the project and clears undo history; returns `{ ok, error?, issues? }`), `exportProject()` (JSON text), `exportSvg(artboardId?)` (`{ ok: true, svg, artboardId }`).
 - Coordinates: `worldToScreen(xCm, yCm)` and `screenToWorld(clientX, clientY)` use the canvas box and the view. They return `null` when no canvas is on the page.
 - Events: `subscribe(({ rev, doc }) => ...)` returns an unsubscribe function. The window also fires `sfp:change` with `detail: { rev }`.
@@ -271,7 +324,7 @@ When the browser has WebMCP (`navigator.modelContext.registerTool`), the app reg
 - `sfp_validate`: validation issues.
 - `sfp_exec`: `{ commands, dryRun? }`; `commands` is one command or an array.
 - `sfp_undo`, `sfp_redo`.
-- `sfp_set_ui`: `{ mode?, tool?, activeArtboardId?, selection?, view?, fit? }`.
+- `sfp_set_ui`: `{ mode?, tool?, activeArtboardId?, activePageId?, selection?, view?, fit? }`.
 - `sfp_load_project`: `{ project }`.
 - `sfp_export_svg`: `{ artboardId? }`.
 

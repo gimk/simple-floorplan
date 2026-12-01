@@ -86,6 +86,17 @@ describe('ShortcutsModal markup', () => {
     expect(html).toContain('data-modes="all"')
     expect(html).toContain('In order: this sheet')
   })
+
+  it('lists the page keys in every mode', () => {
+    expect(html).toContain('data-shortcut="page-next"')
+    expect(html).toContain('data-shortcut="page-prev"')
+    expect(html).toContain('>Next page<')
+    expect(html).toContain('>Previous page<')
+    expect(html).toContain('>PgDn</kbd>')
+    expect(html).toContain('>PgUp</kbd>')
+    expect(html).toContain('<span class="sr-only">Page Down</span>')
+    expect(html).toContain('<span class="sr-only">Page Up</span>')
+  })
 })
 
 describe('ShortcutsModal platform and mode', () => {

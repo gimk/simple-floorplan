@@ -5,7 +5,7 @@
 import { useEffect, useRef } from 'react'
 import { useViewport } from '../../canvas/Viewport'
 import type { Vec } from '../../model/geometry'
-import { useDoc } from '../../model/store'
+import { getPageArtboards } from '../pages/activePage'
 import type { Artboard, Selection } from '../../model/types'
 import { useUi } from '../../shell/uiStore'
 import { selectArtboard } from '../artboards/selection'
@@ -106,7 +106,7 @@ export function startDesignMarquee(
     if (marquee) {
       const ui = useUi.getState()
       const artboardId = opts.artboardId ?? ui.activeArtboardId
-      const artboard = useDoc.getState().doc.artboards.find((a) => a.id === artboardId)
+      const artboard = getPageArtboards().find((a) => a.id === artboardId)
       const world = boxFromPoints(startWorld, opts.toWorld(ev.clientX, ev.clientY))
       // Shift + a selection that holds rooms mixes them with the furniture hits. Otherwise the
       // plain furniture marquee runs, exactly as before.
@@ -170,7 +170,7 @@ export function CanvasSelectLayer() {
   const onPointerDown = (e: React.PointerEvent<SVGRectElement>) => {
     if (e.button !== 0) return
     const startWorld = toWorld(e.clientX, e.clientY)
-    const hit = findArtboardAtPoint(startWorld, useDoc.getState().doc.artboards)
+    const hit = findArtboardAtPoint(startWorld, getPageArtboards())
     if (useUi.getState().mode === 'design') {
       designMarqueeCancel.current?.()
       designMarqueeCancel.current = startDesignMarquee(e, {
@@ -179,7 +179,7 @@ export function CanvasSelectLayer() {
         onDone: (marqueeRan) => {
           designMarqueeCancel.current = null
           if (marqueeRan) return
-          const latest = findArtboardAtPoint(startWorld, useDoc.getState().doc.artboards)
+          const latest = findArtboardAtPoint(startWorld, getPageArtboards())
           if (latest) selectArtboard(latest.id)
           else useUi.getState().set({ selection: { kind: 'none' } })
         },
@@ -214,7 +214,8 @@ export function CanvasSelectLayer() {
     e.currentTarget.releasePointerCapture?.(e.pointerId)
     useMarquee.getState().set(null)
     if (cancelled) return
-    const artboards = useDoc.getState().doc.artboards
+    // Only the artboards of the active page: a marquee never selects another page's rooms.
+    const artboards = getPageArtboards()
     const ui = useUi.getState()
     if (!g.marquee) {
       const hit = findArtboardAtPoint(g.startWorld, artboards)

@@ -5,6 +5,7 @@ import { Download, ClipboardCopy, ClipboardPaste, Ellipsis, ImagePlus, Keyboard,
 import { useStore } from 'zustand'
 import { Viewport } from './canvas/Viewport'
 import { ArtboardContent, ArtboardInspect, ArtboardsLayer } from './features/artboards'
+import { copyArtboards, cutArtboards, pasteArtboards } from './features/artboards/clipboard'
 import { CalibrateOverlay } from './features/background/CalibrateOverlay'
 import { RefImageInspect } from './features/background/RefImageInspect'
 import { RefImagesLayer } from './features/background/RefImagesLayer'
@@ -61,6 +62,7 @@ import { copyView3DPng } from './features/view3d/exportPng'
 import { SceneSettingsInspect } from './features/view3d/SceneSettingsInspect'
 import { ViewsPanel } from './features/view3d/ViewsPanel'
 import { PagesPanel } from './features/pages/PagesPanel'
+import { getActivePageId, getPageArtboards, usePageArtboards } from './features/pages/activePage'
 import { usePageShortcuts } from './features/pages/usePageShortcuts'
 import { WalkHud } from './features/view3d/WalkHud'
 import { toast, undoShortcut } from './features/toast'
@@ -217,7 +219,8 @@ function DesktopApp() {
   const calibratingImageId = useUi((s) => s.calibratingImageId)
   const refImages = useDoc((s) => s.doc.refImages)
   const title = useDoc((s) => s.doc.title)
-  const artboards = useDoc((s) => s.doc.artboards)
+  // Only the artboards of the active page reach the canvas (frames, rooms, furniture, openings).
+  const artboards = usePageArtboards()
   usePageShortcuts()
   const canUndo = useStore(useDoc.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useDoc.temporal, (s) => s.futureStates.length > 0)
@@ -441,6 +444,30 @@ function DesktopApp() {
           }
         }
       }
+      // Cmd/Ctrl+C, Cmd/Ctrl+X and Cmd/Ctrl+V copy, cut and paste the selected ARTBOARD (Plan mode).
+      // The three calls do nothing unless an artboard is selected (cut, paste: and the clipboard
+      // holds one), so the keys of a room, wall, opening or reference-image selection stay free for
+      // their own handler.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && useUi.getState().mode === 'plan') {
+        if (e.code === 'KeyC' || key === 'c') {
+          if (copyArtboards() > 0) {
+            e.preventDefault()
+            return
+          }
+        }
+        if (e.code === 'KeyX' || key === 'x') {
+          if (cutArtboards() > 0) {
+            e.preventDefault()
+            return
+          }
+        }
+        if (e.code === 'KeyV' || key === 'v') {
+          if (pasteArtboards().length > 0) {
+            e.preventDefault()
+            return
+          }
+        }
+      }
       // Alt + A / D / W / S / H / V align the selected furniture inside the selection bounds.
       if (e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
         const op = ALIGN_CODES[e.code]
@@ -548,7 +575,8 @@ function DesktopApp() {
         const ui = useUi.getState()
         const doc = useDoc.getState().doc
         const targetId = ui.selection.kind === 'artboard' ? ui.selection.artboardId : ui.activeArtboardId
-        const ab = doc.artboards.find((a) => a.id === targetId) ?? doc.artboards[0]
+        // Fall back to the first artboard of the active page: copying a picture of another page is a surprise.
+        const ab = doc.artboards.find((a) => a.id === targetId) ?? getPageArtboards()[0] ?? doc.artboards[0]
         if (!ab) return
         e.preventDefault()
         void copyArtboardPng(ab, {
@@ -636,13 +664,15 @@ function DesktopApp() {
         deleteMultiSelection(sel)
         return
       }
-      // An artboard delete keeps at least one artboard; the first remaining one becomes active.
+      // An artboard delete keeps at least one artboard in the document. The page may become empty:
+      // the first artboard of the active page then becomes active, or none does.
       if (sel.kind === 'artboard') {
         if (useDoc.getState().doc.artboards.length <= 1) return
         e.preventDefault()
         useDoc.getState().deleteArtboard(sel.artboardId)
-        const next = useDoc.getState().doc.artboards[0]
+        const next = getPageArtboards()[0]
         if (next) useUi.getState().set({ activeArtboardId: next.id, selection: { kind: 'artboard', artboardId: next.id } })
+        else useUi.getState().set({ activeArtboardId: null, selection: { kind: 'none' } })
       }
     }
     window.addEventListener('keydown', onKey)
@@ -748,7 +778,8 @@ function DesktopApp() {
     for (const file of list) {
       try {
         const img = await loadRefImageFile(file, center)
-        useDoc.getState().addRefImage(img)
+        // A new image belongs to the page the user is drawing on.
+        useDoc.getState().addRefImage({ ...img, pageId: getActivePageId() })
         useUi.getState().set({ selection: { kind: 'refImage', imageId: img.id } })
         toast(`Added reference image "${img.name}"`)
       } catch (err) {
@@ -838,6 +869,13 @@ function DesktopApp() {
 
   const activeBoard = artboards.find((a) => a.id === activeArtboardId) ?? artboards[0]
   const emptyPlan = mode === 'plan' && tool === 'select' && !!activeBoard && activeBoard.rooms.length === 0
+  // The active page holds no artboard at all: nothing can be drawn until one exists.
+  const emptyPage = mode === 'plan' && artboards.length === 0
+  /** Add an empty artboard to the active page and make it active. */
+  const addArtboardHere = () => {
+    const id = useDoc.getState().addArtboard(getActivePageId())
+    setUi({ activeArtboardId: id, selection: { kind: 'artboard', artboardId: id }, tool: 'select' })
+  }
   const leftInline = isMd && !leftCollapsed && !uiHidden
   const inspectInline = isLg && !inspectCollapsed && !uiHidden
   const leftSheet = !isMd && drawer === 'left' && !uiHidden
@@ -1120,6 +1158,21 @@ function DesktopApp() {
             {/* Walk mode HUD: reticle, keycaps, eye height / FOV and Exit. Renders nothing when walk is off. */}
             {mode === 'views' && <WalkHud />}
             </>
+          )}
+          {emptyPage && !uiHidden && (
+            <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4" data-testid="empty-page">
+              <div className="glass-hud pointer-events-auto relative w-full max-w-xs border border-rule! p-4 text-center">
+                <span className="pointer-events-none absolute -left-px -top-px h-1.5 w-1.5 border-l border-t border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -right-px -top-px h-1.5 w-1.5 border-r border-t border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l border-ink" aria-hidden="true" />
+                <span className="pointer-events-none absolute -bottom-px -right-px h-1.5 w-1.5 border-b border-r border-ink" aria-hidden="true" />
+                <h2 className="text-base font-semibold tracking-tight text-ink">This page is empty</h2>
+                <p className="mt-1 text-xs text-ink-3">Add an artboard to start drawing on it.</p>
+                <button type="button" className="mt-3 flex h-9 w-full items-center justify-center gap-1.5 border border-ink bg-ink px-2 text-xs font-medium text-paper hover:bg-ink-2 pointer-coarse:h-11" onClick={addArtboardHere}>
+                  <Square size={16} strokeWidth={1.25} aria-hidden="true" /> Add artboard
+                </button>
+              </div>
+            </div>
           )}
           {emptyPlan && !uiHidden && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4" data-testid="empty-state">

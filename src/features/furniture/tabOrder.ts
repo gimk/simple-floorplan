@@ -1,6 +1,6 @@
 // Tab / Shift+Tab in Design mode: step through the furniture items of one artboard in layer order,
 // wrapping around. Pure helper + the store action App.tsx calls. Units: cm.
-import { useDoc } from '../../model/store'
+import { getPageArtboards } from '../pages/activePage'
 import type { Selection } from '../../model/types'
 import { useUi } from '../../shell/uiStore'
 import { setFurnitureSelection } from './actions'
@@ -31,12 +31,15 @@ export function furnitureSelectionIds(sel: Selection, artboardId: string): strin
   return []
 }
 
-/** Tab / Shift+Tab: select the next or previous furniture item of the same artboard. */
+/**
+ * Tab / Shift+Tab: select the next or previous furniture item of the same artboard. Only the
+ * artboards of the active page count: a selection left on another page steps nowhere.
+ */
 export function selectNextFurniture(backwards: boolean): boolean {
   const ui = useUi.getState()
   const artboardId = selectionArtboardId(ui.selection)
   if (!artboardId) return false
-  const artboard = useDoc.getState().doc.artboards.find((a) => a.id === artboardId)
+  const artboard = getPageArtboards().find((a) => a.id === artboardId)
   if (!artboard) return false
   const id = nextFurnitureId(
     artboard.furniture.map((f) => f.id),

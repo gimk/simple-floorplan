@@ -4,9 +4,10 @@
 // 3D area stay free for the touch joystick.
 import { useEffect, useState, type RefObject } from 'react'
 import { Footprints, LogOut, SlidersHorizontal } from 'lucide-react'
-import { useDoc } from '../../model/store'
 import { useUi } from '../../shell/uiStore'
 import { useMediaQuery } from '../../shell/useDesktop'
+import { usePageArtboards } from '../pages/activePage'
+import { pickArtboard } from './activeArtboard'
 import { MobileViewSettings } from './MobileViewSettings'
 import { TouchJoystick } from './TouchStick'
 import type { CameraPreset, View3DHandle } from './cameraPresets'
@@ -33,8 +34,9 @@ export function MobileViewsBar({ handleRef }: { handleRef: RefObject<View3DHandl
   const walkMode = useUi((s) => s.walkMode)
   const coarsePointer = useMediaQuery('(pointer: coarse)')
   const activeId = useUi((s) => s.activeArtboardId)
-  const artboards = useDoc((s) => s.doc.artboards)
-  const artboard = artboards.find((a) => a.id === activeId) ?? artboards[0]
+  // Only the artboards of the active page: the page picker of the top bar switches pages.
+  const artboards = usePageArtboards()
+  const artboard = pickArtboard(artboards, activeId)
   const views = artboard?.views ?? []
   const [settingsOpen, setSettingsOpen] = useState(false)
   // The last tapped saved view. It clears when the user orbits or zooms the 3D view, or starts to walk.

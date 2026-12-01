@@ -8,6 +8,7 @@ import { useCallback, type KeyboardEvent } from 'react'
 import type { Artboard, MultiTarget, ProjectDoc, Selection } from '../model/types'
 import { area } from '../model/geometry'
 import { useDoc } from '../model/store'
+import { getPageArtboards } from '../features/pages/activePage'
 import { useUi } from '../shell/uiStore'
 import { roomWalls, moveRoom, formatLengthCm } from '../features/rooms/ops'
 import { syncOpeningsForRoomChange } from '../features/openings/sync'
@@ -212,7 +213,10 @@ export function useCanvasKeyboard() {
     if (ui.viewerMode) return
     if (ui.tool !== 'select') return
     const store = useDoc.getState()
-    const artboard = store.doc.artboards.find((a) => a.id === ui.activeArtboardId) ?? store.doc.artboards[0]
+    // Tab walks the active artboard of the ACTIVE PAGE: an `activeArtboardId` left on another page
+    // (after an undo) falls back to the first artboard of this page.
+    const pageArtboards = getPageArtboards()
+    const artboard = pageArtboards.find((a) => a.id === ui.activeArtboardId) ?? pageArtboards[0]
     if (!artboard) return
 
     if (e.key === 'Tab') {

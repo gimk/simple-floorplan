@@ -6,6 +6,7 @@
 // The Export card (Phase 5) stays available in Plan AND Design mode: exporting changes no data.
 import { useId, useState } from 'react'
 import { Clipboard, Copy, Download, Frame, Image, Plus } from 'lucide-react'
+import { artboardsOnPage, moveArtboardToPage, pageIdOf } from '../../model/pages'
 import { useDoc } from '../../model/store'
 import { MAX_WALL_THICKNESS_CM, MIN_WALL_THICKNESS_CM } from '../../model/types'
 import type { Artboard, PrecisionCm } from '../../model/types'
@@ -26,6 +27,7 @@ import {
   ROW_OFF,
   ROW_ON,
   Segmented,
+  SelectField,
   StatGrid,
   TextField,
   formatM2,
@@ -56,6 +58,7 @@ const PRECISION_OPTIONS = [
 
 export function ArtboardInspect({ artboardId, className, readOnly = false }: ArtboardInspectProps) {
   const artboards = useDoc((s) => s.doc.artboards)
+  const pages = useDoc((s) => s.doc.pages)
   const projectTitle = useDoc((s) => s.doc.title)
   const projectNorth = useDoc((s) => s.doc.northDeg)
   const activeArtboardId = useUi((s) => s.activeArtboardId)
@@ -66,6 +69,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const wallId = useId()
   const northId = useId()
   const floorId = useId()
+  const pageId = useId()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const wanted = artboardId ?? activeArtboardId
@@ -74,6 +78,9 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
 
   const areaM2 = artboardAreaM2(artboard)
   const frame = artboardFrame(artboard)
+  // Page of the artboard: its own page, else the first one (same rule as the model, see pageIdOf).
+  const pageList = pages ?? []
+  const artboardPage = pageList.find((p) => p.id === artboard.pageId) ?? pageList[0]
   const onlyOne = artboards.length <= 1
   const selectedRooms = new Set(
     selection.kind === 'room' && selection.artboardId === artboard.id ? selection.roomIds : [],
@@ -91,6 +98,17 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
     if (name === '') return false
     if (name === artboard.name) return
     patch((a) => { a.name = name })
+  }
+
+  /**
+   * Move the artboard to another page. One undo step; the current page stays active, so the artboard
+   * leaves the canvas and the card says where it went.
+   */
+  const commitPage = (value: string) => {
+    const page = pageList.find((p) => p.id === value)
+    if (!page || page.id === artboardPage?.id) return
+    useDoc.getState().update((doc) => { moveArtboardToPage(doc, artboard.id, value) })
+    toast(`Moved to ${page.name}`)
   }
 
   const commitCeiling = (value: number | null): boolean | void => {
@@ -156,7 +174,8 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   }
 
   const add = () => {
-    const id = useDoc.getState().addArtboard()
+    // The new artboard joins the page of the artboard in the card (else the first page).
+    const id = useDoc.getState().addArtboard(artboard.pageId)
     selectArtboard(id)
   }
 
@@ -169,7 +188,8 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
     toast(`Deleted ${deletedName}`, { kind: 'info', actionLabel: 'Undo', onAction: () => useDoc.getState().undo() })
     // Read the artboards AFTER the delete: `doc.doc` is the document before it, so the old code
     // always selected the deleted artboard again (and the card showed nothing useful).
-    const next = useDoc.getState().doc.artboards[0]
+    const after = useDoc.getState().doc
+    const next = artboardsOnPage(after, pageIdOf(after, artboard))[0]
     if (next) selectArtboard(next.id, 'none')
   }
 
@@ -220,6 +240,19 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
             invalidMessage="Type a name for the artboard."
           />
         </FieldRow>
+
+        {pageList.length > 1 && (
+          <FieldRow label="Page" htmlFor={pageId} hint="moves the artboard">
+            <SelectField
+              id={pageId}
+              ariaLabel="Artboard page"
+              value={artboardPage?.id ?? ''}
+              options={pageList.map((p) => ({ value: p.id, label: p.name }))}
+              onChange={commitPage}
+              disabled={readOnly}
+            />
+          </FieldRow>
+        )}
 
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Artboard frame" data-testid="artboard-frame-form">
           {([

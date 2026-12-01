@@ -117,6 +117,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       }),
       s('walk-run', 'Walk: move faster', VIEWS, [['Shift']], { note: 'hold while moving in walk mode' }),
       s('walk-exit', 'Walk: exit walk mode', VIEWS, [['Esc']], { note: 'while in walk mode' }),
+      s('page-next', 'Next page', ALL, [['PageDown']]),
+      s('page-prev', 'Previous page', ALL, [['PageUp']]),
     ],
   },
   {
@@ -225,7 +227,7 @@ export function isActionWord(token: string): boolean {
 }
 
 const MAC_GLYPH: Record<string, string> = { Mod: '⌘', Shift: '⇧', Alt: '⌥', Ctrl: '⌃' }
-const GLYPH: Record<string, string> = { Up: '↑', Down: '↓', Arrows: '←↑↓→', Mod: 'Ctrl' }
+const GLYPH: Record<string, string> = { Up: '↑', Down: '↓', Arrows: '←↑↓→', Mod: 'Ctrl', PageDown: 'PgDn', PageUp: 'PgUp' }
 
 /** The text on a keycap. */
 export function keyGlyph(token: string, mac: boolean): string {
@@ -239,6 +241,8 @@ const SPOKEN: Record<string, string> = {
   Up: 'Up arrow',
   Down: 'Down arrow',
   Arrows: 'Arrow keys',
+  PageDown: 'Page Down',
+  PageUp: 'Page Up',
   '+': 'plus',
   '-': 'minus',
   '[': 'left bracket',

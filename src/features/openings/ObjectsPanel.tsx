@@ -9,6 +9,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { DoorOpen, Eye, EyeOff, Frame, ImagePlus, Lock, LockOpen, RectangleHorizontal } from 'lucide-react'
 import { useDoc } from '../../model/store'
+import { getPageArtboards, usePageRefImages } from '../pages/activePage'
 import type { OpeningKind } from '../../model/types'
 import { BTN, BTN_PRIMARY, EmptyHint, INPUT, IconButton, LABEL, MUTED, PanelSection, ROW, ROW_OFF, ROW_ON } from '../../shell/panel'
 import { newId } from '../../model/schema'
@@ -96,10 +97,10 @@ function PickerButton({ item, armed }: { item: PickerItem; armed: boolean }) {
   )
 }
 
-/** Artboard that receives a new room: the active one, else the first. */
+/** Artboard that receives a new room: the active one of the page, else the first of the page. */
 function targetArtboard() {
-  const { doc } = useDoc.getState()
-  return doc.artboards.find((a) => a.id === useUi.getState().activeArtboardId) ?? doc.artboards[0]
+  const list = getPageArtboards()
+  return list.find((a) => a.id === useUi.getState().activeArtboardId) ?? list[0]
 }
 
 /** Parse "0,0 400,0 400,300 0,300" into points (each point is "x,y"). Null when under 3 points or junk remains. */
@@ -195,7 +196,8 @@ function AddRoomForm() {
 
 /** Left panel of Plan mode: the opening picker and the reference image list. */
 export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
-  const refImages = useDoc((s) => s.doc.refImages)
+  // Only the reference images of the active page: the list follows what the canvas shows.
+  const refImages = usePageRefImages()
   const tool = useUi((s) => s.tool)
   const placingKind = useUi((s) => s.placingOpeningKind)
   const selection = useUi((s) => s.selection)

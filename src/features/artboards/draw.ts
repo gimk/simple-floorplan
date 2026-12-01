@@ -1,10 +1,12 @@
 // Pure helpers of the Artboard tool: frame rectangle from a drag, and artboard creation.
 // No React here, so the unit tests can import it in the node environment.
 import type { Vec } from '../../model/geometry'
+import { artboardsOnPage } from '../../model/pages'
 import { createArtboard } from '../../model/schema'
 import { useDoc } from '../../model/store'
 import type { Artboard } from '../../model/types'
 import { ARTBOARD_PAD_CM, MIN_ARTBOARD_HEIGHT_CM, MIN_ARTBOARD_WIDTH_CM } from './frame'
+import { getActivePageId } from '../pages/activePage'
 
 /** Snap step of the drawn frame corners, in cm. */
 export const ARTBOARD_SNAP_CM = 10
@@ -55,15 +57,18 @@ export const isArtboardClick = (start: Vec, end: Vec): boolean =>
   Math.abs(end.x - start.x) < ARTBOARD_CLICK_THRESHOLD_CM && Math.abs(end.y - start.y) < ARTBOARD_CLICK_THRESHOLD_CM
 
 /**
- * Create an artboard whose frame is `rect`, as ONE undo step. The frame of an empty artboard
- * starts ARTBOARD_PAD_CM left/above its origin, so the origin goes inside the rectangle.
- * Returns the new artboard id.
+ * Create an artboard whose frame is `rect`, as ONE undo step, on the active page. The frame of an
+ * empty artboard starts ARTBOARD_PAD_CM left/above its origin, so the origin goes inside the
+ * rectangle. Returns the new artboard id.
  */
 export function addArtboardWithFrame(rect: FrameRect): string {
   const doc = useDoc.getState()
-  const a = createArtboard(nextArtboardName(doc.doc.artboards), rect.x + ARTBOARD_PAD_CM, rect.y + ARTBOARD_PAD_CM)
+  const pageId = getActivePageId()
+  const onPage = artboardsOnPage(doc.doc, pageId)
+  const a = createArtboard(nextArtboardName(onPage), rect.x + ARTBOARD_PAD_CM, rect.y + ARTBOARD_PAD_CM)
   a.widthCm = rect.w
   a.heightCm = rect.h
+  a.pageId = pageId
   doc.update((d) => { d.artboards.push(a) })
   return a.id
 }

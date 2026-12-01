@@ -3,7 +3,8 @@
 import { area, signedArea } from '../model/geometry'
 import type { Vec } from '../model/geometry'
 import { createArtboard, newId } from '../model/schema'
-import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, ProjectDoc, Room, WallKind } from '../model/types'
+import { addPage, artboardsOnPage, deletePage, duplicatePage, firstPageId, moveArtboardToPage, movePage, pageIdOf, renamePage } from '../model/pages'
+import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, Page, ProjectDoc, Room, WallKind } from '../model/types'
 import { artboardFrame } from '../features/artboards/frame'
 import { MAX_FLOOR, MIN_FLOOR, normalizeDeg } from '../features/artboards/compass'
 import { cornerRadiiPatch, MAX_FURNITURE_CM, MIN_FURNITURE_CM } from '../features/furniture/geometry'
@@ -41,7 +42,13 @@ type OnArtboard = { artboardId?: string }
 export type AgentCommand =
   | { type: 'set_title'; title: string }
   | { type: 'set_north'; northDeg: number }
-  | { type: 'add_artboard'; name?: string; xCm?: number; yCm?: number; widthCm?: number; heightCm?: number; ceilingHeightCm?: number; wallThicknessCm?: number }
+  | { type: 'add_page'; name?: string }
+  | { type: 'rename_page'; pageId: string; name: string }
+  | { type: 'move_page'; pageId: string; toIndex: number }
+  | { type: 'duplicate_page'; pageId: string }
+  | { type: 'delete_page'; pageId: string }
+  | { type: 'move_artboard_to_page'; artboardId: string; pageId: string }
+  | { type: 'add_artboard'; name?: string; pageId?: string; xCm?: number; yCm?: number; widthCm?: number; heightCm?: number; ceilingHeightCm?: number; wallThicknessCm?: number }
   | ({ type: 'update_artboard'; patch: ArtboardPatch } & OnArtboard)
   | ({ type: 'duplicate_artboard'; name?: string } & OnArtboard)
   | { type: 'delete_artboard'; artboardId: string }
@@ -159,6 +166,27 @@ const getArtboard = (doc: ProjectDoc, artboardId: string | undefined): Artboard 
   return doc.artboards.find((a) => a.id === id) ?? fail(`Artboard "${id}" not found.`)
 }
 
+/** The artboard with this exact id: `artboardId` is required, an unknown id is an error. */
+const artboardById = (doc: ProjectDoc, artboardId: unknown): Artboard => {
+  const id = needStr(artboardId, 'artboardId')
+  return doc.artboards.find((a) => a.id === id) ?? fail(`Artboard "${id}" not found.`)
+}
+
+/** The page with this id: `pageId` is required, an unknown id is an error. */
+const getPage = (doc: ProjectDoc, pageId: unknown): Page => {
+  const id = needStr(pageId, 'pageId')
+  return (doc.pages ?? []).find((p) => p.id === id) ?? fail(`Page "${id}" not found.`)
+}
+
+/** The page with this id, or the first page when `pageId` is omitted or null. */
+const pageOrFirst = (doc: ProjectDoc, pageId: unknown): Page => {
+  if (pageId === undefined || pageId === null) {
+    const id = firstPageId(doc)
+    return doc.pages!.find((p) => p.id === id)!
+  }
+  return getPage(doc, pageId)
+}
+
 const getRoom = (ab: Artboard, roomId: string): Room => ab.rooms.find((r) => r.id === roomId) ?? fail(`Room "${roomId}" not found in artboard "${ab.id}".`)
 const getOpening = (ab: Artboard, id: string): Opening => ab.openings.find((o) => o.id === id) ?? fail(`Opening "${id}" not found in artboard "${ab.id}".`)
 const getFurniture = (ab: Artboard, id: string): FurnitureItem => ab.furniture.find((f) => f.id === id) ?? fail(`Furniture "${id}" not found in artboard "${ab.id}".`)
@@ -224,8 +252,49 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       d.northDeg = normalizeDeg(cmd.northDeg)
       return { northDeg: d.northDeg }
     }
+    case 'add_page': {
+      const name = cmd.name === undefined ? undefined : needStr(cmd.name, 'name')
+      const pageId = addPage(d, name)
+      const page = d.pages!.find((p) => p.id === pageId)!
+      return { pageId, name: page.name }
+    }
+    case 'rename_page': {
+      const page = getPage(d, cmd.pageId)
+      const name = needStr(cmd.name, 'name')
+      if (!renamePage(d, page.id, name)) return fail('name must not be empty.')
+      return { pageId: page.id, name: page.name }
+    }
+    case 'move_page': {
+      const page = getPage(d, cmd.pageId)
+      const toIndex = needNum(cmd.toIndex, 'toIndex')
+      if (!movePage(d, page.id, toIndex)) return fail(`Page "${page.id}" not found.`)
+      return { pageId: page.id, index: d.pages!.findIndex((p) => p.id === page.id) }
+    }
+    case 'duplicate_page': {
+      const page = getPage(d, cmd.pageId)
+      const pageId = duplicatePage(d, page.id)
+      if (!pageId) return fail(`Page "${page.id}" not found.`)
+      return { pageId, sourcePageId: page.id, name: d.pages!.find((p) => p.id === pageId)!.name }
+    }
+    case 'delete_page': {
+      const page = getPage(d, cmd.pageId)
+      if ((d.pages?.length ?? 0) <= 1) return fail('Cannot delete the last page.')
+      // deletePage also refuses a delete that would empty `artboards`: the schema needs one.
+      if (!deletePage(d, page.id)) return fail('Cannot delete the page: the project would have no artboard.')
+      return { deletedPageId: page.id }
+    }
+    case 'move_artboard_to_page': {
+      const ab = artboardById(d, cmd.artboardId)
+      const page = getPage(d, cmd.pageId)
+      if (!moveArtboardToPage(d, ab.id, page.id)) return fail(`Page "${page.id}" not found.`)
+      return { artboardId: ab.id, pageId: page.id }
+    }
     case 'add_artboard': {
-      const a = createArtboard(cmd.name ?? nextArtboardName(d.artboards), 0, 0)
+      const page = pageOrFirst(d, cmd.pageId)
+      // Placement and the default name look at the artboards of the page only, like the app store.
+      const onPage = artboardsOnPage(d, page.id)
+      const a = createArtboard(cmd.name ?? nextArtboardName(onPage), 0, 0)
+      a.pageId = page.id
       if (cmd.xCm !== undefined || cmd.yCm !== undefined) {
         a.xCm = cmd.xCm === undefined ? 0 : needNum(cmd.xCm, 'xCm')
         a.yCm = cmd.yCm === undefined ? 0 : needNum(cmd.yCm, 'yCm')
@@ -234,9 +303,9 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       if (cmd.heightCm !== undefined) a.heightCm = needPos(cmd.heightCm, 'heightCm')
       if (cmd.ceilingHeightCm !== undefined) a.ceilingHeightCm = needPos(cmd.ceilingHeightCm, 'ceilingHeightCm')
       if (cmd.wallThicknessCm !== undefined) a.wallThicknessCm = needNum(cmd.wallThicknessCm, 'wallThicknessCm')
-      if (cmd.xCm === undefined && cmd.yCm === undefined) placeRightOf(a, d.artboards)
+      if (cmd.xCm === undefined && cmd.yCm === undefined) placeRightOf(a, onPage)
       d.artboards.push(a)
-      return { artboardId: a.id, name: a.name }
+      return { artboardId: a.id, name: a.name, pageId: a.pageId }
     }
     case 'update_artboard': {
       const a = getArtboard(d, cmd.artboardId)
@@ -253,6 +322,8 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       const c = cloneArtboard(src)
       c.id = newId()
       c.name = cmd.name ?? `${src.name} (copy)`
+      // The copy stays on the page of its source and is placed among that page's artboards.
+      c.pageId = pageIdOf(d, src)
       const roomIds = new Map<string, string>()
       c.rooms.forEach((r) => { const id = newId(); roomIds.set(r.id, id); r.id = id })
       c.openings.forEach((o) => { o.id = newId(); const rid = o.roomId && roomIds.get(o.roomId); if (rid) o.roomId = rid })
@@ -268,9 +339,9 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
           f.groupId = gid
         }
       })
-      placeRightOf(c, d.artboards)
+      placeRightOf(c, artboardsOnPage(d, c.pageId))
       d.artboards.push(c)
-      return { artboardId: c.id, sourceArtboardId: src.id }
+      return { artboardId: c.id, sourceArtboardId: src.id, pageId: c.pageId }
     }
     case 'delete_artboard': {
       if (d.artboards.length <= 1) return fail('Cannot delete the last artboard.')

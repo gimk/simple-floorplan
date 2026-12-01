@@ -1,8 +1,11 @@
 // Browser download of one artboard: SVG file straight from the renderer, PNG through a canvas.
+// Also the multi-artboard export (current page or every page), one file per artboard.
 // React-free; the DOM work is kept here so the renderer stays pure and testable in Node.
-import type { Artboard } from '../../model/types'
+import type { Artboard, ProjectDoc } from '../../model/types'
 import { renderArtboardSvg, slugFilename } from './artboardSvg'
 import type { ExportOptions } from './artboardSvg'
+import { planExports } from './exportOrder'
+import type { ExportScope } from './exportOrder'
 import { CANVAS_PAPER } from '../../shell/canvasTokens'
 
 /** Page background of the exported picture (kept in step with the renderer). */
@@ -86,6 +89,37 @@ export async function renderArtboardPngBlob(artboard: Artboard, opts?: ExportOpt
 export async function downloadArtboardPng(artboard: Artboard, opts?: ExportOptions): Promise<void> {
   const blob = await renderArtboardPngBlob(artboard, opts)
   saveBlob(blob, slugFilename(artboard.name || opts?.projectTitle || '', 'png'))
+}
+
+/**
+ * Download every artboard of `scope` as SVG files: the active page (the default) or every page, in
+ * page order then artboard order. Returns the number of files written.
+ */
+export function downloadArtboardsSvg(
+  doc: ProjectDoc,
+  scope: ExportScope = 'page',
+  opts?: ExportOptions,
+  activePageId?: string | null,
+): number {
+  const plan = planExports(doc, scope, 'svg', activePageId)
+  for (const entry of plan) saveBlob(svgBlob(renderArtboardSvg(entry.artboard, opts).svg), entry.filename)
+  return plan.length
+}
+
+/**
+ * Download every artboard of `scope` as PNG files: the active page (the default) or every page, in
+ * page order then artboard order. One file at a time, so the browser keeps the order.
+ * Returns the number of files written.
+ */
+export async function downloadArtboardsPng(
+  doc: ProjectDoc,
+  scope: ExportScope = 'page',
+  opts?: ExportOptions,
+  activePageId?: string | null,
+): Promise<number> {
+  const plan = planExports(doc, scope, 'png', activePageId)
+  for (const entry of plan) saveBlob(await renderArtboardPngBlob(entry.artboard, opts), entry.filename)
+  return plan.length
 }
 
 /**

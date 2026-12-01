@@ -129,9 +129,46 @@ function checkOpening(o: Opening, ab: Artboard, base: string, issues: Validation
   }
 }
 
+/**
+ * Page checks: ids are unique, every `pageId` names a page, and a project has at least one page.
+ * A raw document without `pages` is legal (the app normalizes it to one page that holds everything),
+ * so it is only a warning. An unknown `pageId` is not repaired here: it is an error when the document
+ * has pages.
+ */
+function checkPages(doc: ProjectDoc, issues: ValidationIssue[]): void {
+  const pages = doc.pages ?? []
+  if (pages.length === 0) {
+    issues.push({
+      code: 'pages.missing',
+      severity: 'warning',
+      path: 'pages',
+      message: 'The project has no page: it is read as one page that holds every artboard and reference image.',
+    })
+    return
+  }
+  const known = new Set<string>()
+  pages.forEach((p, i) => {
+    if (known.has(p.id)) {
+      issues.push({ code: 'pages.duplicate_id', severity: 'error', path: `pages[${i}].id`, message: `Page id "${p.id}" is used by more than one page.` })
+    }
+    known.add(p.id)
+  })
+  doc.artboards.forEach((a, i) => {
+    if (a.pageId !== undefined && !known.has(a.pageId)) {
+      issues.push({ code: 'page.unknown', severity: 'error', path: `artboards[${i}].pageId`, message: `Artboard "${a.name}" is on page "${a.pageId}", which does not exist.` })
+    }
+  })
+  doc.refImages.forEach((img, i) => {
+    if (img.pageId !== undefined && !known.has(img.pageId)) {
+      issues.push({ code: 'page.unknown', severity: 'error', path: `refImages[${i}].pageId`, message: `Reference image "${img.name}" is on page "${img.pageId}", which does not exist.` })
+    }
+  })
+}
+
 /** Semantic checks of a schema-valid document. */
 export function semanticIssues(doc: ProjectDoc): ValidationIssue[] {
   const issues: ValidationIssue[] = []
+  checkPages(doc, issues)
   doc.artboards.forEach((ab, ai) => {
     ab.rooms.forEach((room, ri) => checkRoom(room, `artboards[${ai}].rooms[${ri}]`, issues))
     ab.openings.forEach((o, oi) => checkOpening(o, ab, `artboards[${ai}].openings[${oi}]`, issues))

@@ -1,6 +1,7 @@
 // Plan list helpers of the phone viewer. Read-only: nothing here writes a document.
+import { artboardsOnPage } from '../../model/pages'
 import { parseProjectDoc } from '../../model/schema'
-import type { ProjectDoc } from '../../model/types'
+import type { Artboard, ProjectDoc } from '../../model/types'
 
 export type LocalPlan = { id: string; title: string; savedAt: string; floors: number; rooms: number }
 
@@ -28,6 +29,28 @@ export function duplicateSuffixes(entries: readonly { title: string; time: strin
 /** "2 floors · 5 rooms" (singular when 1). */
 export function planCounts(floors: number, rooms: number): string {
   return `${floors} ${floors === 1 ? 'floor' : 'floors'} · ${rooms} ${rooms === 1 ? 'room' : 'rooms'}`
+}
+
+/** One entry of the page picker of the top bar. */
+export type PageChoice = { id: string; name: string }
+
+/** Pages of the document, in document order, for the page picker. A document without pages gives []. */
+export function pageChoices(doc: ProjectDoc): PageChoice[] {
+  return (doc.pages ?? []).map((p) => ({ id: p.id, name: p.name.trim() || 'Page' }))
+}
+
+/** The viewer shows a page picker only when the plan has more than one page. */
+export function showPagePicker(doc: ProjectDoc): boolean {
+  return pageChoices(doc).length > 1
+}
+
+/**
+ * Artboards of one page, in document order. `pageId` that is null or unknown gives the first page,
+ * and a document without pages gives every artboard (nothing to filter).
+ */
+export function artboardsOfPage(doc: ProjectDoc, pageId: string | null): Artboard[] {
+  const id = pageId && doc.pages?.some((p) => p.id === pageId) ? pageId : doc.pages?.[0]?.id
+  return id ? artboardsOnPage(doc, id) : doc.artboards
 }
 
 /** True when the plan has nothing to show: no room, no opening, no furniture, no visible image. */

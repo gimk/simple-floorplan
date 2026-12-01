@@ -5,11 +5,13 @@ import type { RefObject } from 'react'
 import { Camera, ClipboardCopy, Download, ImageDown, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import { newId } from '../../model/schema'
 import { useDoc } from '../../model/store'
+import { usePageArtboards } from '../pages/activePage'
 import type { Artboard, SavedView, WallViewMode } from '../../model/types'
 import { BTN, BTN_PRIMARY, EmptyHint, IconButton, INPUT, PanelSection, SelectField } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { toast, undoToast } from '../toast'
 import type { CameraPreset, CameraSnapshot, View3DHandle } from './cameraPresets'
+import { pickArtboard } from './activeArtboard'
 import { copyView3DPng, downloadView3DPng } from './exportPng'
 
 const PRESETS: { preset: CameraPreset; label: string; title: string }[] = [
@@ -112,8 +114,9 @@ function useViewThumbnails(handleRef: RefObject<View3DHandle | null>, artboard: 
 export function ViewsPanel({ handleRef }: Props) {
   const activeId = useUi((s) => s.activeArtboardId)
   const setUi = useUi((s) => s.set)
-  const artboards = useDoc((s) => s.doc.artboards)
-  const artboard = artboards.find((a) => a.id === activeId) ?? artboards[0]
+  // Only the artboards of the active page: the page list panel above switches pages.
+  const artboards = usePageArtboards()
+  const artboard = pickArtboard(artboards, activeId)
   const views = artboard?.views ?? []
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState('')

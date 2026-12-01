@@ -6,7 +6,7 @@ import { ToolHint } from '../../canvas/ToolHint'
 import { dist, fmtCm, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import { newId } from '../../model/schema'
-import { useDoc } from '../../model/store'
+import { getPageArtboards, usePageArtboards } from '../pages/activePage'
 import { FREE_SNAP_LABEL, getModifiers, isFreeSnap, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import type { Modifiers } from '../../shell/modifiers'
 import { useUi } from '../../shell/uiStore'
@@ -29,7 +29,8 @@ const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 export function RoomToolsOverlay() {
   const mode = useUi((s) => s.mode)
   const tool = useUi((s) => s.tool)
-  const hasArtboard = useDoc((s) => s.doc.artboards.length > 0)
+  // No artboard on the active page: nothing to draw a room on.
+  const hasArtboard = usePageArtboards().length > 0
   if (mode !== 'plan' || !hasArtboard || (tool !== 'rect' && tool !== 'pen' && tool !== 'cutout')) return null
   return <ToolSurface key={tool} tool={tool} />
 }
@@ -92,10 +93,10 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
   const activeId = useUi((s) => s.activeArtboardId)
   // Target artboard: locked on the first click of a gesture to the artboard under the cursor.
   const [lockedId, setLockedId] = useState<string | null>(null)
-  const artboard = useDoc((s) => {
-    const list = s.doc.artboards
-    return list.find((a) => a.id === lockedId) ?? list.find((a) => a.id === activeId) ?? list[0]
-  })
+  // Target artboard, always one of the active page: an `activeArtboardId` that points at another
+  // page (after an undo) falls back to the first artboard of this page.
+  const pageArtboards = usePageArtboards()
+  const artboard = pageArtboards.find((a) => a.id === lockedId) ?? pageArtboards.find((a) => a.id === activeId) ?? pageArtboards[0]
   const artboardRef = useRef(artboard)
   useEffect(() => { artboardRef.current = artboard })
   const [start, setStart] = useState<Vec | null>(null)
@@ -116,7 +117,7 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
   }
   /** First click of a gesture: choose the artboard under the cursor and make it active. */
   const lockTarget = (e: { clientX: number; clientY: number }) => {
-    const list = useDoc.getState().doc.artboards
+    const list = getPageArtboards()
     if (list.length === 0) return
     const target = pickArtboard(list, toWorld(e.clientX, e.clientY), useUi.getState().activeArtboardId)
     artboardRef.current = target

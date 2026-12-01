@@ -2,7 +2,8 @@
 // through the pure command layer in `src/core`. Every successful `exec` is one undo step.
 // Units: cm and degrees. All return values are JSON-serializable.
 import { applyCommand, applyCommands, summarizeProject, validateProject } from '../core'
-import type { AgentCommand, ProjectSummary, ValidationIssue } from '../core'
+import type { AgentCommand, PageSummary, ProjectSummary, ValidationIssue } from '../core'
+import { getActivePageId, setActivePage as setActivePageUi } from '../features/pages/activePage'
 import { renderArtboardSvg } from '../features/export/artboardSvg'
 import { cloneDoc, docBounds, artboardBounds, useDoc } from '../model/store'
 import type { ProjectDoc, Selection } from '../model/types'
@@ -17,6 +18,8 @@ export type AgentUiState = {
   mode: Mode
   tool: Tool
   activeArtboardId: string | null
+  /** The page the canvas shows. Always a page of the project (the first one by default). */
+  activePageId: string
   selection: Selection
   view: View
 }
@@ -36,6 +39,8 @@ export interface SfpAgentBridge {
   getDoc(): ProjectDoc
   getUi(): AgentUiState
   summarize(): ProjectSummary
+  /** The pages of the project, in the order of the page list. */
+  getPages(): PageSummary[]
   validate(): ReturnType<typeof validateProject>
   exec(cmdOrCmds: AgentCommand | AgentCommand[], opts?: { dryRun?: boolean }): ExecResult
   dryRun(cmdOrCmds: AgentCommand | AgentCommand[]): ExecResult
@@ -45,6 +50,8 @@ export interface SfpAgentBridge {
   setTool(tool: Tool): void
   select(selection: Selection): void
   setActiveArtboard(artboardId: string): boolean
+  /** Show a page: saves the camera of the current page and restores the camera of the new one. */
+  setActivePage(pageId: string): boolean
   setView(view: View): void
   fitView(artboardId?: string): boolean
   loadProject(input: unknown): LoadResult
@@ -121,9 +128,11 @@ export function createAgentBridge(): SfpAgentBridge {
     getDoc: () => JSON.parse(JSON.stringify(useDoc.getState().doc)) as ProjectDoc,
     getUi: () => {
       const { mode, tool, activeArtboardId, selection, view } = useUi.getState()
-      return JSON.parse(JSON.stringify({ mode, tool, activeArtboardId, selection, view })) as AgentUiState
+      const activePageId = getActivePageId()
+      return JSON.parse(JSON.stringify({ mode, tool, activeArtboardId, activePageId, selection, view })) as AgentUiState
     },
     summarize: () => summarizeProject(useDoc.getState().doc),
+    getPages: () => summarizeProject(useDoc.getState().doc).pages,
     validate: () => {
       const r = validateProject(useDoc.getState().doc)
       return { ok: r.ok, issues: r.issues }
@@ -144,6 +153,11 @@ export function createAgentBridge(): SfpAgentBridge {
     setActiveArtboard: (artboardId) => {
       if (!useDoc.getState().doc.artboards.some((a) => a.id === artboardId)) return false
       useUi.getState().set({ activeArtboardId: artboardId })
+      return true
+    },
+    setActivePage: (pageId) => {
+      if (!useDoc.getState().doc.pages?.some((p) => p.id === pageId)) return false
+      setActivePageUi(pageId)
       return true
     },
     setView: (view) => {

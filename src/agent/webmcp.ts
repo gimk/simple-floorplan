@@ -30,7 +30,7 @@ const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
 
 const COMMAND_SCHEMA = {
   type: 'object',
-  description: 'One command. "type" is one of: set_title, set_north, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture. Other fields depend on the type (see /llms.txt). Units: cm and degrees.',
+  description: 'One command. "type" is one of: set_title, set_north, add_page, rename_page, move_page, duplicate_page, delete_page, move_artboard_to_page, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture. Other fields depend on the type (see /llms.txt). Units: cm and degrees.',
   properties: { type: { type: 'string' } },
   required: ['type'],
   additionalProperties: true,
@@ -48,7 +48,7 @@ export function createWebMcpTools(bridge: SfpAgentBridge): WebMcpTool[] {
   return [
     {
       name: 'sfp_get_project',
-      description: 'Get a compact summary of the open project (artboards, rooms, openings, furniture, areas) and the UI state.',
+      description: 'Get a compact summary of the open project (pages, artboards, rooms, openings, furniture, areas) and the UI state.',
       inputSchema: obj({}),
       execute: () => json({ summary: bridge.summarize(), ui: bridge.getUi() }),
     },
@@ -92,11 +92,12 @@ export function createWebMcpTools(bridge: SfpAgentBridge): WebMcpTool[] {
     },
     {
       name: 'sfp_set_ui',
-      description: 'Set UI state: mode, tool, active artboard, selection and view. All fields are optional. "fit" fits the view to an artboard (or all when true).',
+      description: 'Set UI state: mode, tool, active page, active artboard, selection and view. All fields are optional. "fit" fits the view to an artboard (or all when true).',
       inputSchema: obj({
         mode: { type: 'string', enum: ['plan', 'design', 'views'] },
         tool: { type: 'string', enum: ['select', 'rect', 'pen', 'cutout', 'place-opening', 'calibrate-image', 'tape', 'artboard'] },
         activeArtboardId: { type: 'string' },
+        activePageId: { type: 'string', description: 'Show that page of the project.' },
         selection: SELECTION_SCHEMA,
         view: obj({ x: { type: 'number' }, y: { type: 'number' }, zoom: { type: 'number' } }, ['x', 'y', 'zoom']),
         fit: { oneOf: [{ type: 'boolean' }, { type: 'string' }], description: 'true = fit all; a string = fit that artboard id.' },
@@ -107,6 +108,9 @@ export function createWebMcpTools(bridge: SfpAgentBridge): WebMcpTool[] {
         if (typeof input.tool === 'string' && input.mode !== 'views') bridge.setTool(input.tool as Parameters<SfpAgentBridge['setTool']>[0])
         if (typeof input.activeArtboardId === 'string' && !bridge.setActiveArtboard(input.activeArtboardId)) {
           return json({ ok: false, error: `Artboard "${input.activeArtboardId}" not found.` }, true)
+        }
+        if (typeof input.activePageId === 'string' && !bridge.setActivePage(input.activePageId)) {
+          return json({ ok: false, error: `Page "${input.activePageId}" not found.` }, true)
         }
         if (input.selection && typeof input.selection === 'object') bridge.select(input.selection as Parameters<SfpAgentBridge['select']>[0])
         if (input.view && typeof input.view === 'object') bridge.setView(input.view as Parameters<SfpAgentBridge['setView']>[0])

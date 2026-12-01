@@ -9,7 +9,7 @@ import { CaptureRect, useViewport } from '../../canvas/Viewport'
 import { ToolHint } from '../../canvas/ToolHint'
 import { fmtCm } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
-import { useDoc } from '../../model/store'
+import { getPageArtboards } from '../pages/activePage'
 import type { Artboard, Opening, OpeningKind } from '../../model/types'
 import { FREE_SNAP_LABEL, getModifiers, isFreeSnap, syncModifiersFromEvent } from '../../shell/modifiers'
 import { useUi } from '../../shell/uiStore'
@@ -111,13 +111,14 @@ function Surface({ kind }: { kind: OpeningKind }) {
   }, [])
 
   const find = (world: Vec): Hit | null => {
-    const doc = useDoc.getState().doc
+    // Only the artboards of the active page: a click never places an opening on another page.
+    const artboards = getPageArtboards()
     const activeId = useUi.getState().activeArtboardId
     const width = DEFAULT_OPENING_WIDTH_CM[kind]
     const thr = px(22)
     const round = !isFreeSnap(getModifiers()) // no-snap key = exact position
     let best: (Hit & { d: number }) | null = null
-    for (const ab of doc.artboards) {
+    for (const ab of artboards) {
       const lp = { x: world.x - ab.xCm, y: world.y - ab.yCm }
       const snap = snapToWall(lp, ab.rooms, width, thr)
       if (!snap) continue

@@ -1,11 +1,26 @@
-// Compact top bar of the phone viewer: plan name (opens the Plans sheet) and the artboard switcher.
+// Compact top bar of the phone viewer: plan name (opens the Plans sheet), the page picker and the
+// artboard switcher. The artboard switcher lists only the artboards of the chosen page.
 import { ChevronDown } from 'lucide-react'
+import { useActivePageId } from '../../features/pages/activePage'
 import { useDoc } from '../../model/store'
 import { useUi } from '../uiStore'
+import { artboardsOfPage, pageChoices, showPagePicker } from './plans'
 
-export function MobileTopBar({ onOpenPlans, onArtboard }: { onOpenPlans: () => void; onArtboard: (id: string) => void }) {
-  const title = useDoc((s) => s.doc.title)
-  const artboards = useDoc((s) => s.doc.artboards)
+type Props = {
+  onOpenPlans: () => void
+  onPage: (id: string) => void
+  onArtboard: (id: string) => void
+}
+
+const SELECT =
+  'h-11 shrink-0 truncate rounded-none border border-rule bg-paper px-2 text-sm text-ink'
+
+export function MobileTopBar({ onOpenPlans, onPage, onArtboard }: Props) {
+  const doc = useDoc((s) => s.doc)
+  const title = doc.title
+  const pageId = useActivePageId()
+  const pages = pageChoices(doc)
+  const artboards = artboardsOfPage(doc, pageId)
   const activeId = useUi((s) => s.activeArtboardId)
   const active = artboards.find((a) => a.id === activeId) ?? artboards[0]
   return (
@@ -25,13 +40,26 @@ export function MobileTopBar({ onOpenPlans, onArtboard }: { onOpenPlans: () => v
         <span className="truncate text-sm font-semibold text-ink">{title.trim() || 'Untitled plan'}</span>
         <ChevronDown size={16} strokeWidth={1.25} className="shrink-0 text-ink-3" aria-hidden="true" />
       </button>
+      {showPagePicker(doc) && (
+        <select
+          aria-label="Page"
+          data-testid="mobile-page-select"
+          value={pageId}
+          onChange={(e) => onPage(e.target.value)}
+          className={`${SELECT} max-w-[32%]`}
+        >
+          {pages.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      )}
       {artboards.length > 1 && active && (
         <select
           aria-label="Floor"
           data-testid="mobile-artboard-select"
           value={active.id}
           onChange={(e) => onArtboard(e.target.value)}
-          className="h-11 max-w-[45%] shrink-0 truncate rounded-none border border-rule bg-paper px-2 text-sm text-ink"
+          className={`${SELECT} max-w-[45%]`}
         >
           {artboards.map((a) => (
             <option key={a.id} value={a.id}>{a.name || 'Artboard'}</option>

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { addPage, artboardsOnPage } from '../../model/pages'
+import { createDefaultProject } from '../../model/schema'
 import type { Artboard, FurnitureItem, Room } from '../../model/types'
 import type { Vec } from '../../model/geometry'
 import { fmtTapeCm, measureSegment, snapTapePoint, tapeLabelOffset } from './geometry'
@@ -180,6 +182,36 @@ const expectClearOfLine = (a: Vec, b: Vec, c: Vec, w: number, h: number, gap: nu
   expect(positive || negative).toBe(true) // the line does not cross the box
   expect(Math.min(...sd.map(Math.abs))).toBeGreaterThanOrEqual(gap - 1e-9)
 }
+
+describe('snapTapePoint with the artboards of one page', () => {
+  /** Two pages: page 1 has the artboard `a1` at the origin, page 2 has `a2` at x = 2000. */
+  const twoPages = () => {
+    const doc = createDefaultProject()
+    const p1 = doc.pages![0].id
+    const p2 = addPage(doc)
+    doc.artboards = [
+      { ...board({ id: 'a1' }), pageId: p1 },
+      { ...board({ id: 'a2', xCm: 2000 }), pageId: p2 },
+    ]
+    return { doc, p1, p2 }
+  }
+
+  it('snaps to a corner of its own page only', () => {
+    const { doc, p1, p2 } = twoPages()
+    // 5 cm right of the corner (2000, 0) of the page 2 artboard: only page 2 snaps to it.
+    const near = { x: 2005, y: 5 }
+    expect(snapTapePoint(near, artboardsOnPage(doc, p1), 20)).toEqual({ point: near, snapped: false })
+    expect(snapTapePoint(near, artboardsOnPage(doc, p2), 20)).toEqual({ point: { x: 2000, y: 0 }, snapped: true })
+  })
+
+  it('snaps to a wall of its own page only', () => {
+    const { doc, p1, p2 } = twoPages()
+    // Middle of the bottom wall of the page 2 artboard: (2200, 300).
+    const near = { x: 2200, y: 305 }
+    expect(snapTapePoint(near, artboardsOnPage(doc, p1), 20).snapped).toBe(false)
+    expect(snapTapePoint(near, artboardsOnPage(doc, p2), 20)).toEqual({ point: { x: 2200, y: 300 }, snapped: true })
+  })
+})
 
 describe('tapeLabelOffset', () => {
   const W = 60

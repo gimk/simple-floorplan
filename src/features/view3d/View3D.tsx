@@ -26,6 +26,8 @@ import { COARSE_POINTER_QUERY } from './WalkHud'
 import { DEFAULT_SUN_HOUR, daylight, eyeLiftM, sunDirection, sunPosition } from './site'
 import { DESKTOP_LAMP_SHADOWS, LAMP_COLOR, SPOT_ANGLE, SPOT_PENUMBRA, TOUCH_LAMP_SHADOWS, lampIntensity } from './lamps'
 import { useMediaQuery } from '../../shell/useDesktop'
+import { usePageArtboards } from '../pages/activePage'
+import { pickArtboard } from './activeArtboard'
 
 const FOV = PRESET_FOV
 const FLY_MS = 450
@@ -706,8 +708,9 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
 
 export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHandle | null> } = {}) {
   const activeId = useUi((s) => s.activeArtboardId)
-  const artboards = useDoc((s) => s.doc.artboards)
-  const artboard = artboards.find((a) => a.id === activeId) ?? artboards[0]
+  // Only the artboards of the active page: a page switch in the left panel switches the scene.
+  const artboards = usePageArtboards()
+  const artboard = pickArtboard(artboards, activeId)
   const wallViewMode = useUi((s) => s.wallViewMode)
   const viewProjection = useUi((s) => s.viewProjection)
   const viewBackdrop = useUi((s) => s.viewBackdrop)
@@ -838,14 +841,16 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
 
     let width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight)
     const persp = new THREE.PerspectiveCamera(FOV, width / height, 5, R * 60)
-    let orthoHalfH = savedCamera.current?.artboardId === artboardId ? savedCamera.current.orthoHalfH : dist * Math.tan((FOV * Math.PI) / 360)
+    // Camera saved for this artboard (see the cleanup): it restores the view across a scene rebuild.
+    const savedCam = artboardId !== undefined && savedCamera.current?.artboardId === artboardId ? savedCamera.current : null
+    let orthoHalfH = savedCam ? savedCam.orthoHalfH : dist * Math.tan((FOV * Math.PI) / 360)
     const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -R * 40, R * 40)
     const updateOrtho = () => {
       ortho.left = -orthoHalfH * (width / height); ortho.right = orthoHalfH * (width / height)
       ortho.top = orthoHalfH; ortho.bottom = -orthoHalfH
       ortho.updateProjectionMatrix()
     }
-    if (savedCamera.current?.artboardId === artboardId) ortho.zoom = savedCamera.current.zoom
+    if (savedCam) ortho.zoom = savedCam.zoom
     updateOrtho()
     let camera: THREE.PerspectiveCamera | THREE.OrthographicCamera = projectionRef.current === 'ortho' ? ortho : persp
 
@@ -874,7 +879,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     controls.minZoom = 0.2
     controls.maxZoom = 8
 
-    const saved = savedCamera.current?.artboardId === artboardId ? savedCamera.current : null
+    const saved = savedCam
     let intro = !saved && !reducedMotion
     let snap = !intro
     // The intro starts on the 2D pan/zoom: same centre, same visible height (2D screen = (world - view.xy) * zoom).
@@ -1485,6 +1490,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       {webglFailed && (
         <div data-testid="views-3d-nowebgl" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-ink-3">
           The 3D view needs WebGL, which is not available in this browser.
+        </div>
+      )}
+      {/* Empty page: there is no scene to build, so the canvas stays empty and this text explains it. */}
+      {!artboard && (
+        <div data-testid="views-3d-no-artboard" role="status" className="absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-ink-3">
+          This page has no artboard.
         </div>
       )}
     </div>

@@ -33,6 +33,33 @@ describe('sfp runCli', () => {
     expect(JSON.parse(t.out())).toEqual({ projects: [] })
   })
 
+  it('lists the pages of a project', async () => {
+    const doc = {
+      schemaVersion: 3,
+      id: 'p1',
+      title: 'T',
+      pages: [
+        { id: 'page_1', name: 'Page 1' },
+        { id: 'page_2', name: 'Loft' },
+      ],
+      refImages: [],
+      artboards: [
+        { id: 'plan_a', name: 'Plan A', pageId: 'page_1' },
+        { id: 'plan_b', name: 'Plan B', pageId: 'page_2' },
+        // An unknown pageId means the first page, like in the app.
+        { id: 'plan_c', name: 'Plan C', pageId: 'gone' },
+      ],
+    }
+    const t = setup(200, { id: 'p1', title: 'T', doc, version: 1, updatedAt: 'now' })
+    expect(await runCli(['pages', 'p1'], t.io)).toBe(0)
+    expect(t.calls[0].url).toBe('http://localhost:8788/api/projects/p1')
+    expect(t.calls[0].init.method).toBe('GET')
+    expect(JSON.parse(t.out())).toEqual([
+      { id: 'page_1', name: 'Page 1', artboardIds: ['plan_a', 'plan_c'] },
+      { id: 'page_2', name: 'Loft', artboardIds: ['plan_b'] },
+    ])
+  })
+
   it('creates a project with a title and honours --url', async () => {
     const t = setup(201, { id: 'a' })
     expect(await runCli(['create', 'My plan', '--url', 'https://x.test/'], t.io)).toBe(0)

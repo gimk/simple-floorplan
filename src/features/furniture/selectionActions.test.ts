@@ -1,6 +1,7 @@
 // Select all (Cmd/Ctrl+A) and Enter / Shift+Enter of a furniture group: the pure resolution
 // helpers and the store actions they feed. Units: cm.
 import { beforeEach, describe, expect, it } from 'vitest'
+import { addPage } from '../../model/pages'
 import { createArtboard, createDefaultProject } from '../../model/schema'
 import { useDoc } from '../../model/store'
 import type { Artboard, FurnitureItem, Room } from '../../model/types'
@@ -74,6 +75,45 @@ describe('resolveSelectAll', () => {
     hydrate(board({ id: 'ab1', rooms: [room('r1'), room('r2', 300)] }))
     expect(resolveSelectAll(s().doc, { kind: 'room', artboardId: 'ab1', roomIds: ['r1'] }, 'plan')).toBeNull()
     expect(resolveSelectAll(s().doc, { kind: 'none' }, 'plan')).toBeNull()
+  })
+})
+
+describe('resolveSelectAll with two pages', () => {
+  /** Doc with two pages: `ab1` on page 1, `ab2` on page 2 (both hold furniture and rooms). */
+  const twoPages = () => {
+    const doc = createDefaultProject()
+    const p1 = doc.pages![0].id
+    const p2 = addPage(doc)
+    const a1 = { ...createArtboard('One'), id: 'ab1', pageId: p1, rooms: [room('r1'), room('r2', 300)], furniture: [item({ id: 'a' })] }
+    const a2 = { ...createArtboard('Two'), id: 'ab2', pageId: p2, rooms: [room('r3')], furniture: [item({ id: 'b' })] }
+    s().hydrate({ ...doc, artboards: [a1, a2] })
+    return { p1, p2 }
+  }
+
+  it('Design mode: Select all stays on the active page', () => {
+    const { p1 } = twoPages()
+    // The fallback ("first artboard with furniture") does not reach page 2.
+    expect(resolveSelectAll(s().doc, { kind: 'none' }, 'design', p1)).toEqual({
+      kind: 'furniture', artboardId: 'ab1', ids: ['a'],
+    })
+    // Nothing selected on a page whose artboards hold no furniture: no target.
+    const { p2 } = twoPages()
+    s().update((d) => { d.artboards.find((a) => a.id === 'ab2')!.furniture = [] })
+    expect(resolveSelectAll(s().doc, { kind: 'none' }, 'design', p2)).toBeNull()
+  })
+
+  it('Design mode: a selection on another page selects nothing', () => {
+    const { p1 } = twoPages()
+    expect(resolveSelectAll(s().doc, { kind: 'furniture', artboardId: 'ab2', furnitureId: 'b' }, 'design', p1)).toEqual({
+      kind: 'furniture', artboardId: 'ab1', ids: ['a'],
+    })
+  })
+
+  it('Plan mode: Select all stays on the active page', () => {
+    const { p1 } = twoPages()
+    expect(resolveSelectAll(s().doc, { kind: 'room', artboardId: 'ab1', roomIds: ['r1', 'r2'] }, 'plan', p1)).toEqual({
+      kind: 'rooms', artboardId: 'ab1', ids: ['r1', 'r2'],
+    })
   })
 })
 

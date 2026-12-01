@@ -89,7 +89,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'query_project',
-    description: 'Read-only semantic query: summary, validate, rooms, walls or artboard.',
+    description: 'Read-only semantic query: summary, validate, rooms, walls or artboard. The summary lists the pages (id, name, artboardIds) and the pageId of each artboard.',
     scope: 'read',
     inputSchema: {
       type: 'object',
@@ -108,6 +108,8 @@ const TOOLS: Tool[] = [
     description:
       'Apply one command or a batch (all or nothing) to the stored document. ' +
       'Example command: {"type":"add_room_rect","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}. ' +
+      'Page commands: add_page {name?}, rename_page {pageId, name}, move_page {pageId, toIndex}, duplicate_page {pageId}, ' +
+      'delete_page {pageId}, move_artboard_to_page {artboardId, pageId}; add_artboard takes an optional pageId (default: the first page). ' +
       'Use dryRun to check without saving. baseVersion gives a version_conflict error when the project changed.',
     scope: 'edit',
     inputSchema: {

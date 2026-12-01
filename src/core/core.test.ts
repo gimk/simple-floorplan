@@ -944,3 +944,167 @@ describe("set_room_style: wallKinds (fence walls)", () => {
     expect(doc.artboards[0].rooms[0].wallKinds).toBeUndefined()
   })
 })
+
+describe('applyCommand: pages', () => {
+  /** Default project (one page "Page 1", one artboard "Plan A") plus one empty page. */
+  function withPage() {
+    const doc = createDefaultProject()
+    const r = ok(doc, { type: 'add_page', name: 'First floor' })
+    return { doc: r.doc, pageId: r.result.pageId as string, firstPageId: doc.pages![0].id, abId: doc.artboards[0].id }
+  }
+
+  it('add_page appends a page and returns its id', () => {
+    const doc = createDefaultProject()
+    const r = ok(doc, { type: 'add_page' })
+    expect(r.doc.pages).toHaveLength(2)
+    expect(r.doc.pages![1]).toEqual({ id: r.result.pageId, name: 'Page 2' })
+    expect(r.result.name).toBe('Page 2')
+    expect(doc.pages).toHaveLength(1)
+    const named = ok(doc, { type: 'add_page', name: ' Loft ' })
+    expect(named.doc.pages![1].name).toBe('Loft')
+  })
+
+  it('rename_page trims the name and refuses an empty name or an unknown page', () => {
+    const { doc, pageId } = withPage()
+    const r = ok(doc, { type: 'rename_page', pageId, name: ' Ground floor ' })
+    expect(r.doc.pages![1].name).toBe('Ground floor')
+    expect(r.result).toEqual({ pageId, name: 'Ground floor' })
+    const empty = applyCommand(doc, { type: 'rename_page', pageId, name: '   ' })
+    expect(empty.ok).toBe(false)
+    if (!empty.ok) expect(empty.error).toContain('name')
+    const unknown = applyCommand(doc, { type: 'rename_page', pageId: 'nope', name: 'X' })
+    expect(unknown.ok).toBe(false)
+    if (!unknown.ok) expect(unknown.error).toContain('Page "nope" not found')
+  })
+
+  it('move_page moves a page and clamps the index', () => {
+    const { doc, pageId } = withPage()
+    const r = ok(doc, { type: 'move_page', pageId, toIndex: 0 })
+    expect(r.doc.pages!.map((p) => p.id)).toEqual([pageId, doc.pages![0].id])
+    expect(r.result).toEqual({ pageId, index: 0 })
+    const clamped = ok(doc, { type: 'move_page', pageId, toIndex: 99 })
+    expect(clamped.doc.pages![1].id).toBe(pageId)
+    expect(applyCommand(doc, { type: 'move_page', pageId: 'nope', toIndex: 0 }).ok).toBe(false)
+    expect(applyCommand(doc, { type: 'move_page', pageId, toIndex: Number.NaN }).ok).toBe(false)
+  })
+
+  it('duplicate_page copies the page and its content with new ids', () => {
+    const { doc, pageId } = withPage()
+    const withAb = ok(doc, { type: 'add_artboard', pageId, name: 'Plan B' }).doc
+    const r = ok(withAb, { type: 'duplicate_page', pageId })
+    const copyId = r.result.pageId as string
+    expect(r.doc.pages).toHaveLength(3)
+    expect(r.doc.pages![2]).toEqual({ id: copyId, name: 'First floor (copy)' })
+    const copy = r.doc.artboards.filter((a) => a.pageId === copyId)
+    expect(copy).toHaveLength(1)
+    expect(copy[0].name).toBe('Plan B')
+    expect(copy[0].id).not.toBe(r.doc.artboards.find((a) => a.pageId === pageId)!.id)
+    expect(applyCommand(withAb, { type: 'duplicate_page', pageId: 'nope' }).ok).toBe(false)
+  })
+
+  it('delete_page deletes its artboards; the last page is refused', () => {
+    const { doc, pageId, firstPageId } = withPage()
+    const withAb = ok(doc, { type: 'add_artboard', pageId, name: 'Plan B' }).doc
+    const r = ok(withAb, { type: 'delete_page', pageId })
+    expect(r.doc.pages!.map((p) => p.id)).toEqual([firstPageId])
+    expect(r.doc.artboards.map((a) => a.name)).toEqual(['Plan A'])
+    expect(r.result).toEqual({ deletedPageId: pageId })
+    const last = applyCommand(r.doc, { type: 'delete_page', pageId: firstPageId })
+    expect(last.ok).toBe(false)
+    if (!last.ok) expect(last.error).toContain('last page')
+  })
+
+  it('delete_page is refused when it would leave no artboard', () => {
+    const { doc, pageId, firstPageId, abId } = withPage()
+    const moved = ok(doc, { type: 'move_artboard_to_page', artboardId: abId, pageId }).doc
+    const r = applyCommand(moved, { type: 'delete_page', pageId })
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.error).toContain('no artboard')
+    // The empty first page can go: the project keeps its one artboard.
+    const ok2 = ok(moved, { type: 'delete_page', pageId: firstPageId })
+    expect(ok2.doc.pages!.map((p) => p.id)).toEqual([pageId])
+    expect(ok2.doc.artboards[0].pageId).toBe(pageId)
+  })
+
+  it('move_artboard_to_page moves one artboard and refuses unknown ids', () => {
+    const { doc, pageId, abId } = withPage()
+    const r = ok(doc, { type: 'move_artboard_to_page', artboardId: abId, pageId })
+    expect(r.doc.artboards[0].pageId).toBe(pageId)
+    expect(r.result).toEqual({ artboardId: abId, pageId })
+    expect(applyCommand(doc, { type: 'move_artboard_to_page', artboardId: 'nope', pageId }).ok).toBe(false)
+    const unknownPage = applyCommand(doc, { type: 'move_artboard_to_page', artboardId: abId, pageId: 'nope' })
+    expect(unknownPage.ok).toBe(false)
+    if (!unknownPage.ok) expect(unknownPage.error).toContain('Page "nope" not found')
+  })
+
+  it('add_artboard puts a new artboard on the page and right of that page only', () => {
+    const { doc, pageId, firstPageId } = withPage()
+    const onFirst = ok(doc, { type: 'add_artboard' })
+    expect(onFirst.doc.artboards[1].pageId).toBe(firstPageId)
+    expect(onFirst.result.pageId).toBe(firstPageId)
+    // The first artboard of an empty page starts at the origin, not right of another page.
+    const onSecond = ok(doc, { type: 'add_artboard', pageId })
+    expect(onSecond.doc.artboards[1]).toMatchObject({ pageId, xCm: 0, yCm: 0, name: 'Plan A' })
+    const second = ok(onSecond.doc, { type: 'add_artboard', pageId })
+    expect(second.doc.artboards[2].xCm).toBeGreaterThan(600)
+    expect(applyCommand(doc, { type: 'add_artboard', pageId: 'nope' }).ok).toBe(false)
+  })
+
+  it('duplicate_artboard keeps the page of its source', () => {
+    const { doc, pageId, abId } = withPage()
+    const moved = ok(doc, { type: 'move_artboard_to_page', artboardId: abId, pageId }).doc
+    const r = ok(moved, { type: 'duplicate_artboard' })
+    const copy = r.doc.artboards[1]
+    expect(copy.pageId).toBe(pageId)
+    expect(r.result.pageId).toBe(pageId)
+    expect(copy.xCm).toBeGreaterThan(moved.artboards[0].xCm)
+  })
+
+  it('summarizeProject lists the pages and the pageId of each artboard', () => {
+    const { doc, pageId, firstPageId, abId } = withPage()
+    const withAb = ok(doc, { type: 'add_artboard', pageId, name: 'Plan B' }).doc
+    const before = clone(withAb)
+    const s = summarizeProject(withAb)
+    expect(s.pages).toEqual([
+      { id: firstPageId, name: 'Page 1', artboardIds: [abId] },
+      { id: pageId, name: 'First floor', artboardIds: [withAb.artboards[1].id] },
+    ])
+    expect(s.artboards.map((a) => a.pageId)).toEqual([firstPageId, pageId])
+    // The summary does not change the doc.
+    expect(withAb).toEqual(before)
+  })
+})
+
+describe('validateProject: pages', () => {
+  it('warns when a raw document has no page, and stays ok', () => {
+    const doc = createDefaultProject()
+    const raw = clone(doc) as ProjectDoc
+    delete raw.pages
+    delete raw.artboards[0].pageId
+    const r = validateProject(raw)
+    expect(r.ok).toBe(true)
+    expect(r.issues.find((i) => i.code === 'pages.missing')?.severity).toBe('warning')
+  })
+
+  it('errors on a duplicate page id', () => {
+    const doc = createDefaultProject()
+    const bad = clone(doc) as ProjectDoc
+    bad.pages = [bad.pages![0], { id: bad.pages![0].id, name: 'Copy' }]
+    const r = validateProject(bad)
+    expect(r.ok).toBe(false)
+    expect(r.issues.find((i) => i.code === 'pages.duplicate_id')?.path).toBe('pages[1].id')
+  })
+
+  it('errors on an unknown pageId of an artboard or of a reference image', () => {
+    const doc = createDefaultProject()
+    const bad = clone(doc) as ProjectDoc
+    bad.artboards[0].pageId = 'nope'
+    bad.refImages.push({
+      id: 'img', name: 'img.png', src: 'data:image/png;base64,AA==', naturalWidth: 10, naturalHeight: 10,
+      xCm: 0, yCm: 0, cmPerPx: 1, rotationDeg: 0, opacity: 1, visible: true, locked: false, pageId: 'gone',
+    })
+    const r = validateProject(bad)
+    expect(r.ok).toBe(false)
+    expect(r.issues.filter((i) => i.code === 'page.unknown').map((i) => i.path)).toEqual(['artboards[0].pageId', 'refImages[0].pageId'])
+  })
+})

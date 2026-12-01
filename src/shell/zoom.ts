@@ -3,6 +3,7 @@
 //
 // Every action reads the 2D canvas element. In Views mode (or while the shell is hidden) that
 // element is not mounted: the actions then do nothing instead of moving a view nobody sees.
+import { getActivePageId } from '../features/pages/activePage'
 import { docBounds, useDoc } from '../model/store'
 import { useUi } from './uiStore'
 import { clampZoom, fitView } from './viewMath'
@@ -27,11 +28,11 @@ function zoomTo(targetZoom: number): void {
   useUi.getState().set({ view: { zoom: z, x: wx - (cx - r.left) / z, y: wy - (cy - r.top) / z } })
 }
 
-/** Fit the view to all artboards, rooms and reference images. */
+/** Fit the view to the artboards, rooms and reference images of the active page. */
 export function fitAll(): void {
   const r = canvasEl()?.getBoundingClientRect()
   if (!r) return
-  useUi.getState().set({ view: fitView(docBounds(useDoc.getState().doc), r.width, r.height) })
+  useUi.getState().set({ view: fitView(docBounds(useDoc.getState().doc, getActivePageId()), r.width, r.height) })
 }
 
 /** Fit the view to one world box (cm): the "zoom to fit the selection" shortcut (Shift+2). */

@@ -9,6 +9,7 @@ Usage: sfp <command> [args] [flags]
 
 Commands:
   projects                                  List projects
+  pages <id>                                List the pages of a project, with the artboards of each page
   create [title]                            Create a project
   pull <id> [out.json]                      Download the project doc
   push <id> <file.json> [--base-version n]  Upload a project doc
@@ -123,6 +124,19 @@ export async function runCli(argv, io = {}) {
       case 'projects':
         printJson(await call('GET', '/api/projects'))
         break
+      case 'pages': {
+        need(args, 1, 'pages <id>')
+        const { doc } = JSON.parse(await call('GET', `/api/projects/${enc(args[0])}`))
+        // Same rule as the app: an artboard with no pageId, or with an unknown one, is on the first page.
+        const pages = Array.isArray(doc.pages) ? doc.pages : []
+        const pageOf = (item) => (item.pageId && pages.some((p) => p.id === item.pageId) ? item.pageId : pages[0]?.id)
+        out(JSON.stringify(pages.map((p) => ({
+          id: p.id,
+          name: p.name,
+          artboardIds: doc.artboards.filter((a) => pageOf(a) === p.id).map((a) => a.id),
+        })), null, 2) + '\n')
+        break
+      }
       case 'create': {
         const body = args[0] ? { title: args[0] } : {}
         printJson(await call('POST', '/api/projects', body))

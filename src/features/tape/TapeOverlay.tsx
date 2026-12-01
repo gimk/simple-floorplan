@@ -18,7 +18,7 @@ import { CaptureRect, useViewport } from '../../canvas/Viewport'
 import { ToolHint } from '../../canvas/ToolHint'
 import { dist } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
-import { useDoc } from '../../model/store'
+import { getPageArtboards } from '../pages/activePage'
 import { FREE_SNAP_LABEL, getModifiers, isFreeSnap, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import type { Modifiers } from '../../shell/modifiers'
 import { useUi, clearPinnedTape, pinTape } from '../../shell/uiStore'
@@ -40,7 +40,7 @@ type PinnedTapeState = { a: TapeSnap; b: TapeSnap }
 
 /** Snap the second point of a measurement, from the live document and the current modifiers. */
 const snapEndpoint = (raw: Vec, anchor: Vec, mods: Modifiers, thresholdCm: number, lock45 = false): TapeSnap =>
-  snapTapePoint(raw, useDoc.getState().doc.artboards, thresholdCm, {
+  snapTapePoint(raw, getPageArtboards(), thresholdCm, {
     anchor,
     shift: mods.shift || lock45,
     disableSnap: isFreeSnap(mods),
@@ -226,7 +226,7 @@ function Surface() {
     // A new measurement: there is only one at a time, so the pinned one goes now.
     clearPinnedTape()
     e.currentTarget.setPointerCapture?.(e.pointerId)
-    const first = snapTapePoint(raw, useDoc.getState().doc.artboards, px(10), { disableSnap: isFreeSnap(mods) })
+    const first = snapTapePoint(raw, getPageArtboards(), px(10), { disableSnap: isFreeSnap(mods) })
     aRef.current = first
     setA(first); setB(null)
     setMeasuring(true)

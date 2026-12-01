@@ -94,7 +94,33 @@ describe('createAgentBridge', () => {
     expect(bridge.setActiveArtboard('missing')).toBe(false)
     bridge.setView({ x: 10, y: 20, zoom: 2 })
     bridge.setView({ x: 1, y: 1, zoom: 0 }) // ignored
-    expect(bridge.getUi()).toEqual({ mode: 'design', tool: 'tape', activeArtboardId: id, selection: { kind: 'refImage', imageId: 'x' }, view: { x: 10, y: 20, zoom: 2 } })
+    const pageId = bridge.getDoc().pages![0].id
+    expect(bridge.getUi()).toEqual({ mode: 'design', tool: 'tape', activeArtboardId: id, activePageId: pageId, selection: { kind: 'refImage', imageId: 'x' }, view: { x: 10, y: 20, zoom: 2 } })
+  })
+
+  it('exec runs the page commands, and getPages reports them', () => {
+    const added = bridge.exec({ type: 'add_page', name: 'First floor' })
+    expect(added.ok).toBe(true)
+    const pageId = added.ok ? (added.result.pageId as string) : ''
+    const withAb = bridge.exec({ type: 'add_artboard', pageId, name: 'Plan B' })
+    expect(withAb.ok).toBe(true)
+    const pages = bridge.getPages()
+    expect(pages.map((p) => p.name)).toEqual(['Page 1', 'First floor'])
+    expect(pages[1].artboardIds).toHaveLength(1)
+    expect(bridge.summarize().artboards.map((a) => a.pageId)).toEqual([pages[0].id, pageId])
+    expect(bridge.exec({ type: 'rename_page', pageId, name: 'Ground floor' }).ok).toBe(true)
+    expect(bridge.getPages()[1].name).toBe('Ground floor')
+    expect(bridge.exec({ type: 'delete_page', pageId: 'nope' }).ok).toBe(false)
+  })
+
+  it('setActivePage shows a page and refuses an unknown one', () => {
+    const added = bridge.exec({ type: 'add_page', name: 'Loft' })
+    expect(added.ok).toBe(true)
+    const pageId = added.ok ? (added.result.pageId as string) : ''
+    expect(bridge.setActivePage(pageId)).toBe(true)
+    expect(bridge.getUi().activePageId).toBe(pageId)
+    expect(bridge.setActivePage('nope')).toBe(false)
+    expect(bridge.getUi().activePageId).toBe(pageId)
   })
 
   it('worldToScreen and screenToWorld return null without a canvas', () => {

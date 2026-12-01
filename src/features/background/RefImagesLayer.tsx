@@ -2,6 +2,7 @@
 // corner handles resize proportionally. Design mode: non-interactive.
 import { memo, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useDoc } from '../../model/store'
+import { usePageRefImages } from '../pages/activePage'
 import { useUi } from '../../shell/uiStore'
 import { useViewport } from '../../canvas/Viewport'
 import { resizeFromCorner, cornerPx } from './scale'
@@ -14,7 +15,8 @@ type Drag =
   | { kind: 'corner'; id: string; corner: number }
 
 function RefImagesLayerImpl() {
-  const refImages = useDoc((s) => s.doc.refImages)
+  // Only the reference images of the active page: the other pages' images are not drawn or hit.
+  const refImages = usePageRefImages()
   const mode = useUi((s) => s.mode)
   const tool = useUi((s) => s.tool)
   const selection = useUi((s) => s.selection)

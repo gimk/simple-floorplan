@@ -1,7 +1,9 @@
 // Selection shortcuts of the Figma-style key map: Select all (Cmd/Ctrl+A), and Enter / Shift+Enter
 // to enter a group (select its top member) or to leave a member for its whole group.
 // Pure resolution functions first (no store), then the store actions App.tsx calls. Units: cm.
+import { artboardsOnPage } from '../../model/pages'
 import { useDoc } from '../../model/store'
+import { getActivePageId } from '../pages/activePage'
 import type { Artboard, ProjectDoc, Selection } from '../../model/types'
 import { useUi, type Mode } from '../../shell/uiStore'
 import { setFurnitureSelection } from './actions'
@@ -22,19 +24,21 @@ export function selectionArtboardId(sel: Selection): string | null {
  * Select all (Cmd/Ctrl+A). Design mode: every furniture item of the artboard of the current
  * selection; with nothing selected, the first artboard that holds furniture. Plan mode: every room
  * of the artboard of a multi-room selection; any other selection does nothing.
+ * With `pageId`, only the artboards of that page count: Select all never reaches another page.
  */
-export function resolveSelectAll(doc: ProjectDoc, sel: Selection, mode: Mode): SelectAllTarget {
+export function resolveSelectAll(doc: ProjectDoc, sel: Selection, mode: Mode, pageId?: string): SelectAllTarget {
+  const artboards = pageId ? artboardsOnPage(doc, pageId) : doc.artboards
   if (mode === 'design') {
     const wanted = selectionArtboardId(sel)
     const artboard =
-      doc.artboards.find((a) => a.id === wanted && a.furniture.length > 0) ??
-      doc.artboards.find((a) => a.furniture.length > 0)
+      artboards.find((a) => a.id === wanted && a.furniture.length > 0) ??
+      artboards.find((a) => a.furniture.length > 0)
     if (!artboard) return null
     return { kind: 'furniture', artboardId: artboard.id, ids: artboard.furniture.map((f) => f.id) }
   }
   // Plan mode: only a multi-room selection has something to extend to the whole artboard.
   if (sel.kind !== 'room' || sel.roomIds.length < 2) return null
-  const artboard = doc.artboards.find((a) => a.id === sel.artboardId)
+  const artboard = artboards.find((a) => a.id === sel.artboardId)
   if (!artboard || artboard.rooms.length === 0) return null
   return { kind: 'rooms', artboardId: artboard.id, ids: artboard.rooms.map((r) => r.id) }
 }
@@ -42,7 +46,7 @@ export function resolveSelectAll(doc: ProjectDoc, sel: Selection, mode: Mode): S
 /** Apply Select all for the current mode. Returns false when the shortcut has no job. */
 export function selectAll(): boolean {
   const ui = useUi.getState()
-  const target = resolveSelectAll(useDoc.getState().doc, ui.selection, ui.mode)
+  const target = resolveSelectAll(useDoc.getState().doc, ui.selection, ui.mode, getActivePageId())
   if (!target) return false
   if (target.kind === 'furniture') setFurnitureSelection(target.artboardId, target.ids)
   else useUi.getState().set({ activeArtboardId: target.artboardId, selection: { kind: 'room', artboardId: target.artboardId, roomIds: target.ids } })

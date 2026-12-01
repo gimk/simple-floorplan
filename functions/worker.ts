@@ -579,9 +579,21 @@ const PROJECT_DOC_DEFS = {
       widthCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame width. Acts as the minimum frame size.' },
       heightCm: { type: 'number', exclusiveMinimum: 0, description: 'Optional manual frame height. Acts as the minimum frame size.' },
       floor: { type: 'integer', minimum: -10, maximum: 200, description: 'Floor level: 0 = ground floor, negative = basement. Omitted means not set.' },
+      pageId: { type: 'string', minLength: 1, description: 'Page that holds this artboard. Omitted or unknown means the first page.' },
       rooms: { type: 'array', items: { $ref: '#/$defs/Room' } },
       openings: { type: 'array', items: { $ref: '#/$defs/Opening' } },
       furniture: { type: 'array', items: { $ref: '#/$defs/FurnitureItem' } },
+    },
+  },
+  Page: {
+    type: 'object',
+    description:
+      'A named page: a group of artboards and reference images, like a page of a drawing set or a Figma page. ' +
+      'The order of `pages` is the order of the page list. Every project has at least one page.',
+    required: ['id', 'name'],
+    properties: {
+      id: { type: 'string', minLength: 1 },
+      name: { type: 'string', minLength: 1, description: 'Trimmed; an empty name is refused.' },
     },
   },
   RefImage: {
@@ -590,6 +602,7 @@ const PROJECT_DOC_DEFS = {
     properties: {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string' },
+      pageId: { type: 'string', minLength: 1, description: 'Page that holds this image. Omitted or unknown means the first page. The image is drawn in Plan mode only, on its page.' },
       src: { type: 'string', description: 'Data URL, or a /api/images/{projectId}/{imageId} path for cloud-synced images.' },
       naturalWidth: { type: 'number', exclusiveMinimum: 0 },
       naturalHeight: { type: 'number', exclusiveMinimum: 0 },
@@ -615,6 +628,15 @@ const PROJECT_DOC_BODY = {
     title: { type: 'string' },
     refImages: { type: 'array', items: { $ref: '#/$defs/RefImage' } },
     artboards: { type: 'array', minItems: 1, items: { $ref: '#/$defs/Artboard' } },
+    pages: {
+      type: 'array',
+      minItems: 1,
+      items: { $ref: '#/$defs/Page' },
+      description:
+        'Pages of the project, in the order of the page list. Omitted or empty means one page ("Page 1") that holds ' +
+        'every artboard and reference image. Page ids are unique. An artboard or image with no pageId, or with an ' +
+        'unknown one, is on the first page.',
+    },
     customColors: {
       type: 'array',
       maxItems: 24,
@@ -750,15 +772,31 @@ const OPENAPI_SCHEMAS = toComponentRefs({
     required: ['error', 'currentVersion'],
     properties: { error: { type: 'string', const: 'version_conflict' }, currentVersion: { type: 'integer' } },
   },
+  PagesRequired: {
+    type: 'object',
+    description:
+      'The write would drop the pages of the stored document: a client built before pages existed strips `pages` ' +
+      'and every `pageId` when it reads a document, and all artboards would land on the first page.',
+    required: ['error', 'message'],
+    properties: {
+      error: { type: 'string', const: 'pages_required' },
+      message: { type: 'string', example: 'This project uses pages. Reload the app to get the new version.' },
+    },
+  },
   AgentCommand: {
     type: 'object',
     required: ['type'],
     description:
       'One command, for example {"type":"add_room_rect","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}. ' +
-      'Types: set_title, set_north, add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, ' +
+      'Types: set_title, set_north, add_page, rename_page, move_page, duplicate_page, delete_page, move_artboard_to_page, ' +
+      'add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, ' +
       'move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, ' +
       'add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture, group_furniture, ungroup_furniture. ' +
-      'Most commands take an optional artboardId (default: the first artboard).',
+      'Most commands take an optional artboardId (default: the first artboard). add_artboard takes an optional ' +
+      'pageId (default: the first page). Page commands: add_page {name?}, rename_page {pageId, name}, ' +
+      'move_page {pageId, toIndex}, duplicate_page {pageId}, delete_page {pageId} (refused for the last page, ' +
+      'and when the project would have no artboard), move_artboard_to_page {artboardId, pageId}. ' +
+      'An unknown pageId is an error, like an unknown artboardId.',
     properties: { type: { type: 'string' } },
     additionalProperties: true,
   },
@@ -804,7 +842,8 @@ const OPENAPI_SCHEMAS = toComponentRefs({
     type: 'object',
     required: ['ok'],
     description:
-      'summary: {summary}. validate: {valid, issues}. artboard: {artboard}. rooms: {rooms}. ' +
+      'summary: {summary} (its `pages` hold id, name and artboardIds, and each artboard holds its pageId). ' +
+      'validate: {valid, issues}. artboard: {artboard}. rooms: {rooms}. ' +
       'walls: {walls} (artboardId, roomId, roomName, ref, edgeIndex, lengthCm, angleDeg, start, end, openingIds).',
     properties: { ok: { type: 'boolean', const: true } },
     additionalProperties: true,
@@ -863,6 +902,14 @@ const errResponse = (description: string, name = 'Error') => ({ description, con
 const R401 = { $ref: '#/components/responses/Unauthorized' }
 const R403 = { $ref: '#/components/responses/Forbidden' }
 const R409 = errResponse('baseVersion (or If-Match) differs from the stored version.', 'VersionConflict')
+/** A replace that would drop the pages of the stored document: 409 pages_required. */
+const R409_PAGES = {
+  description:
+    'baseVersion (or If-Match) differs from the stored version (error "version_conflict"), or the document would ' +
+    'drop the pages of the stored project (error "pages_required": reload the app and send the document back ' +
+    'with its `pages` and every `pageId`).',
+  content: { 'application/json': { schema: { oneOf: [ref('VersionConflict'), ref('PagesRequired')] } } },
+}
 const ID_PARAM = { name: 'id', in: 'path', required: true, schema: { type: 'string' }, description: 'Project id.' }
 const IF_MATCH = {
   name: 'If-Match',
@@ -943,7 +990,7 @@ const OPENAPI_SPEC = {
           '400': errResponse('Invalid JSON, or invalid document (error "invalid_document" with issues).', 'InvalidDocument'),
           '401': R401,
           '403': R403,
-          '409': R409,
+          '409': R409_PAGES,
         },
       },
       patch: {

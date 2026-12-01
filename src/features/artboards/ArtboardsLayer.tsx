@@ -20,6 +20,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useViewport } from '../../canvas/Viewport'
 import { useDoc } from '../../model/store'
+import { usePageArtboards } from '../pages/activePage'
 import type { Artboard } from '../../model/types'
 import { getModifiers, isFreeSnap, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import { useUi } from '../../shell/uiStore'
@@ -659,12 +660,13 @@ const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { art
 })
 
 /**
- * Every artboard of the document as a frame, with its header, duplicate button, a border click
- * target and (Plan mode, select tool) its resize hit zones and corner handles.
+ * Every artboard of the ACTIVE PAGE as a frame, with its header, duplicate button, a border click
+ * target and (Plan mode, select tool) its resize hit zones and corner handles. Artboards of the
+ * other pages are not drawn, so they cannot be hit or edited from the canvas.
  * Render it inside the world `<g>` of the Viewport, under the rooms of the artboards.
  */
 function ArtboardsLayerImpl() {
-  const artboards = useDoc((s) => s.doc.artboards)
+  const artboards = usePageArtboards()
   const activeArtboardId = useUi((s) => s.activeArtboardId)
   const selection = useUi((s) => s.selection)
   const mode = useUi((s) => s.mode)
