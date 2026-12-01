@@ -17,6 +17,10 @@ type UiData = {
   tool: Tool
   mode: Mode
   activeArtboardId: string | null
+  /** Page shown on the canvas; null or unknown = the first page (see features/pages/activePage.ts). */
+  activePageId: string | null
+  /** Saved camera of each page, by page id. UI state only: never in the document. */
+  pageViews: Record<string, View>
   selection: Selection
   /** Opening kind being placed while tool = 'place-opening'. */
   placingOpeningKind: OpeningKind | null
@@ -89,6 +93,8 @@ export const useUi = create<UiState>((set) => ({
   tool: 'select',
   mode: 'plan',
   activeArtboardId: null,
+  activePageId: null,
+  pageViews: {},
   selection: { kind: 'none' },
   placingOpeningKind: null,
   calibratingImageId: null,

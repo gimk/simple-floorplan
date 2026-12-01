@@ -181,6 +181,31 @@ function baseVersionOf(request: Request, body: JsonObject): number | null | 'inv
 const invalidBaseVersion = (): Response => json({ error: 'baseVersion must be an integer' }, 400)
 const conflict = (currentVersion: number): Response => json({ error: 'version_conflict', currentVersion }, 409)
 
+/** True when the document carries a non-empty `pages` array. */
+function hasPages(doc: unknown): boolean {
+  if (!doc || typeof doc !== 'object') return false
+  const pages = (doc as { pages?: unknown }).pages
+  return Array.isArray(pages) && pages.length > 0
+}
+
+/**
+ * Guard against a document that loses its pages on a round trip. An app built before pages existed
+ * does not know the field, strips `pages` and every `pageId` when it reads a document, and saves the
+ * stripped document back: all artboards would land on the first page. Refuse that write (HTTP 409)
+ * and ask for a reload. Returns null when the write is safe, when nothing is stored yet, or when the
+ * stored document has no pages.
+ */
+function lostPages(storedDocJson: string, incomingDoc: unknown): Response | null {
+  let stored: unknown
+  try {
+    stored = JSON.parse(storedDocJson)
+  } catch {
+    return null
+  }
+  if (!hasPages(stored) || hasPages(incomingDoc)) return null
+  return json({ error: 'pages_required', message: 'This project uses pages. Reload the app to get the new version.' }, 409)
+}
+
 function loadRow(env: Env, id: string): Promise<ProjectRow | null> {
   return env.DB.prepare(`SELECT ${PROJECT_COLUMNS} FROM projects WHERE id = ?`).bind(id).first<ProjectRow>()
 }
@@ -231,6 +256,7 @@ export async function createProject(env: Env, auth: Auth, request: Request): Pro
       : { ...given, id: idCandidate, title }
   const v = validateProject(input)
   if (!v.ok || !v.doc) return json({ error: 'invalid_document', issues: v.issues }, 400)
+  // A new project has no stored document, so no pages to lose: only a replace needs the lostPages guard.
   if (await loadRow(env, idCandidate)) return json({ error: 'Project already exists' }, 409)
   const updatedAt = new Date().toISOString()
   await env.DB.prepare('INSERT INTO projects (id, title, doc_json, version, updated_at) VALUES (?, ?, ?, 1, ?)')
@@ -253,6 +279,7 @@ async function putProject(env: Env, id: string, request: Request): Promise<Respo
   const title = body.title || v.doc.title || 'Untitled project'
   const row = await loadRow(env, id)
   if (!row) {
+    // No stored document, so no pages to lose: the lostPages guard only applies to a replace.
     const updatedAt = new Date().toISOString()
     await env.DB.prepare('INSERT INTO projects (id, title, doc_json, version, updated_at) VALUES (?, ?, ?, 1, ?)')
       .bind(id, title, JSON.stringify(v.doc), updatedAt)
@@ -260,6 +287,9 @@ async function putProject(env: Env, id: string, request: Request): Promise<Respo
     return json({ ok: true, version: 1, updatedAt })
   }
   if (base !== null && base !== row.version) return conflict(row.version)
+  // The client sends the whole document here: refuse it when it would drop the pages of this project.
+  const gone = lostPages(row.doc_json, v.doc)
+  if (gone) return gone
   const saved = await saveRow(env, row, title, v.doc)
   if (!saved) return conflict((await loadRow(env, id))?.version ?? row.version + 1)
   return json({ ok: true, version: saved.version, updatedAt: saved.updatedAt })
@@ -274,6 +304,7 @@ async function patchProject(env: Env, id: string, request: Request): Promise<Res
   const row = await loadRow(env, id)
   if (!row) return json({ error: 'Not found' }, 404)
   if (base !== null && base !== row.version) return conflict(row.version)
+  // PATCH takes a title only: the document comes from the stored row, so its pages stay.
   const doc = { ...(JSON.parse(row.doc_json) as JsonObject), title: body.title }
   const saved = await saveRow(env, row, body.title, doc)
   if (!saved) return conflict((await loadRow(env, id))?.version ?? row.version + 1)
@@ -317,6 +348,8 @@ export async function runCommands(env: Env, id: string, request: Request): Promi
   if (!row) return json({ error: 'Not found' }, 404)
   if (base !== null && base !== row.version) return conflict(row.version)
   const dryRun = body.dryRun === true
+  // The commands run on the stored document, which is parsed here (pages and pageId included), so
+  // this endpoint cannot drop them: the lostPages guard is not needed.
   const doc = JSON.parse(row.doc_json) as ProjectDoc
   const res = Array.isArray(many)
     ? applyCommands(doc, many as AgentCommand[], { dryRun })

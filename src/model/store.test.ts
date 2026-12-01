@@ -3,7 +3,7 @@ import { parseProjectDoc } from './schema'
 import { artboardFrame } from '../features/artboards/frame'
 import { ARTBOARD_GAP_CM, cloneDoc, docBounds, useDoc } from './store'
 import { parseProjectJson, serializeProject } from '../sync/jsonFile'
-import type { RefImage } from './types'
+import type { ProjectDoc, RefImage } from './types'
 
 const s = () => useDoc.getState()
 const past = () => useDoc.temporal.getState().pastStates.length
@@ -239,5 +239,58 @@ describe('project palette', () => {
     expect(s().doc.customColors).toBeUndefined()
     s().redo()
     expect(s().doc.customColors).toEqual(['#123456'])
+  })
+})
+
+describe('structural sharing', () => {
+  /** Two artboards: A (doc.artboards[0], one room) and B (doc.artboards[1]). Returns the doc. */
+  const twoArtboards = () => {
+    s().update((d) => {
+      d.artboards[0].rooms.push({ id: 'r1', name: 'R', vertices: [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 300 }, { x: 0, y: 300 }] })
+    })
+    s().addArtboard()
+    return s().doc
+  }
+
+  it('an update that changes a room on A copies A only, B keeps its reference', () => {
+    const before = twoArtboards()
+    expect(before.artboards).toHaveLength(2)
+    s().update((d) => { d.artboards[0].rooms[0].vertices[0].x = 10 })
+    const after = s().doc
+    expect(after).not.toBe(before)
+    expect(after.artboards[0]).not.toBe(before.artboards[0])
+    expect(after.artboards[1]).toBe(before.artboards[1])
+    expect(after.artboards[0].rooms[0].vertices[0].x).toBe(10)
+    // The earlier document is untouched.
+    expect(before.artboards[0].rooms[0].vertices[0].x).toBe(0)
+  })
+
+  it('an update that changes only the title keeps the artboard array', () => {
+    const before = twoArtboards()
+    s().setTitle('Other')
+    const after = s().doc
+    expect(after.title).toBe('Other')
+    expect(after.artboards).toBe(before.artboards)
+    expect(after.artboards[0]).toBe(before.artboards[0])
+    expect(after.refImages).toBe(before.refImages)
+  })
+
+  it('undo after such an edit gives back the earlier document', () => {
+    const before = twoArtboards()
+    s().update((d) => { d.artboards[0].rooms[0].vertices[0].x = 42 })
+    expect(s().doc.artboards[0].rooms[0].vertices[0].x).toBe(42)
+    s().undo()
+    expect(s().doc.artboards[0].rooms[0].vertices[0].x).toBe(0)
+    expect(s().doc).toEqual(before)
+  })
+
+  it('an update whose fn returns a replacement document still works', () => {
+    const before = twoArtboards()
+    const replacement: ProjectDoc = { ...before, title: 'Replaced' }
+    s().update(() => replacement)
+    expect(s().doc.title).toBe('Replaced')
+    expect(s().doc.artboards).toBe(before.artboards)
+    s().undo()
+    expect(s().doc.title).toBe(before.title)
   })
 })

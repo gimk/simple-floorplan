@@ -105,8 +105,10 @@ describe('moveFurnitureGroup', () => {
     // Silent: the doc moved, the history did not.
     expect(past()).toBe(before)
     expect(s().doc.artboards[0].furniture[0]).toMatchObject({ xCm: 105, yCm: 105 })
-    moveFurnitureGroup('ab1', new Map([['f1', { xCm: 100, yCm: 100 }]]), 5, 5, false)
+    // A recorded write must change the item: an unchanged value is no undo step (structural sharing).
+    moveFurnitureGroup('ab1', new Map([['f1', { xCm: 100, yCm: 100 }]]), 20, 0, false)
     expect(past()).toBe(before + 1)
+    expect(s().doc.artboards[0].furniture[0]).toMatchObject({ xCm: 120, yCm: 100 })
     s().undo()
     expect(s().doc.artboards[0].furniture[0]).toMatchObject({ xCm: 105, yCm: 105 })
   })

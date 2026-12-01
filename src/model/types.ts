@@ -10,6 +10,15 @@ export type { Vec }
  */
 export type WallKind = 'wall' | 'fence'
 
+/**
+ * A page of the project: a named group of artboards and reference images, like a page of a drawing
+ * set. The order of `ProjectDoc.pages` is the order of the page list.
+ */
+export type Page = {
+  id: string
+  name: string
+}
+
 /** Floor texture drawn over the room fill. 'solid' (or unset) means no texture. */
 export type FloorPattern = 'solid' | 'wood' | 'parquet' | 'tile' | 'stone' | 'carpet' | 'grass'
 
@@ -151,6 +160,11 @@ export const MAX_WALL_THICKNESS_CM = 50
 export type Artboard = {
   id: string
   name: string
+  /**
+   * Page that holds this artboard (see `Page`). Missing or unknown (a document saved before pages
+   * existed) means the first page.
+   */
+  pageId?: string
   xCm: number
   yCm: number
   ceilingHeightCm: number
@@ -176,6 +190,11 @@ export type Artboard = {
 export type RefImage = {
   id: string
   name: string
+  /**
+   * Page that holds this image (see `Page`). Missing or unknown means the first page. The image is
+   * only drawn in Plan mode on its page.
+   */
+  pageId?: string
   /** Data URL (or object URL) of the image. */
   src: string
   naturalWidth: number
@@ -197,6 +216,11 @@ export type ProjectDoc = {
   title: string
   refImages: RefImage[]
   artboards: Artboard[]
+  /**
+   * Pages of the project, in the order of the page list. Omitted or empty = one page, which holds
+   * every artboard and reference image (see `normalizePages` in src/model/pages.ts).
+   */
+  pages?: Page[]
   /**
    * Custom colours that the user added, lower-case `#rrggbb`, oldest first. Shared by every colour
    * row of the project.

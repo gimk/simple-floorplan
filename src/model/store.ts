@@ -1,10 +1,17 @@
-// Document store: the ProjectDoc with undo/redo (zundo). One `update` = one undo step.
-// Drags: beginDrag(), many updateSilent(), endDrag() = one undo step.
+// Document store: the ProjectDoc with undo/redo (zundo). One `update` that changes the doc is one
+// undo step. An edit copies only the objects it changes (immer), so untouched parts keep their
+// reference. Drags: beginDrag(), many updateSilent(), endDrag() = one undo step.
+import { produce, setAutoFreeze } from 'immer'
 import { create, type StoreApi } from 'zustand'
 import { temporal, type TemporalState } from 'zundo'
 import { artboardFrame } from '../features/artboards/frame'
+import { artboardsOnPage, firstPageId, normalizePages, pageIdOf } from './pages'
 import { createArtboard, createDefaultProject, newId } from './schema'
 import type { Artboard, ProjectDoc, RefImage } from './types'
+
+// immer freezes every document it produces. Some code writes to a doc object outside of
+// `update` (and the store does not copy the doc), so a frozen document would throw.
+setAutoFreeze(false)
 
 type DocState = {
   doc: ProjectDoc
@@ -12,7 +19,7 @@ type DocState = {
   hydrate: (doc: ProjectDoc) => void
   /** New empty project and clear history. */
   resetDoc: () => void
-  /** Mutate a draft copy of the doc: one undo step. */
+  /** Change the doc through a draft (only the changed objects are copied): one undo step. */
   update: (fn: (doc: ProjectDoc) => ProjectDoc | void) => void
   /** Same as update, but not recorded in history (use inside a drag). */
   updateSilent: (fn: (doc: ProjectDoc) => ProjectDoc | void) => void
@@ -23,7 +30,8 @@ type DocState = {
   addCustomColor: (hex: string) => void
   /** Remove a colour from the project palette. Items that use it keep it. */
   removeCustomColor: (hex: string) => void
-  addArtboard: () => string
+  /** Add an empty artboard on `pageId` (default: the first page), right of that page's artboards. */
+  addArtboard: (pageId?: string) => string
   duplicateArtboard: (artboardId: string) => string | null
   deleteArtboard: (artboardId: string) => void
   addRefImage: (img: RefImage) => void
@@ -41,14 +49,18 @@ const MAX_CUSTOM_COLORS = 24
 /**
  * Fast copy of a doc. Reference images are shallow-copied (their `src` strings are immutable and
  * can be many MB, so they are shared); artboards, rooms, openings and furniture are deep-copied.
+ * (An `update` does not use this: it copies only what its function changes, see `apply`.)
  */
 export function cloneDoc(doc: ProjectDoc): ProjectDoc {
+  // `pages` is optional and may not be in the type yet: read it through a cast.
+  const pages = (doc as unknown as { pages?: object[] }).pages
   return {
     ...doc,
     refImages: doc.refImages.map((i) => ({ ...i })),
     artboards: doc.artboards.map(cloneArtboardDeep),
     customColors: doc.customColors ? [...doc.customColors] : undefined,
-  }
+    ...(pages ? { pages: pages.map((p) => ({ ...p })) } : {}),
+  } as unknown as ProjectDoc
 }
 
 const cloneArtboardDeep = (a: Artboard): Artboard => ({
@@ -58,11 +70,14 @@ const cloneArtboardDeep = (a: Artboard): Artboard => ({
   furniture: a.furniture.map((f) => ({ ...f })),
 })
 
-/** Apply fn to a deep copy; fn may mutate it or return a replacement. */
-const apply = (doc: ProjectDoc, fn: (d: ProjectDoc) => ProjectDoc | void): ProjectDoc => {
-  const copy = cloneDoc(doc)
-  return fn(copy) ?? copy
-}
+/**
+ * Apply fn to a draft of `doc` (immer). fn may change the draft or return a replacement document.
+ * Only the objects that fn changes are copied: every object fn does not touch keeps its reference
+ * (`===`) in the new document, so React `memo` on a part still works after an edit elsewhere.
+ */
+const apply = (doc: ProjectDoc, fn: (d: ProjectDoc) => ProjectDoc | void): ProjectDoc =>
+  // A replacement document is used as is; `undefined` means "use the draft".
+  produce(doc, (draft) => fn(draft) as unknown as void) as ProjectDoc
 
 /** World bounds of an artboard: exactly its frame (see `artboardFrame`). */
 export function artboardBounds(a: Artboard) {
@@ -128,7 +143,9 @@ export const useDoc = create<DocState>()(
     (set, get) => ({
       doc: createDefaultProject(),
       hydrate: (doc) => {
-        set({ doc })
+        // Every doc in the store has pages, so a doc made in memory and the same doc after a
+        // load (which normalizes) compare and hash equal.
+        set({ doc: produce(doc, (d) => { normalizePages(d) }) })
         hist.getState().clear()
         dragSnapshot = null
       },
@@ -169,13 +186,16 @@ export const useDoc = create<DocState>()(
         // Items that use the colour keep it: only the palette changes.
         get().update((d) => { d.customColors = (d.customColors ?? []).filter((c) => c !== color) })
       },
-      addArtboard: () => {
+      addArtboard: (pageId) => {
         const id = newId()
         get().update((d) => {
-          // An empty document has no right edge: the first artboard sits at the origin.
-          const a = createArtboard(`Plan ${String.fromCharCode(65 + (d.artboards.length % 26))}`, 0, 0)
+          const page = pageId && d.pages?.some((p) => p.id === pageId) ? pageId : firstPageId(d)
+          const onPage = artboardsOnPage(d, page)
+          // An empty page has no right edge: its first artboard sits at the origin.
+          const a = createArtboard(`Plan ${String.fromCharCode(65 + (onPage.length % 26))}`, 0, 0)
           a.id = id
-          placeRightOf(a, d.artboards)
+          a.pageId = page
+          placeRightOf(a, onPage)
           d.artboards.push(a)
         })
         return id
@@ -184,10 +204,12 @@ export const useDoc = create<DocState>()(
         const src = get().doc.artboards.find((a) => a.id === artboardId)
         if (!src) return null
         let newArtboardId = ''
+        // The copy is made from the stored artboard, not from the draft: a deep copy of a draft
+        // would keep proxies of the draft inside the new artboard.
+        const c = cloneArtboard(src, src.xCm, src.yCm)
         get().update((d) => {
-          const s = d.artboards.find((a) => a.id === artboardId)!
-          const c = cloneArtboard(s, s.xCm, s.yCm)
-          placeRightOf(c, d.artboards)
+          c.pageId = pageIdOf(d, src)
+          placeRightOf(c, artboardsOnPage(d, c.pageId))
           newArtboardId = c.id
           d.artboards.push(c)
         })
@@ -198,7 +220,7 @@ export const useDoc = create<DocState>()(
         if (d.artboards.length <= 1 || !d.artboards.some((a) => a.id === artboardId)) return
         get().update((doc) => { doc.artboards = doc.artboards.filter((a) => a.id !== artboardId) })
       },
-      addRefImage: (img) => get().update((d) => { d.refImages.push(img) }),
+      addRefImage: (img) => get().update((d) => { d.refImages.push({ ...img, pageId: img.pageId ?? firstPageId(d) }) }),
       updateRefImage: (id, patch) => get().update((d) => {
         const i = d.refImages.find((r) => r.id === id)
         if (i) Object.assign(i, patch)

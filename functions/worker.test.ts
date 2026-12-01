@@ -408,6 +408,31 @@ describe('projects CRUD', () => {
     expect(freshHeader.data.version).toBe(4)
   })
 
+  it('PUT refuses a document that drops the pages of the project', async () => {
+    const base = emptyDoc('p1')
+    const paged = {
+      ...base,
+      pages: [{ id: 'pg1', name: 'Page 1' }],
+      artboards: [{ ...base.artboards[0], pageId: 'pg1' }],
+    }
+    expect((await call('PUT', '/api/projects/p1', { body: { title: 'T', doc: paged } })).status).toBe(200)
+    // An app built before pages existed reads the document, strips `pages` and every `pageId`, and
+    // saves that back: all artboards would land on the first page.
+    const stripped = await call('PUT', '/api/projects/p1', { body: { title: 'T', doc: emptyDoc('p1') } })
+    expect(stripped.status).toBe(409)
+    expect(stripped.data).toEqual({
+      error: 'pages_required',
+      message: 'This project uses pages. Reload the app to get the new version.',
+    })
+    const got = await call('GET', '/api/projects/p1')
+    expect(got.data.version).toBe(1)
+    expect(got.data.doc.pages).toEqual([{ id: 'pg1', name: 'Page 1' }])
+    expect(got.data.doc.artboards[0].pageId).toBe('pg1')
+    // A document that keeps its pages is accepted.
+    const kept = await call('PUT', '/api/projects/p1', { body: { title: 'T', doc: paged } })
+    expect(kept.status).toBe(200)
+  })
+
   it('PATCH renames the project and the stored doc', async () => {
     await call('POST', '/api/projects', { body: { id: 'p1', title: 'Old' } })
     const res = await call('PATCH', '/api/projects/p1', { body: { title: 'New', baseVersion: 1 } })
@@ -452,6 +477,20 @@ describe('commands', () => {
     const got = await call('GET', '/api/projects/p1')
     expect(got.data.version).toBe(2)
     expect(got.data.doc.artboards[0].rooms).toHaveLength(1)
+  })
+
+  it('keeps the pages of the stored document', async () => {
+    const got = await call('GET', '/api/projects/p1')
+    const pages = [{ id: 'pg1', name: 'Page 1' }, { id: 'pg2', name: 'Loft' }]
+    await call('PUT', '/api/projects/p1', {
+      body: { title: 'Flat', doc: { ...got.data.doc, pages, artboards: [{ ...got.data.doc.artboards[0], pageId: 'pg2' }] } },
+    })
+    // The commands run on the stored document, so the pages are still there afterwards.
+    const res = await call('POST', '/api/projects/p1/commands', { body: { command: addRoom } })
+    expect(res.status).toBe(200)
+    const after = await call('GET', '/api/projects/p1')
+    expect(after.data.doc.pages).toEqual(pages)
+    expect(after.data.doc.artboards[0].pageId).toBe('pg2')
   })
 
   it('applies a batch and syncs the title', async () => {

@@ -122,6 +122,7 @@ export function cloneDocPure(doc: ProjectDoc): ProjectDoc {
     ...doc,
     refImages: doc.refImages.map((i) => ({ ...i })),
     artboards: doc.artboards.map(cloneArtboard),
+    pages: doc.pages?.map((p) => ({ ...p })),
     customColors: doc.customColors ? [...doc.customColors] : undefined,
   }
 }

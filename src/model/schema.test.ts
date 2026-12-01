@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultProject, parseProjectDoc, projectDocSchema } from './schema'
+import type { RefImage } from './types'
 
 describe('schema', () => {
   it('default project is valid with one artboard "Plan A"', () => {
@@ -268,5 +269,98 @@ describe('customColors', () => {
     const r = parseProjectDoc(createDefaultProject())
     expect(r.ok).toBe(true)
     if (r.ok) expect(r.doc.customColors).toBeUndefined()
+  })
+})
+
+describe('pages', () => {
+  const refImage = (pageId?: string): RefImage => ({
+    id: 'img1',
+    name: 'scan.png',
+    src: 'data:image/png;base64,AA==',
+    naturalWidth: 100,
+    naturalHeight: 50,
+    xCm: 0,
+    yCm: 0,
+    cmPerPx: 1,
+    rotationDeg: 0,
+    opacity: 1,
+    visible: true,
+    locked: false,
+    ...(pageId === undefined ? {} : { pageId }),
+  })
+
+  it('the default project has one page, and its artboard is on it', () => {
+    const d = createDefaultProject()
+    expect(d.pages).toHaveLength(1)
+    expect(d.pages![0].name).toBe('Page 1')
+    expect(d.artboards[0].pageId).toBe(d.pages![0].id)
+  })
+
+  it('keeps pages and pageId through a parse', () => {
+    const d = createDefaultProject()
+    d.pages = [{ id: 'p1', name: 'Ground floor' }, { id: 'p2', name: 'Loft' }]
+    d.artboards[0].pageId = 'p2'
+    d.refImages.push(refImage('p1'))
+    // A file comes back as text: the round trip must not lose the new fields.
+    const r = parseProjectDoc(JSON.parse(JSON.stringify(d)) as unknown)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.doc.pages).toEqual([{ id: 'p1', name: 'Ground floor' }, { id: 'p2', name: 'Loft' }])
+      expect(r.doc.artboards[0].pageId).toBe('p2')
+      expect(r.doc.refImages[0].pageId).toBe('p1')
+    }
+  })
+
+  it('an old document without pages gets one page that holds everything', () => {
+    const d = createDefaultProject()
+    delete d.pages
+    delete d.artboards[0].pageId
+    d.refImages.push(refImage())
+    const r = parseProjectDoc(d)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.doc.pages).toHaveLength(1)
+      expect(r.doc.pages![0].name).toBe('Page 1')
+      expect(r.doc.artboards[0].pageId).toBe(r.doc.pages![0].id)
+      expect(r.doc.refImages[0].pageId).toBe(r.doc.pages![0].id)
+    }
+  })
+
+  it('puts an item whose page is gone on the first page', () => {
+    const d = createDefaultProject()
+    d.pages = [{ id: 'p1', name: 'Page 1' }, { id: 'p2', name: 'Page 2' }]
+    d.artboards[0].pageId = 'p2'
+    d.artboards.push({ ...d.artboards[0], id: 'ab2', pageId: 'deleted-page' })
+    const r = parseProjectDoc(d)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.doc.artboards.map((a) => a.pageId)).toEqual(['p2', 'p1'])
+  })
+
+  it('rejects a page without an id or with an empty id, and a pages value that is not an array', () => {
+    const withPages = (pages: unknown) => parseProjectDoc({ ...createDefaultProject(), pages })
+    expect(withPages([{ id: 'p1', name: 'Page 1' }]).ok).toBe(true)
+    expect(withPages([{ name: 'No id' }]).ok).toBe(false)
+    expect(withPages([{ id: '', name: 'Empty id' }]).ok).toBe(false)
+    expect(withPages([{ id: 'p1' }]).ok).toBe(false)
+    expect(withPages('p1').ok).toBe(false)
+  })
+
+  it('keeps a known pageId and moves an unknown or empty one to the first page', () => {
+    const d = createDefaultProject()
+    d.pages = [{ id: 'p1', name: 'Page 1' }, { id: 'p2', name: 'Page 2' }]
+    d.refImages.push(refImage('p1'))
+    const known = parseProjectDoc(d)
+    expect(known.ok && known.doc.refImages[0].pageId).toBe('p1')
+    // 'gone' is not a page, and '' is not an id: both fall back to the first page.
+    for (const pageId of ['gone', '']) {
+      d.refImages[0].pageId = pageId
+      d.artboards[0].pageId = pageId
+      const r = parseProjectDoc(d)
+      expect(r.ok).toBe(true)
+      if (r.ok) {
+        expect(r.doc.refImages[0].pageId).toBe('p1')
+        expect(r.doc.artboards[0].pageId).toBe('p1')
+      }
+    }
   })
 })

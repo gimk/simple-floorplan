@@ -299,6 +299,8 @@ describe('restoreCloudSync across page reloads', () => {
         opacity: 0.5,
         visible: true,
         locked: false,
+        // Docs in the store always have pages (useDoc.hydrate normalizes them).
+        pageId: base.pages![0].id,
       },
     ],
   })

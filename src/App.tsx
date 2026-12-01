@@ -60,6 +60,8 @@ import type { View3DHandle } from './features/view3d/cameraPresets'
 import { copyView3DPng } from './features/view3d/exportPng'
 import { SceneSettingsInspect } from './features/view3d/SceneSettingsInspect'
 import { ViewsPanel } from './features/view3d/ViewsPanel'
+import { PagesPanel } from './features/pages/PagesPanel'
+import { usePageShortcuts } from './features/pages/usePageShortcuts'
 import { WalkHud } from './features/view3d/WalkHud'
 import { toast, undoShortcut } from './features/toast'
 import { ToastHost } from './features/toast/ToastHost'
@@ -216,6 +218,7 @@ function DesktopApp() {
   const refImages = useDoc((s) => s.doc.refImages)
   const title = useDoc((s) => s.doc.title)
   const artboards = useDoc((s) => s.doc.artboards)
+  usePageShortcuts()
   const canUndo = useStore(useDoc.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useDoc.temporal, (s) => s.futureStates.length > 0)
   const view3dRef = useRef<View3DHandle | null>(null)
@@ -1011,6 +1014,7 @@ function DesktopApp() {
           className={`${asideBase} ${leftInline ? 'w-[var(--panel-w-left)] shrink-0 border-r border-rule' : leftSheet ? sheetClass() : 'hidden'}`}
         >
           {leftSheet && sheetHeader(leftName)}
+          <PagesPanel />
           {mode === 'plan' ? (
             <ObjectsPanel onUploadImage={() => imageRef.current?.click()} />
           ) : mode === 'views' ? (

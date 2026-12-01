@@ -78,11 +78,19 @@ type SyncedRecord = {
 }
 
 /** Fast deterministic hash of `doc` excluding `refImages[].src` (which differs between local data URLs and cloud URLs). */
+/** JSON.stringify replacer that writes the keys of each plain object in sorted order. */
+function sortedKeys(_key: string, value: unknown): unknown {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+  const src = value as Record<string, unknown>
+  return Object.fromEntries(Object.keys(src).sort().map((k) => [k, src[k]]))
+}
+
 export function hashDoc(doc: ProjectDoc): string {
   const refImages = Array.isArray(doc.refImages)
     ? doc.refImages.map(({ src: _src, ...rest }) => rest)
     : doc.refImages
-  const str = JSON.stringify({ ...doc, refImages })
+  // Sorted keys: a parsed doc (schema key order) and the same doc built in memory hash equal.
+  const str = JSON.stringify({ ...doc, refImages }, sortedKeys)
   let h = 0x811c9cd5
   for (let i = 0; i < str.length; i++) {
     h ^= str.charCodeAt(i)

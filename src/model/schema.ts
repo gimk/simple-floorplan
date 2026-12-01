@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { DEFAULT_WALL_THICKNESS_CM, FURNITURE_MODELS } from './types'
 import type { Artboard, ProjectDoc } from './types'
+import { normalizePages } from './pages'
 
 const num = z.number().finite()
 const vec = z.object({ x: num, y: num })
@@ -9,6 +10,12 @@ const vec = z.object({ x: num, y: num })
 const vec3 = z.tuple([num, num, num])
 
 export const wallKindSchema = z.enum(['wall', 'fence'])
+
+/** One page of the project (see `Page` in ./types). */
+export const pageSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+})
 
 export const roomSchema = z.object({
   id: z.string().min(1),
@@ -73,6 +80,8 @@ export const savedViewSchema = z.object({
 export const artboardSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
+  // The field must be listed here: a Zod object strips unknown keys.
+  pageId: z.string().optional(),
   xCm: num,
   yCm: num,
   ceilingHeightCm: num.positive().default(250),
@@ -90,6 +99,7 @@ export const artboardSchema = z.object({
 export const refImageSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
+  pageId: z.string().optional(),
   src: z.string(),
   naturalWidth: num.positive(),
   naturalHeight: num.positive(),
@@ -108,6 +118,9 @@ export const projectDocSchema = z.object({
   title: z.string(),
   refImages: z.array(refImageSchema),
   artboards: z.array(artboardSchema).min(1),
+  // Pages of the project, in the order of the page list. Missing or empty = one page holding
+  // everything (parseProjectDoc normalizes it).
+  pages: z.array(pageSchema).optional(),
   // The project palette. The field must be listed here: a Zod object strips unknown keys.
   customColors: z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).max(24).optional(),
   northDeg: num.min(0).lt(360).optional(),
@@ -136,7 +149,17 @@ export function createArtboard(name: string, xCm = 0, yCm = 0): Artboard {
 }
 
 export function createDefaultProject(): ProjectDoc {
-  return { schemaVersion: 3, id: newId(), title: 'Untitled project', refImages: [], artboards: [createArtboard('Plan A')] }
+  const pageId = newId()
+  const artboard = createArtboard('Plan A')
+  artboard.pageId = pageId
+  return {
+    schemaVersion: 3,
+    id: newId(),
+    title: 'Untitled project',
+    refImages: [],
+    pages: [{ id: pageId, name: 'Page 1' }],
+    artboards: [artboard],
+  }
 }
 
 export type ParseResult = { ok: true; doc: ProjectDoc } | { ok: false; error: string }
@@ -144,7 +167,12 @@ export type ParseResult = { ok: true; doc: ProjectDoc } | { ok: false; error: st
 /** Validate unknown data as a ProjectDoc. Never throws. */
 export function parseProjectDoc(data: unknown): ParseResult {
   const r = projectDocSchema.safeParse(liftArtboardNorth(data))
-  if (r.success) return { ok: true, doc: r.data as ProjectDoc }
+  if (r.success) {
+    const doc = r.data as ProjectDoc
+    // Every document has at least one page, and every artboard and image has a known page.
+    normalizePages(doc)
+    return { ok: true, doc }
+  }
   const i = r.error.issues[0]
   return { ok: false, error: i ? `${i.path.join('.') || 'document'}: ${i.message}` : 'Invalid project file' }
 }
