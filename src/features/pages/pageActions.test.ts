@@ -9,7 +9,9 @@ import {
   deletePageAndShow,
   duplicatePageAndShow,
   movePageBy,
+  movePageTo,
   renamePageTo,
+  reorderTargetIndex,
 } from './pageActions'
 
 const doc = () => useDoc.getState().doc
@@ -130,5 +132,70 @@ describe('deletePageAndShow', () => {
     })
     expect(deletePageAndShow(pages()[0].id)).toBe(false)
     expect(pages()).toHaveLength(2)
+  })
+})
+
+describe('reorderTargetIndex', () => {
+  it('drops before the hovered row on its top half, after it on its bottom half', () => {
+    // The row leaves its own slot first, so a target below it loses one index.
+    expect(reorderTargetIndex(0, 2, 'before')).toBe(1)
+    expect(reorderTargetIndex(0, 2, 'after')).toBe(2)
+  })
+
+  it('keeps the hovered index when the row comes from below it', () => {
+    expect(reorderTargetIndex(2, 0, 'before')).toBe(0)
+    expect(reorderTargetIndex(2, 0, 'after')).toBe(1)
+    expect(reorderTargetIndex(3, 1, 'before')).toBe(1)
+  })
+
+  it('gives the index the row already has when it is dropped on itself', () => {
+    // A move to the index it already has is a move of nothing (no undo step).
+    expect(reorderTargetIndex(1, 1, 'before')).toBe(1)
+    expect(reorderTargetIndex(1, 1, 'after')).toBe(1)
+  })
+
+  it('gives one slot for the two halves of a neighbour gap', () => {
+    // "after row 0" and "before row 1" are the same place in the list.
+    expect(reorderTargetIndex(2, 0, 'after')).toBe(reorderTargetIndex(2, 1, 'before'))
+    expect(reorderTargetIndex(0, 1, 'after')).toBe(reorderTargetIndex(0, 2, 'before'))
+  })
+})
+
+describe('movePageTo', () => {
+  it('moves a page to an index in one undo step', () => {
+    addPageWithArtboard()
+    addPageWithArtboard()
+    expect(pageNames()).toEqual(['Page 1', 'Page 2', 'Page 3'])
+    const before = doc()
+    movePageTo(pages()[2].id, 0)
+    expect(pageNames()).toEqual(['Page 3', 'Page 1', 'Page 2'])
+    expect(doc()).not.toBe(before)
+    useDoc.getState().undo()
+    expect(pageNames()).toEqual(['Page 1', 'Page 2', 'Page 3'])
+  })
+
+  it('moves a page down the list', () => {
+    addPageWithArtboard()
+    addPageWithArtboard()
+    const first = pages()[0].id
+    movePageTo(first, 2)
+    expect(pages()[2].id).toBe(first)
+    expect(pageNames()).toEqual(['Page 2', 'Page 3', 'Page 1'])
+  })
+
+  it('does nothing, and adds no undo step, for a page already in that place', () => {
+    addPageWithArtboard()
+    const before = doc()
+    movePageTo(pages()[1].id, 1)
+    expect(doc()).toBe(before)
+    useDoc.getState().undo()
+    // the undo step of the add is the one that comes back, not a move of nothing
+    expect(pageNames()).toEqual(['Page 1'])
+  })
+
+  it('does nothing for a page that does not exist', () => {
+    const before = doc()
+    movePageTo('nope', 0)
+    expect(doc()).toBe(before)
   })
 })

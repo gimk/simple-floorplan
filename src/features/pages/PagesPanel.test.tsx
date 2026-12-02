@@ -139,4 +139,31 @@ describe('PagesPanel', () => {
       fakeDoc.pages = all
     }
   })
+
+  it('makes each row draggable when there are several pages', () => {
+    const html = render()
+    expect((html.match(/draggable="true"/g) ?? []).length).toBe(pages.length)
+  })
+
+  it('does not make the only row of a one-page project draggable', () => {
+    const all = fakeDoc.pages ?? []
+    try {
+      fakeDoc.pages = [all[0]]
+      const html = render()
+      expect(html).not.toContain('draggable="true"')
+    } finally {
+      fakeDoc.pages = all
+    }
+  })
+
+  it('hides the drag grip on a one-page project, and shows it otherwise', () => {
+    expect(render()).toContain('cursor-grab')
+    const all = fakeDoc.pages ?? []
+    try {
+      fakeDoc.pages = [all[0]]
+      expect(render()).not.toContain('cursor-grab')
+    } finally {
+      fakeDoc.pages = all
+    }
+  })
 })

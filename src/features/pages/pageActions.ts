@@ -55,6 +55,30 @@ export function movePageBy(pageId: string, step: -1 | 1): void {
 }
 
 /**
+ * Where a dragged row lands, as the index to hand to the move: `fromIndex` is the row that the
+ * user drags, `targetIndex` the row it hovers, and `edge` the half of that row (its top half means
+ * "before", its bottom half "after"). The row leaves its slot before it goes back in, so a move
+ * downwards lands one slot higher. Pure, so a test can check every case.
+ */
+export function reorderTargetIndex(fromIndex: number, targetIndex: number, edge: 'before' | 'after'): number {
+  const slot = edge === 'before' ? targetIndex : targetIndex + 1
+  return fromIndex < slot ? slot - 1 : slot
+}
+
+/**
+ * Move a page to an index of the page list (drag and drop), as ONE undo step. `toIndex` is the
+ * final index, as `reorderTargetIndex` gives it. A page that does not exist, or that already sits
+ * at `toIndex`, changes nothing and adds no undo step.
+ */
+export function movePageTo(pageId: string, toIndex: number): void {
+  const from = pageIndex(useDoc.getState().doc.pages ?? [], pageId)
+  if (from < 0 || from === toIndex) return
+  useDoc.getState().update((doc) => {
+    movePage(doc, pageId, toIndex)
+  })
+}
+
+/**
  * Delete a page with its artboards and reference images, then show the page that takes its place
  * in the list. False when the document would keep no artboard: the delete is then refused and
  * nothing changes.
