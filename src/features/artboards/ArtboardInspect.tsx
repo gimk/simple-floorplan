@@ -33,6 +33,7 @@ import {
   formatM2,
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
+import { usePageArtboards } from '../pages/activePage'
 import { NumInput } from '../rooms/NumInput'
 import { MIN_ARTBOARD_HEIGHT_CM, MIN_ARTBOARD_WIDTH_CM, artboardAreaM2, artboardFrame, roomAreaM2 } from './frame'
 import { selectArtboard, selectRoom } from './selection'
@@ -57,7 +58,10 @@ const PRECISION_OPTIONS = [
 ] as const
 
 export function ArtboardInspect({ artboardId, className, readOnly = false }: ArtboardInspectProps) {
-  const artboards = useDoc((s) => s.doc.artboards)
+  // Only the artboards of the active page: the card must never show an artboard of another page
+  // (after a page switch, after moving an artboard away, or on an empty page).
+  const pageArtboards = usePageArtboards()
+  const totalArtboards = useDoc((s) => s.doc.artboards.length)
   const pages = useDoc((s) => s.doc.pages)
   const projectTitle = useDoc((s) => s.doc.title)
   const projectNorth = useDoc((s) => s.doc.northDeg)
@@ -73,7 +77,8 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   const wanted = artboardId ?? activeArtboardId
-  const artboard: Artboard | undefined = artboards.find((a) => a.id === wanted) ?? artboards[0]
+  // Neither the wanted artboard nor any other of this page: the card shows nothing.
+  const artboard: Artboard | undefined = pageArtboards.find((a) => a.id === wanted) ?? pageArtboards[0]
   if (!artboard) return null
 
   const areaM2 = artboardAreaM2(artboard)
@@ -81,7 +86,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   // Page of the artboard: its own page, else the first one (same rule as the model, see pageIdOf).
   const pageList = pages ?? []
   const artboardPage = pageList.find((p) => p.id === artboard.pageId) ?? pageList[0]
-  const onlyOne = artboards.length <= 1
+  const onlyOne = totalArtboards <= 1
   const selectedRooms = new Set(
     selection.kind === 'room' && selection.artboardId === artboard.id ? selection.roomIds : [],
   )
@@ -108,6 +113,11 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
     const page = pageList.find((p) => p.id === value)
     if (!page || page.id === artboardPage?.id) return
     useDoc.getState().update((doc) => { moveArtboardToPage(doc, artboard.id, value) })
+    // The moved artboard is gone from this page: drop the selection and the active artboard, and
+    // make the first artboard left on this page active (read AFTER the move, like `remove`).
+    const after = useDoc.getState().doc
+    const next = artboardPage ? artboardsOnPage(after, artboardPage.id)[0] : undefined
+    useUi.getState().set({ selection: { kind: 'none' }, activeArtboardId: next?.id ?? null })
     toast(`Moved to ${page.name}`)
   }
 

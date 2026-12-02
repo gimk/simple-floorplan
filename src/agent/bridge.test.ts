@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultProject } from '../model/schema'
-import { useDoc } from '../model/store'
+import { docBounds, useDoc } from '../model/store'
 import { useUi } from '../shell/uiStore'
+import { fitView } from '../shell/viewMath'
 import { createAgentBridge, type SfpAgentBridge } from './bridge'
 import { registerWebMcpTools, type WebMcpTool } from './webmcp'
 
@@ -121,6 +122,20 @@ describe('createAgentBridge', () => {
     expect(bridge.getUi().activePageId).toBe(pageId)
     expect(bridge.setActivePage('nope')).toBe(false)
     expect(bridge.getUi().activePageId).toBe(pageId)
+  })
+
+  it('fitView with no artboard fits only the active page', () => {
+    // Page 2 gets an artboard far right of the artboard of page 1.
+    const added = bridge.exec({ type: 'add_page', name: 'Loft' })
+    const pageId = added.ok ? (added.result.pageId as string) : ''
+    expect(bridge.exec({ type: 'add_artboard', pageId, name: 'Loft plan', xCm: 5000, yCm: 0 }).ok).toBe(true)
+    expect(bridge.fitView()).toBe(true)
+    // No canvas and no window in the node environment: 1000 x 700 px (see `fitView` in bridge.ts).
+    const whole = fitView(docBounds(useDoc.getState().doc), 1000, 700)
+    const activePage = fitView(docBounds(useDoc.getState().doc, bridge.getUi().activePageId), 1000, 700)
+    expect(bridge.getUi().view).toEqual(activePage)
+    // The artboard of page 2 is not fitted: that would zoom out to show both pages (old behaviour).
+    expect(bridge.getUi().view.zoom).toBeGreaterThan(whole.zoom)
   })
 
   it('worldToScreen and screenToWorld return null without a canvas', () => {

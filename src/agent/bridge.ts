@@ -171,7 +171,8 @@ export function createAgentBridge(): SfpAgentBridge {
       const r = canvasRect()
       const w = r?.width || (typeof window !== 'undefined' ? window.innerWidth : 0) || 1000
       const h = r?.height || (typeof window !== 'undefined' ? window.innerHeight : 0) || 700
-      const b = ab ? artboardBounds(ab) : docBounds(doc)
+      // No artboard: fit the active page only, never the artboards of another page.
+      const b = ab ? artboardBounds(ab) : docBounds(doc, getActivePageId())
       useUi.getState().set({ view: fitView(b, w, h) })
       return true
     },

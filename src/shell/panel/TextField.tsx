@@ -44,6 +44,10 @@ export function TextField({
   const [rejected, setRejected] = useState<{ text: string; message: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const areaRef = useRef<HTMLTextAreaElement>(null)
+  // Escape blurs the field, and the DOM fires blur BEFORE the re-render that would clear the
+  // draft: without this flag `onBlur` would run `commit()` on its stale closure and commit the
+  // cancelled text. Set on Escape, read and cleared by the next blur.
+  const cancellingRef = useRef(false)
   const errId = useId()
   const text = draft ?? value
   const error = rejected && rejected.text === text ? rejected.message : null
@@ -66,9 +70,19 @@ export function TextField({
 
   const onChange = (next: string) => setDraft(next)
 
+  /** Commits the draft, unless this blur only ends an Escape (the draft is already cancelled). */
+  const onBlur = () => {
+    if (cancellingRef.current) {
+      cancellingRef.current = false
+      return
+    }
+    commit()
+  }
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, single: boolean) => {
     if (e.key === 'Escape') {
       e.preventDefault()
+      cancellingRef.current = true
       setDraft(null)
       setRejected(null)
       if (single) inputRef.current?.blur()
@@ -104,9 +118,7 @@ export function TextField({
           maxLength={maxLength}
           {...common}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={() => {
-            commit()
-          }}
+          onBlur={onBlur}
           onKeyDown={(e) => onKeyDown(e, false)}
         />
       ) : (
@@ -118,9 +130,7 @@ export function TextField({
           maxLength={maxLength}
           {...common}
           onChange={(e) => onChange(e.target.value)}
-          onBlur={() => {
-            commit()
-          }}
+          onBlur={onBlur}
           onKeyDown={(e) => onKeyDown(e, true)}
         />
       )}

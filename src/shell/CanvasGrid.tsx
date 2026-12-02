@@ -12,8 +12,8 @@
 // Faint grid: the viewport rect at low opacity, with an opaque paper-white cover over every artboard.
 import { useEffect, useRef } from 'react'
 import { useViewport } from '../canvas/Viewport'
-import { useDoc } from '../model/store'
 import { artboardFrame } from '../features/artboards/frame'
+import { usePageArtboards } from '../features/pages/activePage'
 import { CANVAS_GRID_MAJOR, CANVAS_GRID_MINOR, CANVAS_PAPER } from './canvasTokens'
 import { useUi } from './uiStore'
 import { gridStep } from './viewMath'
@@ -33,12 +33,14 @@ export function CanvasGrid() {
   const activeArtboardId = useUi((s) => s.activeArtboardId)
   const mode = useUi((s) => s.mode)
   const showGrid = useUi((s) => s.showGrid)
-  const artboards = useDoc((s) => s.doc.artboards)
+  // Only the active page: the grid and the paper covers never reach the artboards of another page.
+  const artboards = usePageArtboards()
 
   const step = gridStep(zoom)
   const tile = step * 5
 
   // Origin the grid hangs from: the active artboard, else the first one, else the world origin.
+  // An `activeArtboardId` on another page is not in this list, so the first artboard wins.
   const origin = artboards.find((a) => a.id === activeArtboardId) ?? artboards[0]
   const ox = origin?.xCm ?? 0
   const oy = origin?.yCm ?? 0
