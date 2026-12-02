@@ -219,6 +219,8 @@ function DesktopApp() {
   const calibratingImageId = useUi((s) => s.calibratingImageId)
   const refImages = useDoc((s) => s.doc.refImages)
   const title = useDoc((s) => s.doc.title)
+  const pageCount = useDoc((s) => s.doc.pages?.length ?? 1)
+  const hasAnyRoom = useDoc((s) => s.doc.artboards.some((a) => a.rooms.length > 0))
   // Only the artboards of the active page reach the canvas (frames, rooms, furniture, openings).
   const artboards = usePageArtboards()
   usePageShortcuts()
@@ -868,7 +870,8 @@ function DesktopApp() {
     editWall && mode === 'plan' && tool === 'select' && editWall.openedWith === selection ? editWall.req : null
 
   const activeBoard = artboards.find((a) => a.id === activeArtboardId) ?? artboards[0]
-  const emptyPlan = mode === 'plan' && tool === 'select' && !!activeBoard && activeBoard.rooms.length === 0
+  // Only show the first-room onboarding card on a single-page project that has no room yet.
+  const emptyPlan = mode === 'plan' && tool === 'select' && !!activeBoard && pageCount <= 1 && !hasAnyRoom
   // The active page holds no artboard at all: nothing can be drawn until one exists.
   const emptyPage = mode === 'plan' && artboards.length === 0
   /** Add an empty artboard to the active page and make it active. */
