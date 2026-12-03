@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Beton Brut Zine: carbon black ground, international orange frame, bone white plan. -->
-  <rect width="512" height="512" fill="#0D0D0D"/>
-  <rect x="24" y="24" width="464" height="464" fill="none" stroke="#FF3B00" stroke-width="24"/>
-  <g fill="none" stroke="#F7F6F2" stroke-width="32" stroke-linecap="square" stroke-linejoin="miter">
-    <path d="M96 96H416V416H96Z"/>
-    <path d="M264 96V232H96"/>
-    <path d="M264 344V416"/>
-  </g>
-  <path d="M264 232a112 112 0 0 1 112 112" fill="none" stroke="#FF3B00" stroke-width="18" stroke-linecap="butt"/>
-  <rect x="440" y="440" width="28" height="28" fill="#FF3B00"/>
-</svg>
+<svg height="512" viewBox="0 0 512 512" width="512" xmlns="http://www.w3.org/2000/svg"><path d="m0 0h512v512h-512z" fill="#0d0d0d"/><g fill="none" stroke="#ff3b00"><path d="m52 52h408v408h-408z" stroke-width="16"/><g stroke-linecap="square" stroke-width="32"><path d="m224 208v-16h-72v64h72v64h-72v-16"/><path d="m360 192h-72v128m0-64h56"/></g></g></svg>

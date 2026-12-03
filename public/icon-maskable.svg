@@ -2,13 +2,10 @@
   <!-- Beton Brut Zine, maskable: full-bleed ground, art inside the 80% safe zone. -->
   <rect width="512" height="512" fill="#0D0D0D"/>
   <g transform="translate(76.8 76.8) scale(0.7)">
-    <rect x="24" y="24" width="464" height="464" fill="none" stroke="#FF3B00" stroke-width="24"/>
-    <g fill="none" stroke="#F7F6F2" stroke-width="32" stroke-linecap="square" stroke-linejoin="miter">
-      <path d="M96 96H416V416H96Z"/>
-      <path d="M264 96V232H96"/>
-      <path d="M264 344V416"/>
+    <rect x="52" y="52" width="408" height="408" fill="none" stroke="#FF3B00" stroke-width="16"/>
+    <g fill="none" stroke="#FF3B00" stroke-width="32" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M224 208V192H152V256H224V320H152V304"/>
+      <path d="M360 192H288V320M288 256H344"/>
     </g>
-    <path d="M264 232a112 112 0 0 1 112 112" fill="none" stroke="#FF3B00" stroke-width="18" stroke-linecap="butt"/>
-    <rect x="440" y="440" width="28" height="28" fill="#FF3B00"/>
   </g>
 </svg>
