@@ -1147,16 +1147,17 @@ function DesktopApp() {
             {mode !== 'views' && (
               <div
                 data-testid="bottom-hud"
-                className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex items-center justify-between gap-2 px-3 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] ${showGrid ? 'pl-7' : ''}`}
+                className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex items-center justify-between gap-2 px-3 2xl:grid 2xl:grid-cols-[1fr_auto_1fr] max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] ${showGrid ? 'pl-7' : ''}`}
               >
                 <ZoomControls />
-                {/* Below 2xl the tool bar sits on the right, so a zoom strip that changes width
-                    (zoom label) cannot push it around. */}
+                {/* Below 2xl the tool bar sits on the right; from 2xl the row is a 1fr/auto/1fr grid, so
+                    the tool bar stays at the screen centre. Either way the zoom strip (zoom label, scale
+                    ruler) can change width without moving it. */}
                 <div className="flex flex-1 justify-end 2xl:justify-center">
                   <PlanToolbar />
                 </div>
-                {/* Right balance spacer: keeps the tool bar optically centred on wide monitors. */}
-                <div className="hidden w-36 shrink-0 2xl:block" aria-hidden="true" />
+                {/* Third grid column from 2xl: balances the zoom strip column. */}
+                <div className="hidden 2xl:block" aria-hidden="true" />
               </div>
             )}
             {/* Walk mode HUD: reticle, keycaps, eye height / FOV and Exit. Renders nothing when walk is off. */}
