@@ -230,6 +230,13 @@ function DesktopApp() {
   // Only the artboards of the active page reach the canvas (frames, rooms, furniture, openings).
   const artboards = usePageArtboards()
   usePageShortcuts()
+  // Fit the plan on load and when another project opens (a new doc id), so a reload shows the whole
+  // page. A mode switch keeps the view: Plan and Design share it. fitAll does nothing without a canvas.
+  const docId = useDoc((s) => s.doc.id)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => fitAll())
+    return () => cancelAnimationFrame(id)
+  }, [docId])
   const canUndo = useStore(useDoc.temporal, (s) => s.pastStates.length > 0)
   const canRedo = useStore(useDoc.temporal, (s) => s.futureStates.length > 0)
   const view3dRef = useRef<View3DHandle | null>(null)
