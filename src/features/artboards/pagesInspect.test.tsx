@@ -101,6 +101,7 @@ describe('ArtboardInspect and pages', () => {
     const html = renderToStaticMarkup(<ArtboardInspect artboardId="ab2" />)
     expect(html).toContain('>Artboard<')
     expect(html).toContain('value="Plan Two"')
-    expect(html).toContain('Total area')
+    // The measured values (total area, rooms) now live in the left panel: the card shows the name.
+    expect(html).toContain('aria-label="Artboard name"')
   })
 })

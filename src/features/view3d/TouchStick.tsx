@@ -17,7 +17,7 @@ import {
 } from './touchJoystick'
 
 /** A subtle lift, the only shadow in the design, so the stick reads over busy geometry. */
-const SHADOW = 'inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 10px rgba(17,19,21,0.14)'
+const SHADOW = 'inset 0 1px 0 rgba(255,255,255,0.9), 0 2px 10px rgba(13,13,13,0.14)'
 
 /**
  * Thumb stick of the touch walk mode: one finger drags the knob, the walk speed follows the
@@ -83,7 +83,7 @@ export function TouchJoystick() {
         data-testid="touch-joystick"
         role="group"
         aria-label="Walk joystick"
-        className="glass-hud pointer-events-auto relative touch-none select-none rounded-full border border-rule!"
+        className="glass-hud pointer-events-auto relative touch-none select-none rounded-full"
         style={{ width: JOYSTICK_BASE_PX, height: JOYSTICK_BASE_PX, boxShadow: SHADOW }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

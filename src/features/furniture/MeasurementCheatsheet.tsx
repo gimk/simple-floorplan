@@ -1,16 +1,15 @@
 // Read-only reference card of Design mode: the usual planning sizes (see ./measurements).
 // It sits at the bottom of the right Inspect panel, under whatever card the selection shows.
 // Collapsible and closed on the first visit, so it never pushes the working card out of the way.
-// One group at a time: a wrapping row of chips (the short group names) picks the group, the chip
-// row is the only heading of the list, and the last choice is kept in localStorage. Each row puts
-// the label on the left (it may wrap) and the value on the right (it never wraps), with the note on
-// a quieter second line, so the card fits var(--panel-w-right) and the phone bottom sheet without a
-// horizontal scroll.
-// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. The chips are square; the
-// active one inverts to ink with a 2 px accent bar on top, and every size prints in mono digits.
+// One group at a time: a `ChipGroup` of the short group names picks the group (the same square chips
+// as the preset filters), the chip row is the only heading of the list, and the last choice is kept
+// in localStorage. Each row puts the label on the left (it may wrap) and the value on the right
+// (it never wraps), with the note on a quieter second line, so the card fits var(--panel-w-right)
+// and the phone bottom sheet without a horizontal scroll.
+// Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Every size prints in mono digits.
 import { useState } from 'react'
 import { Ruler } from 'lucide-react'
-import { PanelSection } from '../../shell/panel'
+import { ChipGroup, PanelSection } from '../../shell/panel'
 import { MEASUREMENT_GROUPS } from './measurements'
 
 /** Where the last shown group is remembered. */
@@ -53,26 +52,12 @@ export function MeasurementCheatsheet() {
       collapsible
       defaultOpen={false}
     >
-      <div role="group" aria-label="Measurement groups" className="flex flex-wrap gap-1">
-        {MEASUREMENT_GROUPS.map((g) => {
-          const active = g.short === group.short
-          return (
-            <button
-              key={g.short}
-              type="button"
-              aria-pressed={active}
-              onClick={() => select(g.short)}
-              className={`relative flex h-8 min-w-0 items-center justify-center rounded-none border px-2.5 text-center text-xs font-medium leading-none pointer-coarse:h-11 ${
-                active
-                  ? 'border-ink bg-ink text-paper before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-accent'
-                  : 'border-rule bg-paper text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-              }`}
-            >
-              {g.short}
-            </button>
-          )
-        })}
-      </div>
+      <ChipGroup
+        ariaLabel="Measurement groups"
+        value={group.short}
+        onChange={select}
+        options={MEASUREMENT_GROUPS.map((g) => ({ value: g.short, label: g.short }))}
+      />
 
       <dl className="mt-2 divide-y divide-rule-hair">
         {group.items.map((item) => (

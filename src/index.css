@@ -3,37 +3,43 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
-/* The app is always light (Beton & Verre). src/shell/theme.ts sets data-theme="light" on <html>.
+/* The app is always light (Beton Brut Zine). src/shell/theme.ts sets data-theme="light" on <html>.
    The dark variant stays defined so old dark: classes compile, but data-theme is never "dark". */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /* Design tokens. Utilities (bg-paper, text-ink, border-rule ...) read these as CSS variables,
-   so one class can retheme a subtree without touching the utilities. */
+   so one class can retheme a subtree without touching the utilities.
+   Beton Brut Zine: raw mineral concrete ground, inverted black top bar, international orange. */
 @theme {
-  --color-ground: #E9EAEB;
-  --color-paper: #FFFFFF;
-  --color-slab: #F4F5F5;
-  --color-slab-inset: #E6E8E9;
-  --color-slab-hover: #DDE0E2;
-  --color-slab-press: #D0D4D6;
-  --color-ink: #111315;
-  --color-ink-2: #3A3F44;
-  --color-ink-3: #5C6369;
-  --color-ink-4: #9AA0A5;
-  --color-accent: #D93A12;
-  --color-accent-bright: #B82E0A;
-  --color-accent-tint: rgba(217, 58, 18, 0.08);
+  --color-ground: #CFCFC8;
+  --color-paper: #F7F6F2;
+  --color-slab: #DFDFD8;
+  --color-slab-inset: #D3D3CB;
+  --color-slab-hover: #C8C8BF;
+  --color-slab-press: #BCBCB2;
+  --color-ink: #0D0D0D;
+  --color-ink-2: #2C2D2B;
+  --color-ink-3: #52534F;
+  --color-ink-4: #7A7B75;
+  /* Text and hover fills of the inverted black top bar. */
+  --color-ink-inv-hover: #222320;
+  --color-ink-inv-press: #2E302C;
+  --color-ink-inv-muted: #A9A9A1;
+  --color-rule-inv: rgba(247, 246, 242, 0.24);
+  --color-accent: #FF3B00;
+  --color-accent-bright: #B82B00;
+  --color-accent-tint: rgba(255, 59, 0, 0.12);
   --color-danger: #A31621;
-  --color-success: #1E7A4C;
-  --color-warning: #9A5B00;
-  --color-rule-hair: rgba(17, 19, 21, 0.12);
-  --color-rule: rgba(17, 19, 21, 0.28);
-  --color-rule-ink: #111315;
+  --color-success: #186A40;
+  --color-warning: #8C5200;
+  --color-rule-hair: rgba(13, 13, 13, 0.14);
+  --color-rule: rgba(13, 13, 13, 0.48);
+  --color-rule-ink: #0D0D0D;
 
   /* Backward-compatible aliases for the migration. Remove when no caller is left. */
-  --color-surface-0: #E9EAEB;
-  --color-surface-1: #F4F5F5;
-  --color-surface-2: #FFFFFF;
+  --color-surface-0: #CFCFC8;
+  --color-surface-1: #DFDFD8;
+  --color-surface-2: #F7F6F2;
 
   --font-sans: "Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -42,14 +48,9 @@
 :root {
   color-scheme: light;
   --radius: 0px;
-  --glass: rgba(255, 255, 255, 0.66);
-  --glass-strong: rgba(255, 255, 255, 0.86);
-  --glass-blur: blur(14px) saturate(1.15);
-  --glass-blur-strong: blur(24px) saturate(1.15);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --scrim: rgba(233, 234, 235, 0.55);
-  --focus-ring: #111315;
-  --app-fg: #111315;
+  --scrim: rgba(13, 13, 13, 0.38);
+  --focus-ring: #0D0D0D;
+  --app-fg: #0D0D0D;
   /* Shell geometry. The two side panels and the clearance the floating bottom toolbar needs,
      so overlays (toasts, hints) can clear it with one calc() instead of a magic number. */
   --panel-w-left: 15rem;
@@ -59,36 +60,25 @@
   --ease-mech: cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Glass: a specific effect for floating HUD (toolbar, hints) and overlays (menus, dialogs)
-   over the canvas. Solid when the user asks for less transparency or while the view pans. */
-.glass-hud {
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-edge);
-  border: 1px solid var(--color-rule-hair);
-}
-.glass-overlay {
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--glass-blur-strong);
-  backdrop-filter: var(--glass-blur-strong);
-  box-shadow: var(--glass-edge);
-  border: 1px solid var(--color-rule-hair);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass-hud, .glass-overlay {
-    background: var(--color-slab);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* Narrower screens (1024 x 768 laptops) narrow both side panels: the canvas gets back the
+   62 px the two panels give up (2 rem on the left, 2.5 rem on the right). */
+@media (max-width: 1200px) {
+  :root {
+    --panel-w-left: 13rem;
+    --panel-w-right: 15rem;
   }
 }
-[data-panning="true"] .glass-hud,
-[data-panning="true"] .glass-overlay,
-body[data-panning="true"] .glass-hud,
-body[data-panning="true"] .glass-overlay {
+
+/* Slabs: the two floating surfaces of the drawing board. Solid and opaque, crisp ink border,
+   no blur and no shadow. `.glass-hud` is the quiet one (toolbar, zoom, hints), `.glass-overlay`
+   is the loud one (menus, dialogs). */
+.glass-hud {
+  background: var(--color-paper);
+  border: 1px solid var(--color-ink);
+}
+.glass-overlay {
   background: var(--color-slab);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  border: 2px solid var(--color-ink);
 }
 
 /* Mechanical motion: clip-path wipes and a short slide. Visible by default; the animation only
@@ -121,6 +111,10 @@ body[data-panning="true"] .glass-overlay {
   }
   .anim-wipe-up, .anim-wipe-down, .anim-slide-in { animation: none; }
 }
+/* Right Inspect panel: its sections ask for the light concrete header with
+   `<PanelSection tone="slab">` or one `<PanelToneProvider tone="slab">` around the panel.
+   No CSS override here: the tone is a prop, so the styles stay in one place. */
+
 * { -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 
@@ -132,6 +126,7 @@ body {
   font-family: var(--font-sans);
   background: var(--color-ground);
   color: var(--color-ink);
+  caret-color: var(--color-accent);
   -webkit-tap-highlight-color: transparent;
 }
 ::selection { background: var(--color-accent-tint); color: var(--color-ink); }
@@ -145,6 +140,13 @@ body {
   summary:focus-visible,
   [tabindex]:focus-visible {
     outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  /* Inverted black masthead: the ink ring would vanish on the black bar, so the keyboard ring
+     is international orange there. */
+  header[data-masthead="true"] :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+  .masthead-focus :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }

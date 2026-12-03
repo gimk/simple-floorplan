@@ -15,7 +15,7 @@ import { useId } from 'react'
 import { Armchair, DoorOpen, Layers, Paintbrush, RotateCcw, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import type { Artboard, FloorPattern, MultiTarget } from '../../model/types'
-import { BTN, ColorRow, FieldRow, LABEL, MUTED, NumberField, PanelSection } from '../../shell/panel'
+import { BTN, ChipGroup, ColorRow, FieldRow, LABEL, MUTED, NumberField, PanelSection } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { FloorSwatch } from '../furniture/DesignRoomInspect'
 import { FLOOR_PATTERNS, FLOOR_SWATCHES, FURNITURE_COLORS, WALL_ACCENT_COLORS } from '../furniture/presets'
@@ -44,6 +44,12 @@ const OPENING_COLOR_VALUES: readonly string[] = [
   '#9caf88',
   '#708090',
 ]
+
+/** Chip value that matches no option, so a mixed selection arms no chip. */
+const MIXED = 'mixed'
+
+/** Quick pattern angles, in degrees, offered next to the exact field. */
+const QUICK_ANGLE_DEG = [0, 45, 90, 135] as const
 
 /** Lower-cased colour key, so '#FFF' and '#fff' are the same colour. */
 const colorKey = (color: string | undefined): string => (color === undefined ? '' : color.toLowerCase())
@@ -233,31 +239,17 @@ export function MultiInspect() {
 
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Floor material</span>
-            <div className="grid grid-cols-3 gap-1" role="group" aria-label="Floor material">
-              {FLOOR_PATTERNS.map((p) => {
-                const active = !rooms.floorPattern.mixed && pattern === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (active) return
-                      commitStyle((draft, targets) =>
-                        applyStylePatch(draft, targets, 'room', { floorPattern: storedPattern(p.id) }),
-                      )
-                    }}
-                    className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-2 text-center leading-none text-xs font-medium pointer-coarse:min-h-11 ${
-                      active
-                        ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
-                        : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
+            <ChipGroup
+              ariaLabel="Floor material"
+              value={rooms.floorPattern.mixed ? MIXED : (pattern ?? 'solid')}
+              options={FLOOR_PATTERNS.map((p) => ({ value: p.id, label: p.label }))}
+              onChange={(id) => {
+                if (!rooms.floorPattern.mixed && pattern === id) return
+                commitStyle((draft, targets) =>
+                  applyStylePatch(draft, targets, 'room', { floorPattern: storedPattern(id as FloorPattern) }),
                 )
-              })}
-            </div>
+              }}
+            />
           </div>
           {rooms.floorPattern.mixed && <p className={MUTED}>Mixed</p>}
 
@@ -281,31 +273,18 @@ export function MultiInspect() {
                   }}
                 />
               </FieldRow>
-              <div className="grid grid-cols-4 gap-1" role="group" aria-label="Quick pattern angle">
-                {[0, 45, 90, 135].map((a) => {
-                  const active = angle !== null && angle === a
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        if (active) return
-                        commitStyle((draft, targets) =>
-                          applyStylePatch(draft, targets, 'room', { floorPatternAngleDeg: a === 0 ? undefined : a }),
-                        )
-                      }}
-                      className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-1 text-center leading-none font-mono text-xs font-medium tabular-nums pointer-coarse:min-h-11 ${
-                        active
-                          ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
-                          : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-                      }`}
-                    >
-                      {`${a}°`}
-                    </button>
+              <ChipGroup
+                ariaLabel="Quick pattern angle"
+                value={angle === null ? MIXED : String(angle)}
+                options={QUICK_ANGLE_DEG.map((a) => ({ value: String(a), label: `${a}°` }))}
+                onChange={(deg) => {
+                  const a = Number(deg)
+                  if (angle !== null && angle === a) return
+                  commitStyle((draft, targets) =>
+                    applyStylePatch(draft, targets, 'room', { floorPatternAngleDeg: a === 0 ? undefined : a }),
                   )
-                })}
-              </div>
+                }}
+              />
             </>
           )}
           <button

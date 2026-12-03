@@ -1,11 +1,13 @@
-// Right-panel Inspect card for one artboard (documentation/agent-guide.md):
-// name, ceiling height, north direction, floor level, total area, room list, and the Duplicate / Add / Delete artboard actions.
+// Right-panel Inspect card for one artboard (documentation/agent-guide.md): name, page, frame,
+// ceiling height, north direction, floor level, wall thickness, precision, and the Duplicate / Add /
+// Delete artboard actions. The total area and the room list live in the left panel (ObjectsPanel):
+// the right card stays the place where the document is edited, not measured.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
-// primitives in src/shell/panel. Sub-headings reuse the panel LABEL style (12 px medium ink-2), one
-// step above the 12 px ink-3 hints (L2/L3).
+// primitives in src/shell/panel: `FieldRow` for the fields and `ActionBar` for every bar of cells.
+// Hints stay short, so no row wraps to four lines.
 // The Export card (Phase 5) stays available in Plan AND Design mode: exporting changes no data.
 import { useId, useState } from 'react'
-import { Clipboard, Copy, Download, Frame, Image, Plus } from 'lucide-react'
+import { Clipboard, Download, Frame, Image } from 'lucide-react'
 import { artboardsOnPage, moveArtboardToPage, pageIdOf } from '../../model/pages'
 import { useDoc } from '../../model/store'
 import { MAX_WALL_THICKNESS_CM, MIN_WALL_THICKNESS_CM } from '../../model/types'
@@ -15,28 +17,20 @@ import { renderArtboardSvg } from '../export/artboardSvg'
 import { downloadArtboardPng, downloadArtboardSvg } from '../export/download'
 import { toast } from '../toast'
 import {
-  BTN,
-  DangerButton,
+  ActionBar,
   EmptyHint,
   FieldRow,
   LABEL,
-  MUTED,
   NumberField,
   PanelSection,
-  ROW,
-  ROW_OFF,
-  ROW_ON,
   Segmented,
   SelectField,
-  StatGrid,
   TextField,
-  formatM2,
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { usePageArtboards } from '../pages/activePage'
-import { NumInput } from '../rooms/NumInput'
-import { MIN_ARTBOARD_HEIGHT_CM, MIN_ARTBOARD_WIDTH_CM, artboardAreaM2, artboardFrame, roomAreaM2 } from './frame'
-import { selectArtboard, selectRoom } from './selection'
+import { MIN_ARTBOARD_HEIGHT_CM, MIN_ARTBOARD_WIDTH_CM, artboardFrame } from './frame'
+import { selectArtboard } from './selection'
 import { MAX_FLOOR, MIN_FLOOR, normalizeDeg, northDegOf } from './compass'
 
 export type ArtboardInspectProps = {
@@ -44,8 +38,8 @@ export type ArtboardInspectProps = {
   artboardId?: string | null
   className?: string
   /**
-   * Read-only card (Design mode): no frame, ceiling, precision, room selection, duplicate, add or
-   * delete edit. The name stays editable. The measured values (area, room list) stay visible.
+   * Read-only card (Design mode): no frame, ceiling, precision, duplicate, add or delete edit.
+   * The name stays editable.
    */
   readOnly?: boolean
 }
@@ -67,7 +61,6 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const projectNorth = useDoc((s) => s.doc.northDeg)
   const activeArtboardId = useUi((s) => s.activeArtboardId)
   const mode = useUi((s) => s.mode)
-  const selection = useUi((s) => s.selection)
   const nameId = useId()
   const ceilingId = useId()
   const wallId = useId()
@@ -81,15 +74,11 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
   const artboard: Artboard | undefined = pageArtboards.find((a) => a.id === wanted) ?? pageArtboards[0]
   if (!artboard) return null
 
-  const areaM2 = artboardAreaM2(artboard)
   const frame = artboardFrame(artboard)
   // Page of the artboard: its own page, else the first one (same rule as the model, see pageIdOf).
   const pageList = pages ?? []
   const artboardPage = pageList.find((p) => p.id === artboard.pageId) ?? pageList[0]
   const onlyOne = totalArtboards <= 1
-  const selectedRooms = new Set(
-    selection.kind === 'room' && selection.artboardId === artboard.id ? selection.roomIds : [],
-  )
 
   const patch = (fn: (a: Artboard) => void) => {
     useDoc.getState().update((doc) => {
@@ -273,12 +262,20 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           ] as const).map(([label, value, testId, onCommit, min]) => (
             <label key={testId} className="flex flex-col gap-1">
               <span className={LABEL}>{label} (cm)</span>
-              <NumInput testId={testId} ariaLabel={`Artboard ${label.toLowerCase()} (cm)`} value={value} min={min} disabled={readOnly} onCommit={onCommit} />
+              <NumberField
+                testId={testId}
+                ariaLabel={`Artboard ${label.toLowerCase()} (cm)`}
+                value={value}
+                unit="cm"
+                min={min}
+                disabled={readOnly}
+                onCommit={(v) => (v == null ? false : onCommit(v))}
+              />
             </label>
           ))}
         </div>
 
-        <FieldRow label="Ceiling" htmlFor={ceilingId} hint="for the 3D view">
+        <FieldRow label="Ceiling" htmlFor={ceilingId} hint="3D view">
           <NumberField
             id={ceilingId}
             ariaLabel="Ceiling height"
@@ -291,7 +288,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           />
         </FieldRow>
 
-        <FieldRow label="North" htmlFor={northId} hint="all plans; or drag the compass">
+        <FieldRow label="North" htmlFor={northId} hint="0–359°">
           <NumberField
             id={northId}
             ariaLabel="North direction"
@@ -316,7 +313,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           />
         </FieldRow>
 
-        <FieldRow label="Wall thickness" htmlFor={wallId} hint="0 = thin walls">
+        <FieldRow label="Wall thickness" htmlFor={wallId} hint="0 = thin">
           <NumberField
             id={wallId}
             ariaLabel="Wall thickness (cm)"
@@ -329,7 +326,7 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           />
         </FieldRow>
 
-        <FieldRow label="Precision" hint="drawing step">
+        <FieldRow label="Precision" hint="Snap step">
           <Segmented
             options={PRECISION_OPTIONS}
             value={String(artboard.precisionCm)}
@@ -340,131 +337,90 @@ export function ArtboardInspect({ artboardId, className, readOnly = false }: Art
           />
         </FieldRow>
 
-        <StatGrid
-          items={[
-            { label: 'Total area', value: `${formatM2(areaM2)} m²` },
-            { label: artboard.rooms.length === 1 ? 'Room' : 'Rooms', value: String(artboard.rooms.length) },
-          ]}
-        />
-
-        <div className="flex flex-col gap-1">
-          <h3 className={LABEL}>Rooms</h3>
-          {artboard.rooms.length === 0 ? (
-            <EmptyHint>No room yet. Draw a room in Plan mode.</EmptyHint>
-          ) : (
-            <ul className="flex flex-col gap-1" aria-label="Rooms of the artboard">
-              {artboard.rooms.map((r) => {
-                const on = selectedRooms.has(r.id)
-                return (
-                  <li key={r.id}>
-                    <button
-                      type="button"
-                      onClick={() => selectRoom(artboard.id, r.id)}
-                      disabled={readOnly}
-                      aria-pressed={on}
-                      className={`${ROW} ${on ? ROW_ON : ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
-                    >
-                      <span className="truncate text-sm text-ink">
-                        {r.name.trim() === '' ? 'Untitled room' : r.name}
-                      </span>
-                      <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>
-                        {formatM2(roomAreaM2(r))} m²
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-
         {readOnly && (
           <EmptyHint>Only the name is editable in Design mode. Switch to Plan mode to move, resize, duplicate, add or delete artboards.</EmptyHint>
         )}
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={BTN}
-            onClick={duplicate}
-            disabled={readOnly}
-            title={readOnly ? 'Switch to Plan mode to edit the artboard' : 'Duplicate artboard'}
-          >
-            <Copy size={14} strokeWidth={1.25} aria-hidden="true" />
-            Duplicate
-          </button>
-          <button
-            type="button"
-            className={BTN}
-            onClick={add}
-            disabled={readOnly}
-            title={readOnly ? 'Switch to Plan mode to edit the artboard' : 'Add an empty artboard'}
-          >
-            <Plus size={14} strokeWidth={1.25} aria-hidden="true" />
-            Add
-          </button>
-        </div>
+        {onlyOne && !readOnly && <EmptyHint>The document keeps at least one artboard.</EmptyHint>}
 
-        <div className="flex flex-col gap-2 border-t border-rule-hair pt-3">
-          {confirmingDelete && !readOnly && !onlyOne ? (
-            <div role="group" aria-label="Confirm artboard delete" className="flex flex-col gap-2">
-              <p className="text-sm text-ink">Delete artboard?</p>
-              <EmptyHint>
-                {`This also deletes its ${artboard.rooms.length} room${artboard.rooms.length === 1 ? '' : 's'}, ${artboard.openings.length} opening${artboard.openings.length === 1 ? '' : 's'} and ${artboard.furniture.length} furniture item${artboard.furniture.length === 1 ? '' : 's'}. You can undo it.`}
-              </EmptyHint>
-              <div className="flex gap-2">
-                <DangerButton className="flex-1" onClick={remove}>
-                  Yes
-                </DangerButton>
-                <button type="button" className={`${BTN} flex-1`} onClick={() => setConfirmingDelete(false)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : (
-            <DangerButton
-              onClick={() => setConfirmingDelete(true)}
-              disabled={onlyOne || readOnly}
-            >
-              Delete artboard
-            </DangerButton>
-          )}
-          {onlyOne && !readOnly && <EmptyHint>The document keeps at least one artboard.</EmptyHint>}
-        </div>
+        <ActionBar
+          bleed
+          ariaLabel="Artboard actions"
+          // Flush against the black EXPORT header below (no stray 12 px gap).
+          className={confirmingDelete ? undefined : '-mb-3 border-b-0'}
+          items={[
+            {
+              label: 'Duplicate',
+              onClick: duplicate,
+              disabled: readOnly,
+              title: readOnly ? 'Switch to Plan mode to edit the artboard' : 'Duplicate artboard',
+            },
+            {
+              label: 'Add',
+              onClick: add,
+              disabled: readOnly,
+              title: readOnly ? 'Switch to Plan mode to edit the artboard' : 'Add an empty artboard',
+            },
+            {
+              label: 'Delete',
+              tone: 'danger',
+              ariaLabel: 'Delete artboard',
+              onClick: () => setConfirmingDelete(true),
+              disabled: onlyOne || readOnly,
+              title: onlyOne ? 'The document keeps at least one artboard' : 'Delete this artboard',
+            },
+          ]}
+        />
+
+        {confirmingDelete && !readOnly && !onlyOne ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-ink">Delete artboard?</p>
+            <EmptyHint>
+              {`This also deletes its ${artboard.rooms.length} room${artboard.rooms.length === 1 ? '' : 's'}, ${artboard.openings.length} opening${artboard.openings.length === 1 ? '' : 's'} and ${artboard.furniture.length} furniture item${artboard.furniture.length === 1 ? '' : 's'}. You can undo it.`}
+            </EmptyHint>
+            <ActionBar
+              bleed
+              ariaLabel="Confirm artboard delete"
+              items={[
+                { label: 'Yes, delete', tone: 'danger', onClick: remove },
+                { label: 'Cancel', onClick: () => setConfirmingDelete(false) },
+              ]}
+            />
+          </div>
+        ) : null}
       </PanelSection>
 
       <PanelSection title="Export" icon={<Download size={14} strokeWidth={1.25} aria-hidden="true" />}>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={BTN}
-            onClick={exportPng}
-            title="Download this artboard as a PNG picture"
-          >
-            <Image size={14} strokeWidth={1.25} aria-hidden="true" />
-            Export PNG
-          </button>
-          <button
-            type="button"
-            className={BTN}
-            onClick={exportSvg}
-            title="Download this artboard as an SVG file"
-          >
-            <Download size={14} strokeWidth={1.25} aria-hidden="true" />
-            Export SVG
-          </button>
-          <button
-            type="button"
-            className={`${BTN} col-span-2`}
-            data-testid="copy-svg-btn"
-            aria-label="Copy SVG"
-            onClick={copySvg}
-            title="Copy this artboard as SVG text"
-          >
-            <Clipboard size={14} strokeWidth={1.25} aria-hidden="true" />
-            Copy SVG
-          </button>
-        </div>
+        <ActionBar
+          bleed
+          ariaLabel="Export artboard"
+          // Flush under the black EXPORT header: no 12 px top or bottom gap.
+          className="-mt-3 -mb-3 border-t-0"
+          items={[
+            {
+              label: 'PNG',
+              icon: <Image size={14} strokeWidth={1.25} aria-hidden="true" />,
+              ariaLabel: 'Export PNG',
+              title: 'Download this artboard as a PNG picture',
+              onClick: () => void exportPng(),
+            },
+            {
+              label: 'SVG',
+              icon: <Download size={14} strokeWidth={1.25} aria-hidden="true" />,
+              ariaLabel: 'Export SVG',
+              title: 'Download this artboard as an SVG file',
+              onClick: exportSvg,
+            },
+            {
+              label: 'Copy',
+              icon: <Clipboard size={14} strokeWidth={1.25} aria-hidden="true" />,
+              ariaLabel: 'Copy SVG',
+              title: 'Copy this artboard as SVG text',
+              testId: 'copy-svg-btn',
+              onClick: () => void copySvg(),
+            },
+          ]}
+        />
       </PanelSection>
     </>
   )

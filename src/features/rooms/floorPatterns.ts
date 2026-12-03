@@ -18,7 +18,7 @@ export const DESIGN_FLOOR_TINT_OPACITY = 0.5
 export const PLAN_FLOOR_OPACITY = 0.22
 
 // Light mode: every texture detail is an ink hairline, at most 25% opaque (never a dark fill).
-const INK = '#111315'
+const INK = '#0D0D0D'
 const DARK = INK
 const MAX_DETAIL_OPACITY = 0.25
 const cap = (op: number): number => Math.min(op, MAX_DETAIL_OPACITY)

@@ -1,5 +1,5 @@
-// Beton & Verre: one look for every sidebar block, field and button.
-// Light mode, modern brutalism: 0 px radius, no shadows, no dark: variants.
+// Beton Brut Zine: one look for every sidebar block, field and button.
+// Light mode, raw brutalism: 0 px radius, no shadows, no dark: variants.
 // A panel is one slab. Sections are separated by full-width 1 px ink rules, rows by hairlines.
 // Tokens come from the @theme block of src/index.css (ink, paper, slab, rule, accent ...).
 // Focus rings are NOT repeated here: the base layer of src/index.css draws the app-wide
@@ -71,9 +71,18 @@ export const BTN_DANGER =
 /** Inline error text under a field. */
 export const ERROR = 'text-xs text-danger'
 
-/** Chip states (Segmented cells): active is inverted with a 2 px accent bar on top. */
-export const CHIP_ACTIVE = 'border-t-2 border-t-accent bg-ink font-medium text-paper'
-export const CHIP_IDLE = 'border-t-2 border-t-transparent bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink'
+/** Mono uppercase micro type: the one type voice of a bar cell, a chip and a keycap. */
+export const MONO_CAPS = 'font-mono text-[11px] uppercase tracking-[0.06em]'
+
+/** Armed (selected) chip or cell: a solid international orange block, ink type. */
+export const ON_ARMED = 'bg-accent font-semibold text-ink'
+
+/** Pressed toggle: a 2 px accent bar under the glyph, inset slab, ink type. */
+export const PRESSED = 'border-b-2 border-b-accent bg-slab-inset text-ink'
+
+/** One cell of an action bar (ActionBar): 32 px on fine pointers, 44 px on coarse ones. */
+export const BAR_CELL =
+  'inline-flex h-8 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap px-2 font-mono text-[11px] uppercase tracking-[0.06em] leading-none pointer-coarse:h-11 disabled:opacity-50'
 
 /** Value state colours: grey estimated, green measured, amber mismatch, accent solved. */
 export const MEASURED_TEXT = 'text-success'
@@ -81,13 +90,13 @@ export const MEASURED_FILL = 'fill-success'
 /** A measured value the plan does not fit: amber, with the "~" of the text (documentation/agent-guide.md). */
 export const MISMATCH_TEXT = 'text-warning'
 export const MISMATCH_FILL = 'fill-warning'
-export const MISMATCH_HEX = '#9A5B00'
+export const MISMATCH_HEX = '#8C5200'
 export const ESTIMATED_TEXT = 'text-ink-3'
 export const ESTIMATED_FILL = 'fill-ink-3'
-export const SOLVED_TEXT = 'text-accent'
+export const SOLVED_TEXT = 'text-accent-bright'
 export const SOLVED_FILL = 'fill-accent'
 export const SOLVED_STROKE = 'stroke-accent'
 export const SOLVED_BG = 'bg-accent-tint'
 export const SOLVED_BORDER = 'border-accent'
 export const SOLVED_ACCENT = 'accent-accent'
-export const SOLVED_HEX = '#D93A12'
+export const SOLVED_HEX = '#FF3B00'

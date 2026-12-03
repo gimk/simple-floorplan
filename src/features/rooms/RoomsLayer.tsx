@@ -53,7 +53,7 @@ export type RoomsLayerProps = {
 
 const ORANGE = CANVAS_SELECT
 /** Room outline: 1px ink at 40%. */
-const STROKE = 'rgba(17,19,21,0.4)'
+const STROKE = 'rgba(13,13,13,0.4)'
 const FONT_SANS = "'Archivo Variable', Archivo, 'Helvetica Neue', Arial, sans-serif"
 const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
 const DRAG_THRESHOLD_PX = 3

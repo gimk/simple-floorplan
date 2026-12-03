@@ -9,7 +9,7 @@ import { Layers, Merge, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import type { Artboard, Room } from '../../model/types'
 import {
-  BTN,
+  ActionBar,
   BackLink,
   LABEL,
   DangerButton,
@@ -17,10 +17,10 @@ import {
   FieldRow,
   MUTED,
   NumberField,
+  ON_ARMED,
   PanelSection,
   ROW,
   ROW_OFF,
-  ROW_ON,
   StatGrid,
   TextField,
   formatDecimal,
@@ -31,7 +31,6 @@ import { roomAreaM2 } from '../artboards/frame'
 import { selectArtboard, selectRoom } from '../artboards/selection'
 import { toast } from '../toast'
 import { syncOpeningsForRoomChange } from '../openings/sync'
-import { NumInput } from './NumInput'
 import { deleteRooms, mergeArtboardRooms, renameRoom, setRoomWallLength } from './actions'
 import { mergeRooms, roomWalls } from './ops'
 import { wallThicknessOf, isFenceWall } from './walls'
@@ -143,16 +142,28 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Room position">
         <label className="flex flex-col gap-1">
           <span className={LABEL}>X (cm)</span>
-          <NumInput
-            testId="room-x-input" ariaLabel="Room X (cm)" value={minX}
-            onCommit={(v) => { translateRoom(artboard.id, room.id, v - minX, 0) }}
+          <NumberField
+            testId="room-x-input"
+            ariaLabel="Room X (cm)"
+            unit="cm"
+            value={minX}
+            onCommit={(v) => {
+              if (v == null) return false
+              translateRoom(artboard.id, room.id, v - minX, 0)
+            }}
           />
         </label>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Y (cm)</span>
-          <NumInput
-            testId="room-y-input" ariaLabel="Room Y (cm)" value={minY}
-            onCommit={(v) => { translateRoom(artboard.id, room.id, 0, v - minY) }}
+          <NumberField
+            testId="room-y-input"
+            ariaLabel="Room Y (cm)"
+            unit="cm"
+            value={minY}
+            onCommit={(v) => {
+              if (v == null) return false
+              translateRoom(artboard.id, room.id, 0, v - minY)
+            }}
           />
         </label>
       </div>
@@ -170,19 +181,30 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
           <EmptyHint>This room has no wall yet.</EmptyHint>
         ) : (
           <>
-            <ul className="flex flex-col gap-0.5" aria-label="Walls of the room">
+            <ul
+              className="flex flex-col divide-y divide-rule-hair border border-ink bg-paper"
+              aria-label="Walls of the room"
+            >
               {walls.map((wall) => {
                 const on = wall.index === activeWall
                 return (
-                  <li key={wall.index} className={`flex items-center gap-2 rounded-none border px-1 py-0.5 ${on ? ROW_ON : ROW_OFF}`}>
+                  <li
+                    key={wall.index}
+                    className={`flex items-center gap-1.5 px-1.5 py-1 ${on ? 'bg-accent-tint' : 'bg-paper'}`}
+                  >
                     <button
                       type="button"
                       aria-pressed={on}
                       aria-label={`Select wall ${wall.index + 1}`}
+                      title={`Wall ${wall.index + 1}`}
                       onClick={() => selectWall(artboard.id, room.id, wall.index)}
-                      className="flex min-h-8 w-14 shrink-0 items-center rounded-none px-1 text-left text-sm text-ink hover:bg-slab-hover active:bg-slab-press pointer-coarse:min-h-11"
+                      className={`flex min-h-8 shrink-0 items-center rounded-none border px-1.5 font-mono text-[11px] tracking-[0.06em] uppercase tabular-nums pointer-coarse:min-h-11 ${
+                        on
+                          ? `border-ink ${ON_ARMED}`
+                          : 'border-transparent text-ink-3 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
+                      }`}
                     >
-                      Wall <span className="font-mono tabular-nums">{wall.index + 1}</span>
+                      W{String(wall.index + 1).padStart(2, '0')}
                     </button>
                     {isFenceWall(room, wall.index) && <FenceBadge />}
                     <NumberField
@@ -282,21 +304,26 @@ function MultiRoomCard({
         ))}
       </ul>
 
-      <button
-        type="button"
-        className={BTN}
-        onClick={merge}
-        disabled={!canMerge}
-        title={canMerge ? 'Merge the selected rooms into one' : mergeHint}
-      >
-        <Merge size={14} strokeWidth={1.25} aria-hidden="true" />
-        Merge Rooms
-      </button>
+      <ActionBar
+        bleed
+        ariaLabel="Room selection actions"
+        items={[
+          {
+            label: 'Merge Rooms',
+            icon: <Merge size={14} strokeWidth={1.25} aria-hidden="true" />,
+            onClick: merge,
+            disabled: !canMerge,
+            title: canMerge ? 'Merge the selected rooms into one' : mergeHint,
+          },
+          {
+            label: 'Delete Selected',
+            tone: 'danger',
+            onClick: removeSelected,
+            title: 'Delete the selected rooms',
+          },
+        ]}
+      />
       {!canMerge && <EmptyHint>{mergeHint}</EmptyHint>}
-
-      <DangerButton onClick={removeSelected} shortcut="Del">
-        Delete Selected
-      </DangerButton>
     </PanelSection>
   )
 }

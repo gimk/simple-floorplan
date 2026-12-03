@@ -21,7 +21,7 @@ export function ZoomControls() {
   const seg = Math.max(2, barPx / 4)
   return (
     <div className="pointer-events-auto flex shrink-0 items-stretch gap-2 max-md:gap-1">
-      <div className="glass-hud flex items-stretch divide-x divide-rule-hair border border-rule! text-ink">
+      <div className="glass-hud flex items-stretch divide-x divide-rule-hair text-ink">
         <button type="button" className={btn} aria-label="Zoom out" title="Zoom out (-)" disabled={zoom <= MIN_ZOOM} onClick={zoomOut}>
           <Minus size={16} strokeWidth={1.25} />
         </button>
@@ -41,8 +41,10 @@ export function ZoomControls() {
           <Maximize2 size={16} strokeWidth={1.25} /> <span className="hidden sm:inline">Fit</span>
         </button>
       </div>
+      {/* The scale bar is a wide secondary read-out: it only shows on 2xl and up, so the zoom
+          strip and the tool bar always share one crisp horizontal baseline on 1024 and 1440. */}
       <div
-        className="glass-hud flex flex-col items-start justify-center gap-0.5 border border-rule! px-2 py-1 text-ink"
+        className="glass-hud hidden 2xl:flex flex-col items-start justify-center gap-0.5 px-2 py-1 text-ink"
         role="img"
         title="Scale bar"
         aria-label={`Scale bar: ${fmtScale(stepCm)}`}

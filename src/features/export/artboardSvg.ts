@@ -35,7 +35,7 @@ export type ExportOptions = {
 // White paper sheet, ink linework, no selection colour (an export never shows a selection).
 const BG = CANVAS_PAPER
 const LINE = CANVAS_STROKE
-const ROOM_OUTLINE = '#111315'
+const ROOM_OUTLINE = CANVAS_STROKE
 const ROOM_OUTLINE_OPACITY = 0.4
 const TEXT = CANVAS_LABEL
 const TEXT_DIM = CANVAS_LABEL_2
@@ -578,6 +578,31 @@ function compassSvg(northDeg: number | undefined, sheetX: number, sheetW: number
 }
 
 /**
+ * Printer's registration crop marks: one crisp crosshair near each corner of the sheet. Each mark
+ * sits `u(8)` inside the corner so both of its `u(6)` arms stay fully inside the viewBox (an arm
+ * that hangs outside the sheet would be clipped by the SVG canvas).
+ */
+function cropMarksSvg(sheetX: number, sheetY: number, sheetW: number, sheetH: number, u: (px: number) => number): string[] {
+  const arm = u(6)
+  const gap = u(8)
+  const stroke = `stroke="${LINE}" stroke-width="${num(u(1))}"`
+  const corners = [
+    { x: sheetX + gap, y: sheetY + gap },
+    { x: sheetX + sheetW - gap, y: sheetY + gap },
+    { x: sheetX + gap, y: sheetY + sheetH - gap },
+    { x: sheetX + sheetW - gap, y: sheetY + sheetH - gap },
+  ]
+  const out: string[] = []
+  for (const c of corners) {
+    out.push(
+      `      <line x1="${num(c.x - arm)}" y1="${num(c.y)}" x2="${num(c.x + arm)}" y2="${num(c.y)}" ${stroke} />`,
+      `      <line x1="${num(c.x)}" y1="${num(c.y - arm)}" x2="${num(c.x)}" y2="${num(c.y + arm)}" ${stroke} />`,
+    )
+  }
+  return out
+}
+
+/**
  * Standalone SVG 1.1 picture of one artboard: white paper sheet with a 1px ink frame, header with the name and the total area,
  * rooms with their fill and labels, furniture, then the openings on top of the walls.
  * Returns the markup and the pixel size of the picture.
@@ -614,6 +639,7 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
     `    <rect x="${num(sheetX)}" y="${num(sheetY)}" width="${num(sheetW)}" height="${num(sheetH)}" fill="${BG}" />`,
     `    <rect x="${num(sheetX + frameInset)}" y="${num(sheetY + frameInset)}" width="${num(sheetW - 2 * frameInset)}" height="${num(sheetH - 2 * frameInset)}" ` +
       `fill="none" stroke="${LINE}" stroke-width="${num(ctx.u(1))}" />`,
+    ...cropMarksSvg(sheetX, sheetY, sheetW, sheetH, ctx.u),
     ...headerSvg(artboard, sheetX, sheetW, sheetY, opts.projectTitle, ctx.u),
   )
   body.push(...wallLayerSvg(artboard, ctx))

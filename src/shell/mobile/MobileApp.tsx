@@ -126,7 +126,7 @@ export function MobileApp() {
           <div data-testid="mobile-empty-state" className="absolute inset-0 overflow-y-auto bg-slab">
             <div className="border-b border-rule-hair px-3 py-4">
               <h2 className="text-base font-semibold tracking-tight text-ink">No plan to show</h2>
-              <p className="mt-1 text-sm text-ink-3">This plan is empty. Open a saved plan below. Plans are drawn on a computer.</p>
+              <p className="mt-1 text-sm text-ink-2">Open a saved plan below. Plans are drawn on a computer.</p>
             </div>
             <PlansList />
           </div>
@@ -172,7 +172,7 @@ export function MobileApp() {
               aria-label="Fit plan"
               data-testid="mobile-fit"
               onClick={() => fitPage(doc, pageId)}
-              className="glass-hud absolute bottom-3 right-3 z-30 flex h-12 w-12 items-center justify-center border border-rule! text-ink active:bg-slab-press"
+              className="glass-hud absolute bottom-3 right-3 z-30 flex h-12 w-12 items-center justify-center text-ink active:bg-slab-press"
             >
               <Maximize2 size={20} strokeWidth={1.25} />
             </button>

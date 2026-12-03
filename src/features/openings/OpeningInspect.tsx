@@ -17,11 +17,12 @@ import {
   EmptyHint,
   FieldRow,
   NumberField,
+  ON_ARMED,
   PanelSection,
-  Segmented,
-  SelectField,
   ROW,
   ROW_OFF,
+  Segmented,
+  SelectField,
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { selectArtboard } from '../artboards/selection'
@@ -130,7 +131,7 @@ function PickButton({ label, active, onClick, hinge, swing }: { label: string; a
       aria-pressed={active}
       onClick={onClick}
       className={`${ROW} flex min-h-8 items-center justify-center pointer-coarse:min-h-11 ${
-        active ? 'border-accent bg-accent-tint text-accent' : `${ROW_OFF} text-ink-3 hover:text-ink-2`
+        active ? `border-ink ${ON_ARMED}` : `${ROW_OFF} text-ink-3 hover:text-ink-2`
       }`}
     >
       <SwingDiagram hinge={hinge} swing={swing} />

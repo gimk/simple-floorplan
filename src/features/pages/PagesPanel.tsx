@@ -19,9 +19,6 @@ import {
   IconButton,
   MUTED,
   PanelSection,
-  ROW,
-  ROW_OFF,
-  ROW_ON,
   TextField,
 } from '../../shell/panel'
 import { setActivePage, useActivePageId } from './activePage'
@@ -266,7 +263,7 @@ function PageRow({
 
   return (
     <li
-      className={`relative flex flex-col gap-1 ${drag.dragging ? 'opacity-40' : ''}`}
+      className={`relative flex flex-col ${drag.dragging ? 'opacity-40' : ''}`}
       draggable={drag.draggable}
       onDragStart={drag.onStart}
       onDragOver={drag.onOver}
@@ -277,17 +274,19 @@ function PageRow({
       {drag.edge === 'before' && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-0.5 z-10 h-0.5 bg-accent" />}
       {drag.edge === 'after' && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-0.5 z-10 h-0.5 bg-accent" />}
 
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-stretch">
         {editing ? (
-          <NameField
-            page={page}
-            onCommit={(name) => {
-              const kept = renamePageTo(page.id, name)
-              if (kept) onStopEdit()
-              return kept
-            }}
-            onCancel={onStopEdit}
-          />
+          <div className="flex min-w-0 flex-1 items-center px-3 py-1">
+            <NameField
+              page={page}
+              onCommit={(name) => {
+                const kept = renamePageTo(page.id, name)
+                if (kept) onStopEdit()
+                return kept
+              }}
+              onCancel={onStopEdit}
+            />
+          </div>
         ) : (
           <button
             type="button"
@@ -298,8 +297,10 @@ function PageRow({
             onClick={() => setActivePage(page.id)}
             onDoubleClick={onEdit}
             onKeyDown={onRowKey}
-            className={`${ROW} flex min-h-8 min-w-0 flex-1 items-center gap-2 text-left pointer-coarse:min-h-11 ${
-              active ? ROW_ON : ROW_OFF
+            className={`flex min-h-8 min-w-0 flex-1 items-center gap-2 border-l-2 px-3 py-1.5 text-left pointer-coarse:min-h-11 ${
+              active
+                ? 'border-l-accent bg-accent-tint text-ink'
+                : 'border-l-transparent bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
             }`}
           >
             {count > 1 && (
@@ -310,13 +311,13 @@ function PageRow({
                 className="shrink-0 cursor-grab text-ink-3 active:cursor-grabbing"
               />
             )}
-            <span className={`min-w-0 flex-1 truncate text-sm text-ink ${active ? 'font-medium' : ''}`}>
+            <span className={`min-w-0 flex-1 truncate text-sm ${active ? 'font-medium text-ink' : 'text-ink'}`}>
               {page.name}
             </span>
             <span className={`shrink-0 font-mono tabular-nums ${MUTED}`}>{artboards}</span>
           </button>
         )}
-        <div ref={triggerRef} className="shrink-0">
+        <div ref={triggerRef} className="flex shrink-0 items-center pr-1">
           <IconButton
             label={`Page menu: ${page.name}`}
             icon={<Ellipsis size={16} strokeWidth={1.25} />}
@@ -329,7 +330,7 @@ function PageRow({
       {menu}
 
       {confirming && (
-        <div role="group" aria-label={`Confirm delete page ${page.name}`} className="flex flex-col gap-2 border border-rule p-2">
+        <div role="group" aria-label={`Confirm delete page ${page.name}`} className="mx-3 mt-1 mb-2 flex flex-col gap-2 border border-rule p-2">
           <p className="text-sm text-ink">Delete {page.name}?</p>
           <EmptyHint>
             {`This also deletes its ${plural(artboards, 'artboard')} and ${plural(images, 'reference image')}. You can undo it.`}
@@ -355,7 +356,7 @@ function PageRow({
         </div>
       )}
 
-      {refused && <EmptyHint>The project keeps at least one artboard.</EmptyHint>}
+      {refused && <EmptyHint className="px-3 pb-2">The project keeps at least one artboard.</EmptyHint>}
     </li>
   )
 }
@@ -419,7 +420,11 @@ export function PagesPanel() {
       actions={<IconButton label="Add page" icon={<Plus size={14} strokeWidth={1.25} />} onClick={() => addPageWithArtboard()} />}
     >
       {/* The list scrolls on its own and never takes more than about 30% of the panel height. */}
-      <ul aria-label="Project pages" className="flex max-h-[30dvh] flex-col gap-1 overflow-y-auto overscroll-contain">
+      {/* Full-bleed rows: the list spans the panel edge to edge, one hairline between pages. */}
+      <ul
+        aria-label="Project pages"
+        className="-mx-3 -mt-3 -mb-3 flex max-h-[30dvh] flex-col divide-y divide-rule-hair overflow-y-auto overscroll-contain border-b-0"
+      >
         {pages.map((page) => (
           <PageRow
             key={page.id}

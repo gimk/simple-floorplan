@@ -50,7 +50,7 @@ const shifted = (b: Box, dx: number, dy: number): Box => ({
 
 describe('constants', () => {
   it('has the Design and Plan floor constants', () => {
-    expect(DESIGN_FLOOR_BASE).toBe('#FAFAFA')
+    expect(DESIGN_FLOOR_BASE).toBe('#F7F6F2')
     expect(DESIGN_FLOOR_TINT_OPACITY).toBe(0.5)
     expect(PLAN_FLOOR_OPACITY).toBe(0.22)
   })

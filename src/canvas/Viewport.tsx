@@ -15,6 +15,7 @@ import { useUi } from '../shell/uiStore'
 import { isDoubleTap, isTap, type Tap } from '../shell/mobile/doubleTap'
 import { wheelZoomFactor } from '../shell/viewMath'
 import { useCanvasKeyboard } from './useCanvasKeyboard'
+import { CanvasRulers } from './CanvasRulers'
 
 type Ctx = {
   /** Screen px per cm. */
@@ -409,6 +410,7 @@ export function Viewport({ children, overlay }: { children: ReactNode; overlay?:
           {overlay}
         </g>
       </svg>
+      <CanvasRulers />
       <div id="canvas-keyboard-help" className="sr-only">
         Tab selects the next room, opening or furniture. Arrow keys move the selection by 1 centimeter, or 10 with Shift.
       </div>

@@ -12,6 +12,7 @@ import type { FurnitureItem, FurnitureModel } from '../../model/types'
 import {
   BTN,
   BTN_PRIMARY,
+  ChipGroup,
   ColorRow,
   EmptyHint,
   FieldRow,
@@ -70,6 +71,9 @@ const clampCm = (v: number): number => Math.min(MAX_FURNITURE_CM, Math.max(MIN_F
 
 const CUSTOM_CATEGORY = 'Custom'
 
+/** Value of the "All" chip of the category group (a category id is never empty). */
+const ALL_CATEGORIES = ''
+
 const categoryOf = (preset: FurniturePreset): string =>
   preset.id.startsWith('custom-') ? CUSTOM_CATEGORY : (FURNITURE_CATEGORY_BY_ID[preset.id] ?? 'Other')
 
@@ -93,7 +97,7 @@ function PresetThumb({ item }: { item: FurniturePreset }) {
   const h = Math.max(4, (item.depthCm / max) * (THUMB - 4))
   const x = (THUMB - w) / 2
   const y = (THUMB - h) / 2
-  const stroke = 'rgba(17,19,21,0.35)'
+  const stroke = 'rgba(13,13,13,0.35)'
   return (
     <svg width={THUMB} height={THUMB} viewBox={`0 0 ${THUMB} ${THUMB}`} aria-hidden="true" className="shrink-0">
       {item.shape === 'circle' ? (
@@ -253,7 +257,7 @@ export function FurniturePanel() {
 
   return (
     <>
-      <PanelSection title="Custom shape" icon={<Shapes size={14} strokeWidth={1.25} aria-hidden="true" />} collapsible defaultOpen={false}>
+      <PanelSection title="Custom shape" icon={<Shapes size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <FieldRow label="Name" htmlFor={nameId}>
           <TextField
             id={nameId}
@@ -357,26 +361,15 @@ export function FurniturePanel() {
             className={`${INPUT} pl-8`}
           />
         </div>
-        <div role="group" aria-label="Preset categories" className="flex flex-wrap gap-1">
-          {[null, ...categories].map((c) => {
-            const active = category === c
-            return (
-              <button
-                key={c ?? 'all'}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(c)}
-                className={`relative flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-none border px-2.5 text-center text-xs font-medium leading-none pointer-coarse:h-11 ${
-                  active
-                    ? 'border-ink bg-ink text-paper before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-accent'
-                    : 'border-rule bg-transparent text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-                }`}
-              >
-                {c ?? 'All'}
-              </button>
-            )
-          })}
-        </div>
+        <ChipGroup
+          ariaLabel="Preset categories"
+          value={category ?? ALL_CATEGORIES}
+          options={[
+            { value: ALL_CATEGORIES, label: 'All' },
+            ...categories.map((c) => ({ value: c, label: c })),
+          ]}
+          onChange={(value) => setCategory(value === ALL_CATEGORIES ? null : value)}
+        />
         {shown.length === 0 ? (
           <EmptyHint>No preset matches your search.</EmptyHint>
         ) : (

@@ -7,7 +7,7 @@ import { newId } from '../../model/schema'
 import { useDoc } from '../../model/store'
 import { usePageArtboards } from '../pages/activePage'
 import type { Artboard, SavedView, WallViewMode } from '../../model/types'
-import { BTN, BTN_PRIMARY, EmptyHint, IconButton, INPUT, PanelSection, SelectField } from '../../shell/panel'
+import { ActionBar, BTN, BTN_PRIMARY, EmptyHint, IconButton, INPUT, PanelSection, SelectField } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { toast, undoToast } from '../toast'
 import type { CameraPreset, CameraSnapshot, View3DHandle } from './cameraPresets'
@@ -195,21 +195,20 @@ export function ViewsPanel({ handleRef }: Props) {
         </PanelSection>
       )}
       <PanelSection title="Camera" icon={<Camera size={14} strokeWidth={1.25} aria-hidden="true" />} description="Fly to a standard angle">
-        {/* Sharp 3 x 2 grid: the 1 px gaps show the rule colour, so every cell has the same single border. */}
-        <div className="grid grid-cols-3 gap-px border border-rule bg-rule" data-testid="camera-presets">
-          {PRESETS.map((p) => (
-            <button
-              key={p.preset}
-              type="button"
-              title={p.title}
-              aria-label={p.title}
-              data-testid={`camera-preset-${p.preset}`}
-              onClick={() => handleRef.current?.applyPreset(p.preset)}
-              className="flex h-8 min-w-0 items-center justify-center bg-paper px-1 text-center font-mono text-xs leading-none text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:h-11"
-            >
-              {p.label}
-            </button>
-          ))}
+        {/* Sharp 3 x 2 action bar: one square cell per standard angle. */}
+        <div data-testid="camera-presets">
+          <ActionBar
+            columns={3}
+            ariaLabel="Camera presets"
+            items={PRESETS.map((p) => ({
+              key: p.preset,
+              label: p.label,
+              title: p.title,
+              ariaLabel: p.title,
+              testId: `camera-preset-${p.preset}`,
+              onClick: () => handleRef.current?.applyPreset(p.preset),
+            }))}
+          />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className={`${BTN} gap-1 px-1.5 text-xs`} data-testid="export-png-live" disabled={busy} aria-busy={busy} onClick={() => void exportLive(false)}>

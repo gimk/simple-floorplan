@@ -7,7 +7,7 @@ import type { ToastKind } from './index'
 
 const KIND_STYLE: Record<ToastKind, { border: string; icon: string }> = {
   info: { border: 'border-l-ink!', icon: 'text-ink' },
-  success: { border: 'border-l-[#1E7A4C]!', icon: 'text-[#1E7A4C]' },
+  success: { border: 'border-l-[#186A40]!', icon: 'text-[#186A40]' },
   error: { border: 'border-l-[#A31621]!', icon: 'text-[#A31621]' },
 }
 const KIND_ICON = { info: Info, success: CheckCircle2, error: AlertCircle } as const
@@ -37,7 +37,7 @@ export function ToastHost() {
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) resumeToast(t.id)
             }}
-            className={`glass-hud anim-wipe-up pointer-events-auto flex min-h-9 items-center gap-3 border border-rule! border-l-2! px-3 py-1.5 text-sm text-ink ${style.border}`}
+            className={`glass-hud anim-wipe-up pointer-events-auto flex min-h-9 items-center gap-3 border-l-2! px-3 py-1.5 text-sm text-ink ${style.border}`}
           >
             <Icon size={16} strokeWidth={1.25} aria-hidden="true" className={`shrink-0 ${style.icon}`} />
             <span className="text-ink">{t.message}</span>

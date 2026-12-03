@@ -109,11 +109,15 @@ import { OpeningShape } from './OpeningsLayer'
 describe('ObjectsPanel', () => {
   it('renders the three architectural pickers with their default widths', () => {
     const html = renderToStaticMarkup(<ObjectsPanel />)
-    expect(html).toContain('>Architectural Objects<')
+    expect(html).toContain('>Openings<')
     expect(html).toContain('aria-label="Architectural objects"')
     expect(html).toContain('aria-label="Place door"')
     expect(html).toContain('aria-label="Place window"')
     expect(html).toContain('aria-label="Place opening"')
+    // A compact 3-column architectural cell grid, not a stacked list of rows: full bleed, flush
+    // under the black section bar (edge to edge, hairline dividers). No bottom rule and no stray
+    // strip when nothing is armed: the next section starts right under the grid.
+    expect(html).toContain('-mx-3 -mt-3 grid grid-cols-3 divide-x divide-rule bg-paper -mb-3 border-b-0')
     expect(html).toContain('>Door<')
     expect(html).toContain('>Window<')
     expect(html).toContain('>Opening<')
@@ -122,13 +126,13 @@ describe('ObjectsPanel', () => {
     expect(html).toContain('120 cm')
     expect(html).toContain('100 cm')
     // nothing is armed with the default tool = select
-    expect(html.slice(0, html.indexOf('>Reference Images<'))).not.toContain('aria-pressed="true"')
+    expect(html.slice(0, html.indexOf('>Reference<'))).not.toContain('aria-pressed="true"')
     for (const hint of Object.values(PLACE_HINTS)) expect(html).not.toContain(hint)
   })
 
   it('lists the reference images and the upload button', () => {
     const html = renderToStaticMarkup(<ObjectsPanel onUploadImage={() => {}} />)
-    expect(html).toContain('>Reference Images<')
+    expect(html).toContain('>Reference<')
     expect(html).toContain('aria-label="Select reference image Ground floor scan"')
     // a nameless image falls back to a placeholder, and a hidden one is marked
     expect(html).toContain('Untitled image')
@@ -141,6 +145,16 @@ describe('ObjectsPanel', () => {
   it('disables the upload button when the shell gives no handler', () => {
     const html = renderToStaticMarkup(<ObjectsPanel />)
     expect(html).toContain('disabled=""')
+  })
+
+  it('shows the total area of the artboard inside the Rooms section', () => {
+    const html = renderToStaticMarkup(<ObjectsPanel />)
+    const rooms = html.indexOf('>Rooms<')
+    expect(rooms).toBeGreaterThan(-1)
+    // The area is one full-width stat at the top of the Rooms section (r1 = 400 x 300 cm = 12 m²).
+    expect(html).toContain('Total area')
+    expect(html).toContain('12,00 m²')
+    expect(html.indexOf('Total area')).toBeGreaterThan(rooms)
   })
 })
 
@@ -301,7 +315,7 @@ describe('OpeningShape (canvas)', () => {
   it('draws a sliding window as two staggered sashes, in the window colour', () => {
     const html = shape({ kind: 'window', variant: 'sliding', hinge: undefined, swing: undefined })
     expect(countOf(html, 'Z"')).toBe(2)
-    expect(html).toContain('stroke="#111315"')
+    expect(html).toContain('stroke="#0D0D0D"')
     // The plain window keeps its triple-line frame.
     const standard = shape({ kind: 'window', hinge: undefined, swing: undefined })
     expect(countOf(standard, 'Z"')).toBe(0)

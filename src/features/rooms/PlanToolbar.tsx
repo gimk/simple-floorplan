@@ -1,31 +1,50 @@
-// Compact floating tool bar: Plan mode has Select V, Rectangle R, Pen P, Cutout X, Artboard A, Tape M.
+// The Plan tool bar: one horizontal architectural strip, not a floating island.
+// Plan mode has Select V, Rectangle R, Pen P, Cutout X, Artboard A, Tape M.
 // Design mode has no drawing tools, so it shows a tiny strip with only Select V and Tape M.
 // Keyboard: the bar is one tab stop (roving tabindex); Left / Right move between tools.
 //
-// HUD typography (M7 of the design audit): the glyph stays the only thing inside the 36 px target.
-// On lg+ the button grows into a short column and the 12 px shortcut key sits BELOW the glyph, so
-// it never covers the icon.
+// Beton Brut Zine: paper slab, crisp 1 px ink frame, `divide-x divide-rule` cells, no radius and
+// no shadow. Below xl a cell is a 16 px glyph plus its boxed keycap, so the bar stays narrow
+// enough to share the bottom HUD row with ZoomControls on a 1024 px viewport. On xl the short
+// uppercase word replaces the glyph, right beside the same keycap.
+//
+// The bar owns NO positioning: it is `pointer-events-auto flex items-stretch ...` and src/App.tsx
+// places it inside the bottom HUD row, so it can never overlap the zoom strip.
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Frame, MousePointer2, PenTool, Ruler, Scissors, Square } from 'lucide-react'
+import { Keycap, ON_ARMED } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import type { Tool } from '../../shell/uiStore'
 
-type ToolButton = { tool: Tool; label: string; key: string; icon: ReactNode; group: 'select' | 'draw' | 'measure' }
-const ICON = 20
+type ToolButton = {
+  tool: Tool
+  /** Accessible name and tooltip: the long word. */
+  label: string
+  /** Short uppercase word drawn on the button, xl and up. */
+  short: string
+  key: string
+  icon: ReactNode
+  group: 'select' | 'draw' | 'measure'
+}
+const ICON = 16
 const TOOLS: ToolButton[] = [
-  { tool: 'select', label: 'Select', key: 'V', icon: <MousePointer2 size={ICON} aria-hidden="true" />, group: 'select' },
-  { tool: 'rect', label: 'Rectangle', key: 'R', icon: <Square size={ICON} aria-hidden="true" />, group: 'draw' },
-  { tool: 'pen', label: 'Pen', key: 'P', icon: <PenTool size={ICON} aria-hidden="true" />, group: 'draw' },
-  { tool: 'cutout', label: 'Cutout', key: 'X', icon: <Scissors size={ICON} aria-hidden="true" />, group: 'draw' },
-  { tool: 'artboard', label: 'Artboard', key: 'A', icon: <Frame size={ICON} aria-hidden="true" />, group: 'draw' },
-  { tool: 'tape', label: 'Tape', key: 'M', icon: <Ruler size={ICON} aria-hidden="true" />, group: 'measure' },
+  { tool: 'select', label: 'Select', short: 'SELECT', key: 'V', icon: <MousePointer2 size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'select' },
+  { tool: 'rect', label: 'Room', short: 'ROOM', key: 'R', icon: <Square size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
+  { tool: 'pen', label: 'Pen', short: 'PEN', key: 'P', icon: <PenTool size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
+  { tool: 'cutout', label: 'Cutout', short: 'CUTOUT', key: 'X', icon: <Scissors size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
+  { tool: 'artboard', label: 'Artboard', short: 'ARTBOARD', key: 'A', icon: <Frame size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
+  { tool: 'tape', label: 'Tape', short: 'TAPE', key: 'M', icon: <Ruler size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'measure' },
 ]
 
 /** Design mode can measure, but it draws no rooms: only Select and Tape. */
 const DESIGN_TOOLS: typeof TOOLS = TOOLS.filter((t) => t.tool === 'select' || t.tool === 'tape')
 
-export function PlanToolbar() {
+/** One cell: 36 px high, 44 px on a coarse pointer, mono 11 px uppercase. */
+const CELL =
+  'flex h-9 items-center justify-center gap-1.5 px-2.5 font-mono text-[11px] uppercase tracking-[0.06em] pointer-coarse:h-11'
+
+export function PlanToolbar({ className }: { className?: string } = {}) {
   const mode = useUi((s) => s.mode)
   const tool = useUi((s) => s.tool)
   const set = useUi((s) => s.set)
@@ -72,54 +91,43 @@ export function PlanToolbar() {
       aria-label={mode === 'plan' ? 'Plan tools' : 'Design tools'}
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
-      className="glass-hud pointer-events-auto absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-stretch divide-x divide-rule-hair border border-rule! max-md:bottom-[max(1rem,env(safe-area-inset-bottom))]"
+      className={`pointer-events-auto flex items-stretch divide-x divide-rule border border-ink bg-paper ${className ?? ''}`}
     >
-      {tools.map((t, i) => {
+      {tools.map((t) => {
         const active = tool === t.tool
-        const divider = i > 0 && tools[i - 1].group !== t.group
         return (
-          <div key={t.tool} className={`flex items-stretch ${divider ? 'border-l border-rule' : ''}`}>
-            <button
-              type="button"
-              title={`${t.label} (${t.key})`}
-              aria-label={t.label}
-              aria-keyshortcuts={t.key}
-              aria-pressed={active}
-              tabIndex={stop === t.tool ? 0 : -1}
-              onClick={() => set({ tool: t.tool })}
-              className={`flex h-9 w-9 flex-col items-center justify-center border-t-2 pointer-coarse:h-11 pointer-coarse:w-11 ${
-                active ? 'border-t-accent bg-ink text-paper' : 'border-t-transparent text-ink-2 hover:bg-paper hover:text-ink'
-              } lg:h-12 lg:w-10`}
-            >
-              {t.icon}
-              <kbd
-                className={`hidden font-mono text-xs leading-none font-normal lg:mt-1 lg:block ${active ? 'text-paper' : 'text-ink-3'}`}
-                aria-hidden="true"
-              >
-                {t.key}
-              </kbd>
-            </button>
-          </div>
+          <button
+            key={t.tool}
+            type="button"
+            title={`${t.label} (${t.key})`}
+            aria-label={t.label}
+            aria-keyshortcuts={t.key}
+            aria-pressed={active}
+            tabIndex={stop === t.tool ? 0 : -1}
+            onClick={() => set({ tool: t.tool })}
+            className={`${CELL} ${active ? ON_ARMED : 'bg-paper text-ink-2 hover:bg-slab-hover hover:text-ink'}`}
+          >
+            <span className="hidden whitespace-nowrap xl:inline">{t.short}</span>
+            <span className="xl:hidden">{t.icon}</span>
+            <Keycap tone={active ? 'active' : 'idle'} showFrom="md">{t.key}</Keycap>
+          </button>
         )
       })}
       {mode === 'plan' && (
-        <div className="flex items-stretch border-l border-rule">
-          <button
-            type="button"
-            data-testid="ortho-toggle"
-            title="90° angle lock (O)"
-            aria-label="90° angle lock"
-            aria-keyshortcuts="O"
-            aria-pressed={ortho}
-            tabIndex={-1}
-            onClick={() => useUi.getState().set({ ortho: !ortho })}
-            className={`flex h-9 min-w-9 items-center justify-center border-t-2 px-1.5 font-mono text-sm font-medium pointer-coarse:h-11 pointer-coarse:min-w-11 lg:h-12 lg:min-w-10 ${
-              ortho ? 'border-t-accent bg-ink text-paper' : 'border-t-transparent text-ink-2 hover:bg-paper hover:text-ink'
-            }`}
-          >
-            90°
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid="ortho-toggle"
+          title="90° angle lock (O)"
+          aria-label="90° angle lock"
+          aria-keyshortcuts="O"
+          aria-pressed={ortho}
+          tabIndex={-1}
+          onClick={() => useUi.getState().set({ ortho: !ortho })}
+          className={`${CELL} ${ortho ? ON_ARMED : 'bg-paper text-ink-2 hover:bg-slab-hover hover:text-ink'}`}
+        >
+          90°
+          <Keycap tone={ortho ? 'active' : 'idle'} showFrom="xl">O</Keycap>
+        </button>
       )}
     </div>
   )

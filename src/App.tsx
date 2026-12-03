@@ -71,7 +71,7 @@ import { selectRoom } from './features/artboards/selection'
 import { useDoc } from './model/store'
 import type { Artboard, MultiTarget, ProjectDoc, Selection } from './model/types'
 import { CanvasGrid } from './shell/CanvasGrid'
-import { IconButton, Segmented } from './shell/panel'
+import { IconButton, Keycap, Segmented } from './shell/panel'
 import { initTheme } from './shell/theme'
 import { modeUiPatch } from './shell/modeUi'
 import { useUi, type Mode } from './shell/uiStore'
@@ -87,18 +87,18 @@ import { exportProjectJson, importProjectJson, parseProjectJson, serializeProjec
 
 initTheme()
 
-const MODES: { value: Mode; label: string; title: string }[] = [
-  { value: 'plan', label: 'Plan', title: 'Plan (1)' },
-  { value: 'design', label: 'Design', title: 'Design (2)' },
-  { value: 'views', label: 'Views', title: 'Views (3)' },
+const MODES: { value: Mode; label: string; title: string; shortcut: string }[] = [
+  { value: 'plan', label: 'Plan', title: 'Plan (1)', shortcut: '1' },
+  { value: 'design', label: 'Design', title: 'Design (2)', shortcut: '2' },
+  { value: 'views', label: 'Views', title: 'Views (3)', shortcut: '3' },
 ]
 
-/** Text button of the top bar (Add image). 36 px high, 44 px on a coarse pointer. */
+/** Text button of the inverted black top bar (Add image). 36 px high, 44 px on a coarse pointer. */
 const BAR_BTN =
-  'flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-transparent bg-transparent px-2 text-xs text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:h-11'
+  'flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border border-rule-inv bg-transparent px-2 text-xs uppercase tracking-[0.04em] text-paper hover:bg-ink-inv-hover active:bg-ink-inv-press disabled:opacity-40 disabled:hover:bg-transparent aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:h-11'
 
-/** Thin divider between the groups of the top bar. */
-const DIVIDER = <div className="mx-1 hidden h-5 w-px bg-rule-hair lg:block" aria-hidden="true" />
+/** Thin divider between the groups of the inverted black top bar. */
+const DIVIDER = <div className="mx-1 hidden h-5 w-px bg-rule-inv lg:block" aria-hidden="true" />
 
 const isMac = undoShortcut() === '⌘Z'
 const REDO_KEYS = isMac ? '⌘⇧Z' : 'Ctrl+Y'
@@ -172,7 +172,7 @@ function PasteJsonModal({ onClose, onImported }: { onClose: () => void; onImport
   }
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" data-testid="paste-json-modal-root">
-      <button type="button" aria-label="Close paste JSON" tabIndex={-1} className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={onClose} />
+      <button type="button" aria-label="Close paste JSON" tabIndex={-1} className="absolute inset-0 bg-[var(--scrim)]" onClick={onClose} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -245,6 +245,7 @@ function DesktopApp() {
   const inspectCollapsed = useUi((s) => s.inspectCollapsed)
   const shortcutsOpen = useUi((s) => s.shortcutsOpen)
   const uiHidden = useUi((s) => s.uiHidden)
+  const showGrid = useUi((s) => s.showGrid)
   const isMd = useMediaQuery('(min-width: 768px)')
   const isLg = useMediaQuery('(min-width: 1024px)')
   // Wall-length editor request + the selection object that opened it (see `wallEditor` below).
@@ -895,11 +896,11 @@ function DesktopApp() {
   /** Phone: bottom sheet. Tablet: Inspect slides over from the right. */
   const sheetClass = () =>
     isMd
-      ? 'fixed bottom-0 right-0 top-12 z-50 w-72 max-w-[85vw] border-l border-rule'
+      ? 'fixed bottom-0 right-0 top-12 z-50 w-72 max-w-[85vw] border-l-2 border-ink'
       : `glass-overlay fixed inset-x-0 bottom-0 z-50 max-h-[75dvh] rounded-none border-t border-ink! pb-[max(0.75rem,env(safe-area-inset-bottom))]`
-  const asideBase = 'min-h-0 space-y-3 overflow-y-auto overscroll-contain bg-slab p-3 text-sm text-ink-3'
+  const asideBase = 'min-h-0 overflow-y-auto overscroll-contain bg-slab text-sm text-ink-3'
   const sheetHeader = (name: string) => (
-    <div className="-mt-1 flex flex-col gap-2">
+    <div className="flex flex-col gap-2 px-3 pt-2 pb-1">
       <span className="mx-auto h-0.5 w-8 bg-ink" aria-hidden="true" />
       <div className="flex items-center justify-between">
       <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink">{name}</h2>
@@ -914,17 +915,35 @@ function DesktopApp() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-ground text-ink">
       <h1 className="sr-only">Simple Floorplan</h1>
-      <header className={uiHidden ? 'hidden' : 'flex h-12 shrink-0 items-center gap-2 border-b border-ink bg-slab px-3'}>
-        <div className="group relative flex min-w-0 flex-1 basis-0 items-center">
-          <input
-            aria-label="Project title"
-            data-testid="project-title"
-            placeholder="Untitled plan"
-            value={title}
-            onChange={(e) => useDoc.getState().setTitle(e.target.value)}
-            className="h-8 w-full max-w-64 min-w-0 truncate border-b border-transparent bg-transparent px-1.5 text-sm font-medium text-ink placeholder:font-normal placeholder:text-ink-3 hover:border-rule focus:border-ink pointer-coarse:h-11"
-          />
-          <Pencil size={12} strokeWidth={1.25} aria-hidden="true" className="pointer-events-none -ml-5 shrink-0 text-ink-3 opacity-0 transition-opacity group-hover:opacity-70 group-focus-within:opacity-0 max-md:hidden" />
+      <header
+        data-masthead="true"
+        className={uiHidden ? 'hidden' : 'flex h-12 shrink-0 items-center gap-3 border-b-2 border-accent bg-ink px-3 text-paper'}
+      >
+        {/* Left panel toggle, docked at the far left of the masthead (the canvas stays clean). */}
+        <IconButton
+          label={`${leftShown ? 'Hide' : 'Show'} ${leftName.toLowerCase()}`}
+          variant="masthead"
+          icon={<PanelLeft size={18} strokeWidth={1.25} />}
+          pressed={leftShown}
+          onClick={toggleLeft}
+        />
+        <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center border border-accent bg-ink font-mono text-xs font-bold tracking-tight text-accent">SF</span>
+        <div className="group relative flex w-44 shrink-0 flex-col justify-center lg:w-56">
+          <div className="relative flex min-w-0 items-center">
+            <input
+              aria-label="Project title"
+              data-testid="project-title"
+              placeholder="Untitled plan"
+              value={title}
+              onChange={(e) => useDoc.getState().setTitle(e.target.value)}
+              className="h-8 w-full min-w-0 truncate border-b border-transparent bg-transparent px-1.5 text-sm font-semibold uppercase tracking-[0.04em] text-paper placeholder:font-normal placeholder:normal-case placeholder:text-ink-inv-muted hover:border-rule-inv focus:border-accent lg:h-6"
+            />
+            <Pencil size={12} strokeWidth={1.25} aria-hidden="true" className="pointer-events-none -ml-5 shrink-0 text-ink-inv-muted opacity-0 transition-opacity group-hover:opacity-70 group-focus-within:opacity-0 max-md:hidden" />
+          </div>
+          {/* Sheet note under the title on desktop: the active artboard and the page count. */}
+          <span className="hidden truncate px-1.5 font-mono text-[10px] uppercase leading-none tracking-[0.06em] text-ink-inv-muted lg:block">
+            {activeBoard?.name || 'Plan'} · {artboards.length} {artboards.length === 1 ? 'board' : 'boards'}
+          </span>
         </div>
         <Segmented
           ariaLabel="Mode"
@@ -934,12 +953,13 @@ function DesktopApp() {
             // Design mode drops the Plan-mode placement tools; Plan mode drops a furniture selection.
             setUi(modeUiPatch(m as Mode, selection))
           }}
-          className="w-56 shrink-0 max-md:w-36"
+          className="w-80 shrink-0 max-md:w-48"
+          variant="masthead"
           // Below md the 3 labels only fit with the compact padding, and the project title keeps
           // the width it had before the third mode.
           size={isMd ? 'md' : 'sm'}
         />
-        <div className="flex shrink-0 items-center justify-end gap-1 lg:flex-1 lg:basis-0">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1">
           <button
             type="button"
             className={`${BAR_BTN} max-lg:hidden`}
@@ -952,30 +972,31 @@ function DesktopApp() {
             }}
           >
             <ImagePlus size={18} strokeWidth={1.25} />
-            <span className="hidden lg:inline">Add image</span>
+            <span className="hidden xl:inline">Add image</span>
           </button>
           {DIVIDER}
-          <IconButton label={`Undo (${undoShortcut()})`} icon={<Undo2 size={18} strokeWidth={1.25} />} disabled={!canUndo} onClick={() => useDoc.getState().undo()} />
-          <IconButton label={`Redo (${REDO_KEYS})`} icon={<Redo2 size={18} strokeWidth={1.25} />} disabled={!canRedo} onClick={() => useDoc.getState().redo()} />
-          {DIVIDER}
-          <div className="flex items-center gap-1 max-lg:hidden">
-            <IconButton label="Export JSON" icon={<Download size={18} strokeWidth={1.25} />} onClick={() => exportProjectJson(useDoc.getState().doc)} />
-            <IconButton label="Import JSON" icon={<Upload size={18} strokeWidth={1.25} />} onClick={() => fileRef.current?.click()} />
-            <button type="button" data-testid="copy-json-btn" aria-label="Copy JSON" title="Copy JSON" className={`${BAR_BTN} w-9 pointer-coarse:w-11 px-0`} onClick={() => void copyJson()}>
+          <IconButton label={`Undo (${undoShortcut()})`} variant="masthead" icon={<Undo2 size={18} strokeWidth={1.25} />} disabled={!canUndo} onClick={() => useDoc.getState().undo()} />
+          <IconButton label={`Redo (${REDO_KEYS})`} variant="masthead" icon={<Redo2 size={18} strokeWidth={1.25} />} disabled={!canRedo} onClick={() => useDoc.getState().redo()} />
+          <div className="hidden items-center gap-1 xl:flex">
+            {DIVIDER}
+            <IconButton label="Export JSON" variant="masthead" icon={<Download size={18} strokeWidth={1.25} />} onClick={() => exportProjectJson(useDoc.getState().doc)} />
+            <IconButton label="Import JSON" variant="masthead" icon={<Upload size={18} strokeWidth={1.25} />} onClick={() => fileRef.current?.click()} />
+            <button type="button" data-testid="copy-json-btn" aria-label="Copy JSON" title="Copy JSON" className={`${BAR_BTN} w-8 pointer-coarse:w-11 px-0`} onClick={() => void copyJson()}>
               <ClipboardCopy size={18} strokeWidth={1.25} aria-hidden="true" />
             </button>
-            <button type="button" data-testid="paste-json-btn" aria-label="Paste JSON" title="Paste JSON" className={`${BAR_BTN} w-9 pointer-coarse:w-11 px-0`} onClick={() => setPasteOpen(true)}>
+            <button type="button" data-testid="paste-json-btn" aria-label="Paste JSON" title="Paste JSON" className={`${BAR_BTN} w-8 pointer-coarse:w-11 px-0`} onClick={() => setPasteOpen(true)}>
               <ClipboardPaste size={18} strokeWidth={1.25} aria-hidden="true" />
             </button>
           </div>
           {DIVIDER}
-          <div className="max-lg:hidden">
-            <CloudMenu />
+          {/* Cloud and Shortcuts wait for xl: between lg and xl the More menu carries them. */}
+          <div className="max-xl:hidden">
+            <CloudMenu inverted />
           </div>
-          <div className="max-lg:hidden">
-            <IconButton label="Keyboard shortcuts (?)" icon={<Keyboard size={18} strokeWidth={1.25} />} onClick={() => setUi({ shortcutsOpen: true })} />
+          <div className="max-xl:hidden">
+            <IconButton label="Keyboard shortcuts (?)" variant="masthead" icon={<Keyboard size={18} strokeWidth={1.25} />} onClick={() => setUi({ shortcutsOpen: true })} />
           </div>
-          <div ref={moreRef} className="relative lg:hidden">
+          <div ref={moreRef} className="relative xl:hidden">
             <button
               type="button"
               title="More actions"
@@ -983,7 +1004,7 @@ function DesktopApp() {
               aria-expanded={moreOpen}
               aria-controls={moreId}
               onClick={() => setMoreOpen((o) => !o)}
-              className={`flex h-9 w-9 shrink-0 items-center justify-center border-b-2 text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press pointer-coarse:h-11 pointer-coarse:w-11 ${moreOpen ? 'border-b-accent bg-slab-inset text-ink' : 'border-b-transparent'}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center border-b-2 text-paper hover:bg-ink-inv-hover active:bg-ink-inv-press pointer-coarse:h-11 pointer-coarse:w-11 ${moreOpen ? 'border-b-accent bg-accent text-ink' : 'border-b-transparent'}`}
             >
               <Ellipsis size={18} strokeWidth={1.25} />
             </button>
@@ -1021,11 +1042,27 @@ function DesktopApp() {
                 <CloudMenu showLabel />
                 <div className="my-1 border-t border-rule-hair" />
                 <button type="button" className={moreItem} onClick={() => { setMoreOpen(false); setUi({ shortcutsOpen: true }) }}>
-                  <Keyboard size={18} strokeWidth={1.25} aria-hidden="true" /> Keyboard shortcuts <kbd className="ml-auto border border-rule bg-paper px-1.5 py-0.5 font-mono text-xs text-ink">?</kbd>
+                  <Keyboard size={18} strokeWidth={1.25} aria-hidden="true" /> Keyboard shortcuts <Keycap tone="idle" showFrom="always" className="ml-auto">?</Keycap>
                 </button>
               </div>
             )}
           </div>
+          {/* Right panel toggle, docked at the far right of the masthead. The orange dot marks a
+              live selection that the hidden Inspect panel would show. */}
+          <IconButton
+            label={`${inspectShown ? 'Hide' : 'Show'} inspect panel`}
+            variant="masthead"
+            icon={
+              <span className="relative flex">
+                <PanelRight size={18} strokeWidth={1.25} />
+                {hasSelection && !inspectShown && (
+                  <span data-testid="inspect-badge" className="absolute -right-1 -top-1 h-2 w-2 bg-accent" aria-hidden="true" />
+                )}
+              </span>
+            }
+            pressed={inspectShown}
+            onClick={toggleInspect}
+          />
           <input
             ref={imageRef}
             type="file"
@@ -1046,13 +1083,18 @@ function DesktopApp() {
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
+        <div aria-hidden="true" className="hidden xl:flex w-8 shrink-0 flex-col items-center justify-center border-r-2 border-ink bg-ink py-3 text-ink-inv-muted select-none">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] [writing-mode:vertical-rl] -rotate-180 truncate max-h-full">
+            SIMPLE FLOORPLAN // {mode.toUpperCase()} — {title.trim() ? title.trim().toUpperCase().slice(0, 28) : 'UNTITLED'}
+          </span>
+        </div>
         {(leftSheet || inspectSheet) && (
-          <button type="button" aria-label="Close panel" tabIndex={-1} className="fixed inset-0 z-40 bg-[var(--scrim)] backdrop-blur-[4px]" onClick={closeDrawer} />
+          <button type="button" aria-label="Close panel" tabIndex={-1} className="fixed inset-0 z-40 bg-[var(--scrim)]" onClick={closeDrawer} />
         )}
         <aside
           aria-label={leftName}
           data-testid="left-panel"
-          className={`${asideBase} ${leftInline ? 'w-[var(--panel-w-left)] shrink-0 border-r border-rule' : leftSheet ? sheetClass() : 'hidden'}`}
+          className={`${asideBase} ${leftInline ? 'w-[var(--panel-w-left)] shrink-0 border-r-2 border-ink' : leftSheet ? sheetClass() : 'hidden'}`}
         >
           {leftSheet && sheetHeader(leftName)}
           <PagesPanel />
@@ -1123,40 +1165,21 @@ function DesktopApp() {
           )}
           {!uiHidden && (
             <>
-            <div className="pointer-events-none absolute left-2 top-2 z-30">
-              <IconButton
-                label={`${leftShown ? 'Hide' : 'Show'} ${leftName.toLowerCase()}`}
-                variant="bar"
-                icon={<PanelLeft size={18} strokeWidth={1.25} />}
-                pressed={leftShown}
-                onClick={toggleLeft}
-                className="glass-hud pointer-events-auto border-rule! text-ink-2 hover:bg-paper hover:text-ink"
-              />
-            </div>
-            <div className="pointer-events-none absolute right-2 top-2 z-30">
-              <IconButton
-                label={`${inspectShown ? 'Hide' : 'Show'} inspect panel`}
-                variant="bar"
-                icon={
-                  <span className="relative flex">
-                    <PanelRight size={18} strokeWidth={1.25} />
-                    {hasSelection && !inspectShown && (
-                      <span data-testid="inspect-badge" className="absolute -right-1 -top-1 h-2 w-2 bg-accent" aria-hidden="true" />
-                    )}
-                  </span>
-                }
-                pressed={inspectShown}
-                onClick={toggleInspect}
-                className="glass-hud pointer-events-auto border-rule! text-ink-2 hover:bg-paper hover:text-ink"
-              />
-            </div>
+            {/* One single-baseline HUD row: the zoom strip on the left and the tool bar centred in
+                the rest, on the same flex line and the same baseline. The panel toggles live in the
+                masthead, so the canvas corners carry no floating control at all. */}
             {mode !== 'views' && (
-              <>
-                <div className="pointer-events-none absolute bottom-3 left-3 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
-                  <ZoomControls />
+              <div
+                data-testid="bottom-hud"
+                className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex items-center justify-between gap-2 px-3 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] ${showGrid ? 'pl-7' : ''}`}
+              >
+                <ZoomControls />
+                <div className="flex flex-1 justify-center">
+                  <PlanToolbar />
                 </div>
-                <PlanToolbar />
-              </>
+                {/* Right balance spacer: keeps the tool bar optically centred on wide monitors. */}
+                <div className="hidden w-36 shrink-0 2xl:block" aria-hidden="true" />
+              </div>
             )}
             {/* Walk mode HUD: reticle, keycaps, eye height / FOV and Exit. Renders nothing when walk is off. */}
             {mode === 'views' && <WalkHud />}
@@ -1164,7 +1187,7 @@ function DesktopApp() {
           )}
           {emptyPage && !uiHidden && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4" data-testid="empty-page">
-              <div className="glass-hud pointer-events-auto relative w-full max-w-xs border border-rule! p-4 text-center">
+              <div className="glass-hud pointer-events-auto relative w-full max-w-xs p-4 text-center">
                 <span className="pointer-events-none absolute -left-px -top-px h-1.5 w-1.5 border-l border-t border-ink" aria-hidden="true" />
                 <span className="pointer-events-none absolute -right-px -top-px h-1.5 w-1.5 border-r border-t border-ink" aria-hidden="true" />
                 <span className="pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l border-ink" aria-hidden="true" />
@@ -1179,7 +1202,7 @@ function DesktopApp() {
           )}
           {emptyPlan && !uiHidden && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 z-20 flex justify-center px-4" data-testid="empty-state">
-              <div className="glass-hud pointer-events-auto relative w-full max-w-xs border border-rule! p-4 text-center">
+              <div className="glass-hud pointer-events-auto relative w-full max-w-xs p-4 text-center">
                 <span className="pointer-events-none absolute -left-px -top-px h-1.5 w-1.5 border-l border-t border-ink" aria-hidden="true" />
                 <span className="pointer-events-none absolute -right-px -top-px h-1.5 w-1.5 border-r border-t border-ink" aria-hidden="true" />
                 <span className="pointer-events-none absolute -bottom-px -left-px h-1.5 w-1.5 border-b border-l border-ink" aria-hidden="true" />
@@ -1188,7 +1211,7 @@ function DesktopApp() {
                 <p className="mt-1 text-xs text-ink-3">Drag a rectangle, or click corners with the pen.</p>
                 <div className="mt-3 flex gap-2">
                   <button type="button" className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-ink bg-ink px-2 text-xs font-medium text-paper hover:bg-ink-2 pointer-coarse:h-11" onClick={() => setUi({ tool: 'rect' })}>
-                    <Square size={16} strokeWidth={1.25} aria-hidden="true" /> Rectangle
+                    <Square size={16} strokeWidth={1.25} aria-hidden="true" /> Room (R)
                   </button>
                   <button type="button" className="flex h-9 flex-1 items-center justify-center gap-1.5 border border-ink bg-paper px-2 text-xs text-ink hover:bg-slab-hover pointer-coarse:h-11" onClick={() => setUi({ tool: 'pen' })}>
                     <PenTool size={16} strokeWidth={1.25} aria-hidden="true" /> Pen
@@ -1203,7 +1226,7 @@ function DesktopApp() {
           {dropping && (
             <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[var(--scrim)]" data-testid="drop-overlay">
               <span className="absolute inset-3 border border-dashed border-accent" aria-hidden="true" />
-              <p className="glass-hud relative border border-rule! px-5 py-3 text-center text-sm font-medium text-ink">
+              <p className="glass-hud relative px-5 py-3 text-center text-sm font-medium text-ink">
                 {mode === 'plan' ? 'Drop image to add as reference' : 'Reference images need Plan mode (press 1)'}
               </p>
             </div>
@@ -1212,7 +1235,7 @@ function DesktopApp() {
         <aside
           aria-label="Inspect panel"
           data-testid="inspect-panel"
-          className={`${asideBase} ${inspectInline ? 'w-[var(--panel-w-right)] shrink-0 border-l border-rule' : inspectSheet ? sheetClass() : 'hidden'}`}
+          className={`${asideBase} ${inspectInline ? 'w-[var(--panel-w-right)] shrink-0 border-l-2 border-ink' : inspectSheet ? sheetClass() : 'hidden'}`}
         >
           {inspectSheet && sheetHeader('Inspect')}
           {mode === 'views' ? (

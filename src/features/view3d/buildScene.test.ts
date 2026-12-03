@@ -1082,7 +1082,7 @@ describe('opening 3D models', () => {
   })
 
   it('keeps the default opening colours when no colour is set', () => {
-    // Beton & Verre: dark metal frames, an ink leaf (#3A3F44) and concrete sills.
+    // Beton & Verre: dark metal frames, an ink leaf (#2C2D2B) and concrete sills.
     const w = modelOf(one({ openings: [windowOp()] }), 'r:0', 'w')
     expect(w.parts.find((p) => p.kind === 'frame')!.color).toBe(DEFAULT_OPENING_COLOR)
     expect(w.parts.find((p) => p.kind === 'sill')!.color).toBe('#D2D6D9')

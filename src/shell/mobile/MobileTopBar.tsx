@@ -13,7 +13,7 @@ type Props = {
 }
 
 const SELECT =
-  'h-11 shrink-0 truncate rounded-none border border-rule bg-paper px-2 text-sm text-ink'
+  'h-11 shrink-0 truncate rounded-none border border-rule-inv bg-ink-inv-hover px-2 text-sm text-paper'
 
 export function MobileTopBar({ onOpenPlans, onPage, onArtboard }: Props) {
   const doc = useDoc((s) => s.doc)
@@ -26,7 +26,8 @@ export function MobileTopBar({ onOpenPlans, onPage, onArtboard }: Props) {
   return (
     <header
       data-testid="mobile-top-bar"
-      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-ink bg-slab pl-1 pr-2 pt-[env(safe-area-inset-top)]"
+      data-masthead="true"
+      className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b-2 border-accent bg-ink pl-1 pr-2 pt-[env(safe-area-inset-top)] text-paper"
     >
       <h1 className="sr-only">Simple Floorplan</h1>
       <button
@@ -35,10 +36,10 @@ export function MobileTopBar({ onOpenPlans, onPage, onArtboard }: Props) {
         aria-haspopup="dialog"
         data-testid="mobile-plan-name"
         onClick={onOpenPlans}
-        className="flex h-12 min-w-0 flex-1 items-center gap-1.5 px-2 text-left active:bg-slab-press"
+        className="flex h-12 min-w-0 flex-1 items-center gap-1.5 px-2 text-left active:bg-ink-inv-press"
       >
-        <span className="truncate text-sm font-semibold text-ink">{title.trim() || 'Untitled plan'}</span>
-        <ChevronDown size={16} strokeWidth={1.25} className="shrink-0 text-ink-3" aria-hidden="true" />
+        <span className="truncate text-sm font-semibold uppercase tracking-[0.04em] text-paper">{title.trim() || 'Untitled plan'}</span>
+        <ChevronDown size={16} strokeWidth={1.25} className="shrink-0 text-paper" aria-hidden="true" />
       </button>
       {showPagePicker(doc) && (
         <select

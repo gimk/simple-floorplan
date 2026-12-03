@@ -22,8 +22,8 @@ import {
   MUTED,
   NumberField,
   PanelSection,
-  ROW,
-  ROW_OFF,
+  RowButton,
+  RowList,
   Segmented,
   StatGrid,
   formatDecimal,
@@ -38,7 +38,6 @@ import { toast } from '../toast'
 import { setRoomWallColor } from '../furniture/actions'
 import { WALL_ACCENT_COLORS } from '../furniture/presets'
 import { deleteRoomWall, setRoomWallKind, setRoomWallLength } from './actions'
-import { NumInput } from './NumInput'
 import { roomWalls } from './ops'
 import type { Wall } from './ops'
 import { wallKindOf } from './walls'
@@ -139,18 +138,30 @@ function AddOpeningForm({ artboardId, room, wall }: { artboardId: string; room: 
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Width (cm)</span>
-          <NumInput
-            testId="wall-add-opening-width" ariaLabel="Opening width (cm)" value={w}
+          <NumberField
+            testId="wall-add-opening-width"
+            ariaLabel="Opening width (cm)"
+            unit="cm"
+            value={w}
             min={MIN_OPENING_WIDTH_CM}
-            onCommit={(v) => { if (v > MAX_OPENING_WIDTH_CM) return false; setWidth(v) }}
+            onCommit={(v) => {
+              if (v == null || v > MAX_OPENING_WIDTH_CM) return false
+              setWidth(v)
+            }}
           />
         </label>
         <label className="flex flex-col gap-1">
           <span className={LABEL}>Offset (cm)</span>
-          <NumInput
-            testId="wall-add-opening-offset" ariaLabel="Offset from wall start (cm)" value={off}
+          <NumberField
+            testId="wall-add-opening-offset"
+            ariaLabel="Offset from wall start (cm)"
+            unit="cm"
+            value={off}
             min={0}
-            onCommit={(v) => { if (v > wall.lengthCm) return false; setOffset(v) }}
+            onCommit={(v) => {
+              if (v == null || v > wall.lengthCm) return false
+              setOffset(v)
+            }}
           />
         </label>
       </div>
@@ -286,21 +297,18 @@ export function WallInspect({ artboardId, roomId, edgeIndex, className }: WallIn
             <EmptyHint>No door or window on this wall.</EmptyHint>
           ) : (
             <>
-              <ul className="flex flex-col gap-1" aria-label="Openings on this wall">
+              <RowList ariaLabel="Openings on this wall">
                 {openings.map((o) => (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      title={`Select this ${o.kind}`}
-                      onClick={() => selectOpening(artboard.id, o.id)}
-                      className={`${ROW} ${ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
-                    >
-                      <span className="truncate text-sm text-ink">{OPENING_LABEL[o.kind]}</span>
-                      <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>{formatDecimal(o.widthCm, 0)} cm</span>
-                    </button>
-                  </li>
+                  <RowButton
+                    key={o.id}
+                    title={`Select this ${o.kind}`}
+                    trailing={`${formatDecimal(o.widthCm, 0)} cm`}
+                    onClick={() => selectOpening(artboard.id, o.id)}
+                  >
+                    {OPENING_LABEL[o.kind]}
+                  </RowButton>
                 ))}
-              </ul>
+              </RowList>
               <EmptyHint>{openingsHint(openings)}</EmptyHint>
             </>
           )}

@@ -1,22 +1,20 @@
 // Left-panel content of Plan mode (documentation/agent-guide.md):
-//   - "Architectural Objects": Door / Window / Opening picker buttons. A click arms the
-//     place-opening tool with that kind; a second click on the active item goes back to Select.
-//   - "Reference Images": the canvas images of the project, one click to select one, plus a
-//     compact "Upload image / PDF" button (the upload itself belongs to the shell).
-// Beton & Verre (light, 0 px radius, no shadows), built from the shared sidebar primitives in
+//   - "Openings": Door / Window / Opening picker buttons. A click arms the place-opening tool with
+//     that kind; a second click on the active item goes back to Select. The placing hint shows only
+//     while a kind is armed: when idle the section stays one clean 3-cell strip.
+//   - "Reference": the canvas images of the project, one click to select one, plus a compact
+//     "Upload image / PDF" button (the upload itself belongs to the shell).
+//   - "Rooms": the rooms of the active artboard, one crisp row per room with its area in m².
+// Beton Brut Zine (light, 0 px radius, no shadows), built from the shared sidebar primitives in
 // src/shell/panel. Units: cm.
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { DoorOpen, Eye, EyeOff, Frame, ImagePlus, Lock, LockOpen, RectangleHorizontal } from 'lucide-react'
 import { useDoc } from '../../model/store'
-import { getPageArtboards, usePageRefImages } from '../pages/activePage'
+import { usePageArtboards, usePageRefImages } from '../pages/activePage'
 import type { OpeningKind } from '../../model/types'
-import { BTN, BTN_PRIMARY, EmptyHint, INPUT, IconButton, LABEL, MUTED, PanelSection, ROW, ROW_OFF, ROW_ON } from '../../shell/panel'
-import { newId } from '../../model/schema'
+import { BTN, EmptyHint, IconButton, MUTED, ON_ARMED, PanelSection, ROW, ROW_OFF, ROW_ON, RowButton, RowList, StatGrid, formatM2 } from '../../shell/panel'
+import { artboardAreaM2, roomAreaM2 } from '../artboards/frame'
 import { selectRoom } from '../artboards/selection'
-import { addRoom } from '../rooms/actions'
-import { NumInput } from '../rooms/NumInput'
-import { createRectRoom, nextRoomName } from '../rooms/ops'
 import { useUi } from '../../shell/uiStore'
 import { DEFAULT_OPENING_WIDTH_CM } from './geometry'
 import { PLACE_HINTS } from './placeHints'
@@ -35,6 +33,13 @@ type PickerItem = {
   styles?: string
   icon: ReactNode
 }
+
+/**
+ * Full-bleed upload bar of the empty "Reference" section: edge to edge, one rule above it, 32 px
+ * high (44 px on coarse pointers) like every control of the panel.
+ */
+const UPLOAD_BLEED =
+  '-mx-3 -mb-3 flex h-8 w-[calc(100%+1.5rem)] items-center justify-center gap-1.5 border-t border-rule bg-paper font-mono text-[11px] uppercase tracking-[0.06em] text-ink-2 hover:bg-slab-hover hover:text-ink pointer-coarse:h-11'
 
 const PICKERS: readonly PickerItem[] = [
   {
@@ -72,129 +77,97 @@ function pick(kind: OpeningKind, armed: boolean): void {
   ui.set({ tool: 'place-opening', placingOpeningKind: kind })
 }
 
-/** One picker button: icon, label, default width; `aria-pressed` when its tool is armed. */
+/**
+ * One cell of the 3-column picker grid: icon, an uppercase compact label and the default width in
+ * mono digits. `aria-pressed` when its tool is armed; the armed cell inverts to the accent fill.
+ */
 function PickerButton({ item, armed }: { item: PickerItem; armed: boolean }) {
   return (
-    <li>
+    <li className="flex min-w-0">
       <button
         type="button"
         aria-pressed={armed}
         aria-label={`Place ${item.label.toLowerCase()}`}
-        title={`Place: ${item.label} (default ${item.detail})`}
+        title={`Place: ${item.label} (default ${item.detail})${item.styles ? ` · ${item.styles}` : ''}`}
         onClick={() => pick(item.kind, armed)}
-        className={`${ROW} flex min-h-8 w-full items-center gap-2 text-left pointer-coarse:min-h-11 ${
-          armed ? ROW_ON : ROW_OFF
+        className={`flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 py-2 text-center pointer-coarse:min-h-16 ${
+          armed
+            ? ON_ARMED
+            : 'bg-paper text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
         }`}
       >
-        <span className="shrink-0 text-ink-3">{item.icon}</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate text-sm text-ink ${armed ? 'font-medium' : ''}`}>{item.label}</span>
-          {item.styles && <span className={`leading-snug break-words ${MUTED}`}>{item.styles}</span>}
+        <span className={`shrink-0 ${armed ? 'text-ink' : 'text-ink-3'}`}>{item.icon}</span>
+        <span className="text-[11px] font-semibold uppercase tracking-[0.06em]">{item.label}</span>
+        <span className={`font-mono text-[10px] tabular-nums ${armed ? 'text-ink' : 'text-ink-3'}`}>
+          {item.detail}
         </span>
-        <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>{item.detail}</span>
       </button>
     </li>
   )
 }
 
-/** Artboard that receives a new room: the active one of the page, else the first of the page. */
-function targetArtboard() {
-  const list = getPageArtboards()
-  return list.find((a) => a.id === useUi.getState().activeArtboardId) ?? list[0]
-}
-
-/** Parse "0,0 400,0 400,300 0,300" into points (each point is "x,y"). Null when under 3 points or junk remains. */
-function parsePoints(text: string): { x: number; y: number }[] | null {
-  const re = /(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/g
-  const pts = [...text.matchAll(re)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }))
-  if (text.replace(re, '').replace(/[\s;]+/g, '') !== '') return null
-  return pts.length >= 3 ? pts : null
-}
-
-/** Numeric "Add room" form: rectangle by X / Y / width / depth, or a polygon from a points string. */
-function AddRoomForm() {
-  const [name, setName] = useState('')
-  const [x, setX] = useState(0)
-  const [y, setY] = useState(0)
-  const [w, setW] = useState(400)
-  const [d, setD] = useState(300)
-  const [points, setPoints] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  const submitRect = () => {
-    const ab = targetArtboard()
-    if (!ab) return
-    if (!(w >= 10) || !(d >= 10)) { setError('Width and depth must be at least 10 cm.'); return }
-    const room = createRectRoom({ x, y }, { x: x + w, y: y + d }, name.trim() || nextRoomName(ab.rooms))
-    addRoom(ab.id, room)
-    selectRoom(ab.id, room.id)
-    setName('')
-    setError(null)
-  }
-
-  const submitPolygon = () => {
-    const ab = targetArtboard()
-    if (!ab) return
-    const vertices = parsePoints(points.trim())
-    if (!vertices) { setError('Type at least 3 points like 0,0 400,0 400,300 0,300.'); return }
-    const room = { id: newId(), name: name.trim() || nextRoomName(ab.rooms), vertices }
-    addRoom(ab.id, room)
-    selectRoom(ab.id, room.id)
-    setPoints('')
-    setError(null)
-  }
-
-  const field = (label: string, testId: string, value: number, set: (v: number) => void, min?: number) => (
-    <label className="flex flex-col gap-1">
-      <span className={LABEL}>{label}</span>
-      <NumInput testId={testId} ariaLabel={label} value={value} min={min} onCommit={(v) => { set(v) }} />
-    </label>
-  )
+/**
+ * The rooms of the active artboard (else the first one of the page): the total area on top, then one
+ * row per room, a click selects it. The header shows the count in mono digits on the inverted black
+ * bar. The measured values of an artboard live here, in the left panel, not in the Inspect card.
+ */
+function RoomsSection() {
+  const artboards = usePageArtboards()
+  const activeArtboardId = useUi((s) => s.activeArtboardId)
+  const selection = useUi((s) => s.selection)
+  const board = artboards.find((a) => a.id === activeArtboardId) ?? artboards[0]
+  const rooms = board?.rooms ?? []
 
   return (
-    <PanelSection title="Add Room">
-      <form
-        data-testid="add-room-form"
-        className="flex flex-col gap-2"
-        aria-label="Add room"
-        onSubmit={(e) => { e.preventDefault(); submitRect() }}
-      >
-        <label className="flex flex-col gap-1">
-          <span className={LABEL}>Name</span>
-          <input
-            data-testid="add-room-name" type="text" className={INPUT} value={name} placeholder="Room 1"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <div className="grid grid-cols-2 gap-2">
-          {field('X (cm)', 'add-room-x', x, setX)}
-          {field('Y (cm)', 'add-room-y', y, setY)}
-          {field('Width (cm)', 'add-room-width', w, setW, 10)}
-          {field('Depth (cm)', 'add-room-depth', d, setD, 10)}
-        </div>
-        <button type="submit" data-testid="add-room-submit" className={BTN_PRIMARY}>Add room</button>
-      </form>
-      <details className="flex flex-col gap-2" data-testid="add-polygon-details">
-        <summary className={`cursor-pointer ${MUTED}`}>By points</summary>
-        <div className="mt-2 flex flex-col gap-2">
-          <label className="flex flex-col gap-1">
-            <span className={LABEL}>Points (x,y in cm)</span>
-            <input
-              data-testid="add-polygon-input" type="text" className={INPUT} value={points}
-              placeholder="0,0 400,0 400,300 0,300"
-              onChange={(e) => setPoints(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitPolygon() } }}
-            />
-          </label>
-          <button type="button" data-testid="add-polygon-submit" className={BTN} onClick={submitPolygon}>Add polygon room</button>
-        </div>
-      </details>
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+    <PanelSection
+      title="Rooms"
+      actions={
+        <span className="font-mono text-[11px] font-semibold tabular-nums text-accent">
+          {String(rooms.length).padStart(2, '0')}
+        </span>
+      }
+    >
+      {board && (
+        <StatGrid
+          className="-mt-3 border-t-0"
+          items={[{ label: 'Total area', value: `${formatM2(artboardAreaM2(board))} m²` }]}
+          columns={1}
+        />
+      )}
+      {!board || rooms.length === 0 ? (
+        <EmptyHint>No rooms yet. Draw with Room (R) or Pen (P).</EmptyHint>
+      ) : (
+        <RowList bleed ariaLabel="Rooms" className="-mt-2 -mb-3 border-t-0 border-b-0">
+          {rooms.map((room) => {
+            const on =
+              selection.kind === 'room' &&
+              selection.artboardId === board.id &&
+              selection.roomIds.includes(room.id)
+            return (
+              <RowButton
+                key={room.id}
+                active={on}
+                onClick={() => selectRoom(board.id, room.id)}
+                title={`Select ${room.name || 'Untitled room'}`}
+                leading={
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 ${on ? 'bg-accent' : 'border border-ink-3 bg-transparent'}`}
+                  />
+                }
+                trailing={`${formatM2(roomAreaM2(room))} m²`}
+              >
+                {room.name || 'Untitled room'}
+              </RowButton>
+            )
+          })}
+        </RowList>
+      )}
     </PanelSection>
   )
 }
 
-/** Left panel of Plan mode: the opening picker and the reference image list. */
+/** Left panel of Plan mode: the opening picker, the reference images and the room list. */
 export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
   // Only the reference images of the active page: the list follows what the canvas shows.
   const refImages = usePageRefImages()
@@ -210,8 +183,13 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
 
   return (
     <>
-      <PanelSection title="Architectural Objects">
-        <ul className="flex flex-col gap-1" aria-label="Architectural objects">
+      <PanelSection title="Openings">
+        <ul
+          className={`-mx-3 -mt-3 grid grid-cols-3 divide-x divide-rule bg-paper ${
+            placing && placingKind ? 'border-b border-rule' : '-mb-3 border-b-0'
+          }`}
+          aria-label="Architectural objects"
+        >
           {PICKERS.map((item) => (
             <PickerButton
               key={item.kind}
@@ -220,21 +198,17 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
             />
           ))}
         </ul>
-        {placing && placingKind ? (
-          <EmptyHint>{PLACE_HINTS[placingKind]}</EmptyHint>
-        ) : (
-          <EmptyHint>Pick an object, then click a wall of a room. Choose the style in the Inspect panel after placing.</EmptyHint>
-        )}
+        {placing && placingKind && <EmptyHint>{PLACE_HINTS[placingKind]}</EmptyHint>}
       </PanelSection>
 
-      <AddRoomForm />
-
-      <PanelSection title="Reference Images">
+      <PanelSection title="Reference">
         {refImages.length === 0 ? (
           <>
             <EmptyHint>No reference image yet. Trace a scan or a photo of your plan.</EmptyHint>
             {onUploadImage ? (
-              <button type="button" className={BTN_PRIMARY} onClick={onUploadImage}>
+              // Full-bleed bar: the upload action reads as the bottom rule of the section, not as
+              // a box floating inside the padding.
+              <button type="button" className={UPLOAD_BLEED} onClick={onUploadImage}>
                 <ImagePlus size={14} strokeWidth={1.25} aria-hidden="true" />
                 Upload image
               </button>
@@ -244,12 +218,12 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
           </>
         ) : (
           <>
-            <ul className="flex flex-col gap-1" aria-label="Reference images">
+            <ul className="-mx-3 -mt-3 flex flex-col divide-y divide-rule-hair border-b border-rule bg-slab" aria-label="Reference images">
               {refImages.map((img) => {
                 const on = img.id === selectedImageId
                 const name = img.name.trim() === '' ? 'Untitled image' : img.name
                 return (
-                  <li key={img.id} className="flex items-center gap-1">
+                  <li key={img.id} className="flex items-center gap-1 pr-2">
                     <button
                       type="button"
                       aria-pressed={on}
@@ -301,6 +275,8 @@ export function ObjectsPanel({ onUploadImage }: ObjectsPanelProps) {
           </>
         )}
       </PanelSection>
+
+      <RoomsSection />
     </>
   )
 }

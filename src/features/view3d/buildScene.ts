@@ -359,13 +359,13 @@ export const SLIDER_STILE_CM = 4
 export const SLIDER_PANEL_CM = 3
 export const SLIDER_OVERLAP_CM = 4
 
-/** Default colour of an opening frame and of a door leaf: ink #3A3F44 (the second ink step). */
-export const DEFAULT_OPENING_COLOR = '#3A3F44'
+/** Default colour of an opening frame and of a door leaf: ink #2C2D2B (the second ink step). */
+export const DEFAULT_OPENING_COLOR = '#2C2D2B'
 const FRAME_COLORS: Record<OpeningModelKind, string> = {
   window: DEFAULT_OPENING_COLOR, door: DEFAULT_OPENING_COLOR, 'sliding-door': DEFAULT_OPENING_COLOR,
 }
 const LEAF_COLOR = DEFAULT_OPENING_COLOR
-const HANDLE_COLOR = '#9AA0A5'
+const HANDLE_COLOR = '#7A7B75'
 const SILL_COLOR = '#D2D6D9'
 
 type Cut = { u0: number; u1: number; y0: number; y1: number }

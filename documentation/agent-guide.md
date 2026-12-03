@@ -564,7 +564,7 @@ On a canvas focus, `src/canvas/useCanvasKeyboard.ts` walks the selection with Ta
 | The on-canvas tool hint strip | `src/canvas/ToolHint.tsx` |
 | Mode, tool, selection, view, 3D UI flags | `src/shell/uiStore.ts` |
 | Canvas colours for the SVG layers and the export | `src/shell/canvasTokens.ts` |
-| Design tokens, glass, motion, focus ring | `src/index.css` |
+| Design tokens, ink and slab surfaces, motion, focus ring | `src/index.css` |
 | Panel class strings (`INPUT`, `BTN`, `LABEL`, `ROW`) | `src/shell/panel/styles.ts` |
 | The design audit test that guards the panel classes | `src/shell/panel/panel-audit.test.tsx` |
 | The shortcut catalog and its text helpers | `src/shell/shortcuts.ts` |
@@ -622,32 +622,36 @@ On a canvas focus, `src/canvas/useCanvasKeyboard.ts` walks the selection with Ta
 
 ## 8. Design system rules
 
-The system is "Béton & Verre" (concrete and glass). The app is light only.
+The system is "Beton Brut Zine": raw mineral concrete ground, an inverted black top bar, international orange for the active block, and solid opaque slabs with crisp ink borders. The app is light only.
 
 Hard rules:
 
 - **No dark mode.** Do not write a `dark:` class. `src/shell/theme.ts` sets `data-theme="light"` and `color-scheme: light`. The `dark` variant stays defined in `src/index.css` only so old classes compile.
 - **Zero radius.** Use `rounded-none`. No other `rounded-*` class.
-- **No shadow.** No `shadow-*` class and no drop shadow. The only exception is `--glass-edge`, a 1 px inner top line on the glass surfaces.
+- **No shadow.** No `shadow-*` class and no drop shadow, anywhere.
+- **No blur.** No `backdrop-blur` class and no `backdrop-filter`. `.glass-hud` and `.glass-overlay` are solid, opaque slabs.
 - **No raw palette.** Do not use `slate`, `zinc`, `gray`, `stone`, `red`, `amber`, `white` or `black` utility classes. Use the ink, slab and rule tokens.
 - **Tokens only.** Colours come from the `@theme` block of `src/index.css`. Do not write a hex value in a component. Canvas colours come from `src/shell/canvasTokens.ts`.
 - **Touch targets.** 32 px on a fine pointer, 44 px on a coarse pointer. The class is `pointer-coarse:h-11`. A 44 px target is mandatory on a phone.
 - **Motion.** Hover and focus 100 ms linear. Panel wipe and slide 140-180 ms with `--ease-mech` (`cubic-bezier(0.2, 0, 0, 1)`). Nothing longer than 180 ms for a state change. No bounce, no spring, no parallax, no entrance animation on load.
 - **Reduced motion.** `src/index.css` removes movement animations only. Colour, opacity, border and shadow fades keep their duration.
-- **Reduced transparency.** `.glass-hud` and `.glass-overlay` fall back to the solid slab.
+- **Two slabs.** `.glass-hud` is paper with a 1 px ink border (toolbar, zoom strip, hints). `.glass-overlay` is slab with a 2 px ink border (menus, dialogs). Both are opaque.
 - **Typing.** UI text uses Archivo. Every figure, dimension and unit uses IBM Plex Mono with `tabular-nums`.
-- **Accent budget.** Vermilion (`--color-accent` `#D93A12`) covers no more than 5% of a screen. Use ink weight or a rule for more emphasis.
+- **Accent budget.** International orange (`--color-accent` `#FF3B00`) covers no more than 5% of a screen. Use ink weight or a rule for more emphasis. Orange text is unreadable on paper, so use `--color-accent-bright` `#B82B00` for a solved value.
 
 Token names from the `@theme` block of `src/index.css`:
 
-- Neutrals: `--color-ground` `#E9EAEB`, `--color-paper` `#FFFFFF`, `--color-slab` `#F4F5F5`, `--color-slab-inset` `#E6E8E9`, `--color-slab-hover` `#DDE0E2`, `--color-slab-press` `#D0D4D6`.
-- Ink: `--color-ink` `#111315`, `--color-ink-2` `#3A3F44`, `--color-ink-3` `#5C6369`, `--color-ink-4` `#9AA0A5`.
-- Accent and state: `--color-accent` `#D93A12`, `--color-accent-bright` `#B82E0A`, `--color-accent-tint` `rgba(217, 58, 18, 0.08)`, `--color-danger` `#A31621`, `--color-success` `#1E7A4C`, `--color-warning` `#9A5B00`.
-- Rules: `--color-rule-hair` `rgba(17, 19, 21, 0.12)`, `--color-rule` `rgba(17, 19, 21, 0.28)`, `--color-rule-ink` `#111315`.
+- Neutrals: `--color-ground` `#CFCFC8`, `--color-paper` `#F7F6F2`, `--color-slab` `#DFDFD8`, `--color-slab-inset` `#D3D3CB`, `--color-slab-hover` `#C8C8BF`, `--color-slab-press` `#BCBCB2`.
+- Ink: `--color-ink` `#0D0D0D`, `--color-ink-2` `#2C2D2B`, `--color-ink-3` `#52534F`, `--color-ink-4` `#7A7B75`.
+- Inverted top bar: `--color-ink-inv-hover` `#222320`, `--color-ink-inv-press` `#2E302C`, `--color-ink-inv-muted` `#A9A9A1`, `--color-rule-inv` `rgba(247, 246, 242, 0.24)`.
+- Accent and state: `--color-accent` `#FF3B00`, `--color-accent-bright` `#B82B00`, `--color-accent-tint` `rgba(255, 59, 0, 0.12)`, `--color-danger` `#A31621`, `--color-success` `#186A40`, `--color-warning` `#8C5200`.
+- Rules: `--color-rule-hair` `rgba(13, 13, 13, 0.14)`, `--color-rule` `rgba(13, 13, 13, 0.34)`, `--color-rule-ink` `#0D0D0D`.
 - Fonts: `--font-sans`, `--font-mono`.
-- `:root` values: `--radius: 0px`, `--glass`, `--glass-strong`, `--glass-blur` (`blur(14px) saturate(1.15)`), `--glass-blur-strong`, `--glass-edge`, `--scrim`, `--focus-ring`, `--ease-mech`, `--panel-w-left`, `--panel-w-right`, `--toolbar-clear`.
+- `:root` values: `--radius: 0px`, `--scrim` `rgba(13, 13, 13, 0.38)`, `--focus-ring` `#0D0D0D`, `--ease-mech`, `--panel-w-left`, `--panel-w-right`, `--toolbar-clear`.
 
-The utility names follow the tokens: `bg-paper`, `bg-slab`, `bg-slab-hover`, `bg-slab-press`, `text-ink`, `text-ink-2`, `text-ink-3`, `border-rule`, `border-rule-hair`, `border-danger`, `text-success`, `text-warning`, `text-accent`, `bg-accent-tint`.
+The top bar and the phone bars are inverted: `bg-ink` with `text-paper`, an orange top or bottom rule, and the `*-ink-inv-*` / `*-rule-inv` tokens for their text, hover and rules. The keyboard focus ring is orange inside `header[data-masthead="true"]`, because an ink ring vanishes on black. `Segmented` and `IconButton` take a `variant="masthead"` for that bar; `CloudMenu` takes `inverted`.
+
+The utility names follow the tokens: `bg-paper`, `bg-slab`, `bg-slab-hover`, `bg-slab-press`, `text-ink`, `text-ink-2`, `text-ink-3`, `border-rule`, `border-rule-hair`, `border-danger`, `text-success`, `text-warning`, `text-accent`, `text-accent-bright`, `bg-accent-tint`, `bg-ink-inv-hover`, `text-ink-inv-muted`, `border-rule-inv`.
 
 ### 8.1 The test that enforces the rules
 

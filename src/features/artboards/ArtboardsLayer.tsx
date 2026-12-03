@@ -1,10 +1,11 @@
 // Artboard frames on the SVG canvas, drawn in world cm (documentation/agent-guide.md).
 //
 // Each artboard is a clean Figma-style frame: a subtle 1 px border over the dark canvas,
-// highlighted when it is the active artboard or the selection. A crisp, screen-sized header
-// sits above the frame's top-left corner: the name selects the artboard and drags it in Plan
-// mode (one undo step per drag), and a compact button duplicates it. A double-click on the name
-// renames the artboard in place, in Plan AND Design mode (Enter or blur saves, Escape cancels).
+// highlighted when it is the active artboard or the selection. A crisp, screen-sized plate header
+// sits inside the top band of the frame: the name selects the artboard and drags it in Plan mode
+// (one undo step per drag), and the right-aligned metadata closes the band. A double-click on the
+// name renames the artboard in place, in Plan AND Design mode (Enter or blur saves, Escape
+// cancels). Duplicate lives in the Inspect ActionBar only: the sheet itself carries no button.
 //
 // In Plan mode with the select tool the border of each frame is a click target (a transparent
 // hit stroke around the frame: a click inside the frame still passes through to the rooms and
@@ -28,16 +29,21 @@ import { constrainAxis, roundToPrecision } from '../rooms/ops'
 import {
   MIN_ARTBOARD_HEIGHT_CM,
   MIN_ARTBOARD_WIDTH_CM,
+  artboardAreaM2,
   artboardFrame,
   type ArtboardFrame,
 } from './frame'
 import { selectArtboard } from './selection'
 import { angleToPoint, compassGeometry, floorLabel, northDegOf, snapDeg } from './compass'
 import {
-  CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_PAPER, CANVAS_SELECT, CANVAS_SELECT_STRONG, CANVAS_STROKE,
+  CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_PAPER, CANVAS_SELECT, CANVAS_SELECT_STRONG,
+  CANVAS_STROKE,
 } from '../../shell/canvasTokens'
 
 const FONT_MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace"
+
+/** Height of the in-sheet plate header band, in screen px (the compass sits below it). */
+const PLATE_HEADER_PX = 26
 
 /**
  * Wraps the children of one artboard in `<g transform="translate(xCm, yCm)">`, so they can be
@@ -51,22 +57,50 @@ export function ArtboardContent({ artboard, children }: { artboard: Artboard; ch
   )
 }
 
-/** Two overlapping squares, screen-constant size: the "duplicate this artboard" glyph. */
-function DuplicateGlyph({ size }: { size: number }) {
-  const u = size / 18
+/**
+ * Brutalist registration marks: one crisp crosshair per corner of the frame, screen-sized so it
+ * never grows or shrinks with the zoom (a longer arm points outward, a short one inward). The
+ * highlighted artboard also gets a tiny solid square on each corner, like a printer's crop mark.
+ */
+const ArtboardCornerMarks = memo(function ArtboardCornerMarks({
+  frame, highlighted,
+}: { frame: ArtboardFrame; highlighted: boolean }) {
+  const { px } = useViewport()
+  const out = px(7)
+  const inn = px(3)
+  const square = px(4)
+  const half = square / 2
+  const stroke = highlighted ? CANVAS_SELECT_STRONG : CANVAS_STROKE
+  // Outward direction of each corner: (-1 | 1) on x, (-1 | 1) on y.
+  const corners = [
+    { x: frame.x, y: frame.y, sx: -1, sy: -1 },
+    { x: frame.x + frame.width, y: frame.y, sx: 1, sy: -1 },
+    { x: frame.x, y: frame.y + frame.height, sx: -1, sy: 1 },
+    { x: frame.x + frame.width, y: frame.y + frame.height, sx: 1, sy: 1 },
+  ]
   return (
-    <>
-      <rect
-        x={4 * u} y={2.5 * u} width={9 * u} height={11 * u}
-        fill="none" strokeWidth={u} stroke={CANVAS_STROKE}
-      />
-      <rect
-        x={6.5 * u} y={5.5 * u} width={9 * u} height={11 * u}
-        strokeWidth={u} fill={CANVAS_PAPER} stroke={CANVAS_STROKE}
-      />
-    </>
+    <g data-testid="artboard-crop-marks" pointerEvents="none">
+      {corners.map((c) => (
+        <g key={`${c.sx}:${c.sy}`}>
+          <line
+            x1={c.x + c.sx * out} y1={c.y} x2={c.x - c.sx * inn} y2={c.y}
+            stroke={stroke} strokeWidth={px(1)} strokeLinecap="butt" pointerEvents="none"
+          />
+          <line
+            x1={c.x} y1={c.y + c.sy * out} x2={c.x} y2={c.y - c.sy * inn}
+            stroke={stroke} strokeWidth={px(1)} strokeLinecap="butt" pointerEvents="none"
+          />
+          {highlighted && (
+            <rect
+              x={c.x - half} y={c.y - half} width={square} height={square}
+              fill={CANVAS_SELECT_STRONG} stroke="none" pointerEvents="none"
+            />
+          )}
+        </g>
+      ))}
+    </g>
   )
-}
+})
 
 /**
  * Replay `fn` whenever a keyboard modifier changes, so a drag in progress follows Shift / Cmd
@@ -96,7 +130,7 @@ type DragState = {
   moved: boolean
 }
 
-/** Screen-sized header of one artboard: name (select + drag, double-click renames) and a duplicate button. */
+/** Screen-sized plate header of one artboard: name (select + drag, double-click renames) and metadata. */
 const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlighted }: { artboard: Artboard; frame: ArtboardFrame; highlighted: boolean }) {
   const { px, toWorld } = useViewport()
   const mode = useUi((s) => s.mode)
@@ -110,14 +144,27 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
   }
 
   const fontSize = px(12)
-  const rowH = px(22)
-  const top = frame.y - px(28)
+  // In-sheet plate header: a band inside the top edge of the frame, closed by a 1 px bottom rule.
+  const bandH = px(PLATE_HEADER_PX)
+  const bandTop = frame.y
+  const ruleY = bandTop + bandH
+  const rowH = px(19)
+  // The name row starts below the top resize strip (px(7) centered on the frame edge), so a click
+  // just under the top edge still resizes the frame instead of grabbing the plate title.
+  const top = bandTop + px(7)
   const label = artboard.name.trim() === '' ? 'Untitled artboard' : artboard.name
+  // Left side: registration square, then the plate name.
+  const mark = px(6)
+  const markX = frame.x + px(10)
+  const markY = bandTop + (bandH - mark) / 2
+  const textX = markX + mark + px(6)
   // Hit area of the name: an estimate of the text width, in screen pixels.
   const nameW = px(Math.min(260, Math.max(48, label.length * 8 + 12)))
-  const btn = px(20)
-  const btnX = frame.x + nameW + px(6)
-  const btnY = top + (rowH - btn) / 2
+  // Right side: compact plate metadata (floor and total area, or the sheet note).
+  const totalAreaM2 = artboardAreaM2(artboard)
+  const meta =
+    (artboard.floor === undefined ? '' : `${floorLabel(artboard.floor)} · `) +
+    (artboard.rooms.length === 0 ? 'CM · 1:50' : `${totalAreaM2.toFixed(1)} M²`)
 
   const moveTo = (xCm: number, yCm: number) => {
     useDoc.getState().updateSilent((doc) => {
@@ -203,13 +250,18 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
     })
   }
 
-  const duplicate = () => {
-    const id = useDoc.getState().duplicateArtboard(artboard.id)
-    if (id) selectArtboard(id)
-  }
-
   return (
     <g data-testid={`artboard-header-${artboard.id}`}>
+      {/* The plate band: a 1 px rule closes the bottom of the header, inside the frame. */}
+      <line
+        x1={frame.x} y1={ruleY} x2={frame.x + frame.width} y2={ruleY}
+        stroke={CANVAS_STROKE} strokeWidth={px(1)} pointerEvents="none"
+      />
+      {/* Registration square of the plate, filled with the accent on the highlighted sheet. */}
+      <rect
+        x={markX} y={markY} width={mark} height={mark}
+        fill={highlighted ? CANVAS_SELECT_STRONG : CANVAS_STROKE} stroke="none" pointerEvents="none"
+      />
       <g
         role="button"
         tabIndex={0}
@@ -235,24 +287,24 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
           selectArtboard(artboard.id)
         }}
       >
-        <rect x={frame.x} y={top} width={nameW} height={rowH} className="fill-transparent" />
+        <rect x={textX} y={top} width={nameW} height={rowH} className="fill-transparent" />
         <text
-          x={frame.x + px(4)}
-          y={top + rowH / 2}
+          x={textX}
+          y={bandTop + bandH / 2}
           dominantBaseline="central"
           fontSize={fontSize}
-          fontWeight={highlighted ? 600 : 500}
+          fontWeight={600}
           fill={highlighted ? CANVAS_SELECT : CANVAS_LABEL}
           fontFamily={FONT_MONO}
           letterSpacing={px(0.6)}
           style={{ textTransform: 'uppercase' }}
         >
-          {label}
+          {label.toUpperCase()}
         </text>
       </g>
       {editing && (
         // In-place name field, sized in world units so it scales with the screen-constant header.
-        <foreignObject x={frame.x} y={top} width={px(260)} height={rowH}>
+        <foreignObject x={textX} y={top} width={px(260)} height={rowH}>
           <input
             aria-label="Artboard name"
             data-testid={`artboard-name-input-${artboard.id}`}
@@ -279,26 +331,21 @@ const ArtboardHeader = memo(function ArtboardHeader({ artboard, frame, highlight
           />
         </foreignObject>
       )}
-      <g
-        role="button"
-        tabIndex={0}
-        aria-label={`Duplicate artboard ${label}`}
-        style={{ cursor: 'pointer' }}
-        onClick={duplicate}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return
-          e.preventDefault()
-          duplicate()
-        }}
+      {/* Plate metadata, right aligned inside the band: floor and area, or the sheet note. */}
+      <text
+        x={frame.x + frame.width - px(10)}
+        y={bandTop + bandH / 2}
+        textAnchor="end"
+        dominantBaseline="central"
+        fontSize={px(10)}
+        fill={CANVAS_LABEL_2}
+        fontFamily={FONT_MONO}
+        letterSpacing={px(0.4)}
+        style={{ textTransform: 'uppercase' }}
+        pointerEvents="none"
       >
-        <rect
-          x={btnX} y={btnY} width={btn} height={btn}
-          strokeWidth={px(1)} fill={CANVAS_PAPER} stroke={CANVAS_STROKE}
-        />
-        <g transform={`translate(${btnX} ${btnY})`}>
-          <DuplicateGlyph size={btn} />
-        </g>
-      </g>
+        {meta}
+      </text>
     </g>
   )
 })
@@ -515,7 +562,7 @@ const ArtboardResizeHandles = memo(function ArtboardResizeHandles({ artboard, fr
           width={e.width}
           height={e.height}
           style={{ cursor: e.cursor }}
-          className="fill-transparent hover:fill-[rgba(217,58,18,0.16)]"
+          className="fill-transparent hover:fill-[rgba(255,59,0,0.18)]"
           {...gripProps(e.sx, e.sy)}
         />
       ))}
@@ -576,7 +623,8 @@ const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { art
   const editable = mode === 'plan' && !viewerMode
   const r = px(14)
   const cx = frame.maxX - px(30)
-  const cy = frame.y + px(32)
+  // Below the plate header rule, so the needle never covers the plate name or its metadata.
+  const cy = frame.y + px(PLATE_HEADER_PX) + px(32)
   const northDeg = useDoc((s) => northDegOf(s.doc))
   const g = compassGeometry(cx, cy, r, northDeg)
 
@@ -660,8 +708,8 @@ const ArtboardCompass = memo(function ArtboardCompass({ artboard, frame }: { art
 })
 
 /**
- * Every artboard of the ACTIVE PAGE as a frame, with its header, duplicate button, a border click
- * target and (Plan mode, select tool) its resize hit zones and corner handles. Artboards of the
+ * Every artboard of the ACTIVE PAGE as a frame, with its plate header, a border click target and
+ * (Plan mode, select tool) its resize hit zones and corner handles. Artboards of the
  * other pages are not drawn, so they cannot be hit or edited from the canvas.
  * Render it inside the world `<g>` of the Viewport, under the rooms of the artboards.
  */
@@ -676,10 +724,12 @@ function ArtboardsLayerImpl() {
 
   return (
     <g data-testid="artboards-layer">
-      {artboards.map((a) => {
+      {artboards.map((a, index) => {
         const frame = artboardFrame(a)
         const isSelection = selection.kind === 'artboard' && selection.artboardId === a.id
-        const highlighted = activeArtboardId === a.id || isSelection
+        // With no active artboard (fresh load), the first artboard of the page shows its marks, so
+        // the sheet reads as the drawing in use from the first frame.
+        const highlighted = activeArtboardId === a.id || isSelection || (activeArtboardId === null && index === 0)
         return (
           <g key={a.id} data-artboard-frame={a.id}>
             <rect
@@ -692,6 +742,7 @@ function ArtboardsLayerImpl() {
               strokeWidth={px(1)}
               pointerEvents="none"
             />
+            <ArtboardCornerMarks frame={frame} highlighted={highlighted} />
             {/* Border click target: only the 10 px stroke band takes the pointer, so a click
                 inside the frame still reaches the rooms and the empty background. */}
             {resizable && (

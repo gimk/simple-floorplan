@@ -47,7 +47,15 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : 'unkno
 
 type Pending = { kind: 'load' | 'delete'; id: string }
 
-export function CloudMenu({ showLabel = false }: { /** Render the trigger as a full-width labelled row (for the overflow menu). */ showLabel?: boolean }) {
+export function CloudMenu({
+  showLabel = false,
+  inverted = false,
+}: {
+  /** Render the trigger as a full-width labelled row (for the overflow menu). */
+  showLabel?: boolean
+  /** The trigger sits on the inverted black top bar: paper glyph, orange block when open. */
+  inverted?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const [projects, setProjects] = useState<CloudProjectSummary[] | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -375,7 +383,13 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
           <span>Cloud sync</span>
         </button>
       ) : (
-        <IconButton label="Cloud sync" variant="bar" icon={triggerIcon} pressed={open} onClick={toggle} />
+        <IconButton
+          label="Cloud sync"
+          variant={inverted ? 'masthead' : 'bar'}
+          icon={triggerIcon}
+          pressed={open}
+          onClick={toggle}
+        />
       )}
       {open && (
         <div
@@ -383,7 +397,7 @@ export function CloudMenu({ showLabel = false }: { /** Render the trigger as a f
           role="dialog"
           aria-label="Cloud sync"
           aria-busy={busy}
-          className="absolute right-0 top-full z-50 mt-1 glass-overlay anim-wipe-down w-72 max-w-[calc(100vw-1rem)] border border-ink! p-3 text-ink"
+          className="absolute right-0 top-full z-50 mt-1 glass-overlay anim-wipe-down w-72 max-w-[calc(100vw-1rem)] p-3 text-ink"
         >
           <div className="mb-2 flex items-center justify-between border-b border-rule-hair pb-2">
             <h2 className={HEAD}>Cloud sync</h2>

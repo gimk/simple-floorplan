@@ -67,7 +67,7 @@ describe('opaque floors in Design mode', () => {
   const withFill = (extra: object): Artboard => ({
     ...board, rooms: [{ ...board.rooms[0], ...extra }],
   })
-  const BASE = 'fill="#FAFAFA"'
+  const BASE = 'fill="#F7F6F2"'
 
   it('renders a solid floor on an opaque base with a faded tint in Design, 0.22 in Plan', () => {
     const b = withFill({ fill: '#b5976b' })
@@ -96,7 +96,7 @@ describe('opaque floors in Design mode', () => {
   it('keeps the subtle default fill with no fill and no pattern', () => {
     ui.mode = 'design'
     const html = renderToStaticMarkup(<RoomsLayer artboard={board} />)
-    expect(html).toContain('rgba(17,19,21,0.04)')
+    expect(html).toContain('rgba(13,13,13,0.04)')
     expect(html).not.toContain(BASE)
   })
 

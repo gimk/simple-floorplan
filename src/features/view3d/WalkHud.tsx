@@ -57,7 +57,7 @@ export function WalkHud() {
       >
         <div
           data-testid="walk-hud"
-          className="glass-hud pointer-events-auto flex flex-wrap items-center gap-3 border border-rule! px-3 py-1.5 text-xs text-ink"
+          className="glass-hud pointer-events-auto flex flex-wrap items-center gap-3 px-3 py-1.5 text-xs text-ink"
         >
           {/* Keyboard hints need a keyboard: a touch screen shows none of them. */}
           {!coarsePointer && (

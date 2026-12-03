@@ -74,7 +74,14 @@ describe('RoomInspect', () => {
     expect(html).toContain('14,00 m')
     expect(html).toContain('aria-label="Select wall 1"')
     expect(html).toContain('aria-label="Select wall 4"')
+    // The walls are a framed technical schedule, each row tagged with a mono index.
+    expect(html).toContain('divide-y divide-rule-hair border border-ink bg-paper')
+    expect(html).toContain('>W01</button>')
+    expect(html).toContain('>W04</button>')
     expect(html).toContain('aria-label="Length of wall 1 (cm)"')
+    // The position fields keep their test ids (agents and tests target them).
+    expect(html).toContain('data-testid="room-x-input"')
+    expect(html).toContain('data-testid="room-y-input"')
     expect(html).toContain('Delete Room')
     // the multi-selection actions are not shown
     expect(html).not.toContain('Merge Rooms')
@@ -121,6 +128,9 @@ describe('WallInspect', () => {
     expect(html).toContain('>Wall 1<')
     expect(html).toContain('aria-label="Back to Room: R1"')
     expect(html).toContain('aria-label="Wall length (cm)"')
+    // The add-opening form keeps its test ids and its own length fields.
+    expect(html).toContain('data-testid="wall-add-opening-width"')
+    expect(html).toContain('data-testid="wall-add-opening-offset"')
     // the exact length of the first wall, in cm
     expect(html).toContain('value="400"')
     // (0, 0) -> (400, 0), horizontal

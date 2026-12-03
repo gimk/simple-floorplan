@@ -28,6 +28,8 @@ export type NumberFieldProps = {
   /** Classes of the wrapper (the invalid message sits under it). */
   className?: string
   inputClassName?: string
+  /** `data-testid` of the `<input>`. */
+  testId?: string
 }
 
 export function NumberField({
@@ -45,6 +47,7 @@ export function NumberField({
   invalidMessage,
   className,
   inputClassName,
+  testId,
 }: NumberFieldProps) {
   const [draft, setDraftState] = useState<string | null>(null)
   // Same draft, readable at once: Enter commits and then blurs, and the blur handler still
@@ -117,6 +120,7 @@ export function NumberField({
           inputMode="decimal"
           autoComplete="off"
           enterKeyHint="done"
+          data-testid={testId}
           aria-label={label}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errId : undefined}

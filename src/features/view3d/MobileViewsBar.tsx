@@ -4,6 +4,7 @@
 // 3D area stay free for the touch joystick.
 import { useEffect, useState, type RefObject } from 'react'
 import { Footprints, LogOut, SlidersHorizontal } from 'lucide-react'
+import { ON_ARMED } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { useMediaQuery } from '../../shell/useDesktop'
 import { usePageArtboards } from '../pages/activePage'
@@ -22,11 +23,11 @@ const PRESETS: { preset: CameraPreset; label: string }[] = [
 ]
 
 const CHIP =
-  'flex h-11 shrink-0 items-center justify-center border px-3 text-sm'
+  'flex h-11 shrink-0 items-center justify-center rounded-none border px-3 text-sm'
 const CHIP_IDLE = 'border-rule bg-paper text-ink-2 active:bg-slab-press'
-const CHIP_ACTIVE = 'border-ink bg-ink font-medium text-paper'
+const CHIP_ACTIVE = `border-ink ${ON_ARMED}`
 const GEAR_BTN =
-  'pointer-events-auto glass-hud flex h-11 w-11 shrink-0 items-center justify-center border border-rule! text-ink active:bg-slab-press'
+  'pointer-events-auto glass-hud flex h-11 w-11 shrink-0 items-center justify-center text-ink active:bg-slab-press'
 const BAR_BTN =
   'pointer-events-auto flex h-11 shrink-0 items-center justify-center gap-1.5 border border-ink bg-ink px-3 text-sm font-medium text-paper active:bg-ink-2'
 
@@ -87,7 +88,7 @@ export function MobileViewsBar({ handleRef }: { handleRef: RefObject<View3DHandl
             {gear}
           </div>
           {coarsePointer && (
-            <p className="glass-hud pointer-events-none absolute inset-x-0 top-14 z-30 mx-auto w-fit max-w-[calc(100%-1rem)] border border-rule! px-2 py-1 text-xs text-ink-2">
+            <p className="glass-hud pointer-events-none absolute inset-x-0 top-14 z-30 mx-auto w-fit max-w-[calc(100%-1rem)] px-2 py-1 text-xs text-ink-2">
               Stick to walk, drag to look
             </p>
           )}
@@ -99,7 +100,7 @@ export function MobileViewsBar({ handleRef }: { handleRef: RefObject<View3DHandl
           <div
             role="toolbar"
             aria-label="Saved views"
-            className="glass-hud pointer-events-auto flex min-w-0 flex-1 gap-1 overflow-x-auto border border-rule! p-1"
+            className="glass-hud pointer-events-auto flex min-w-0 flex-1 gap-1 overflow-x-auto p-1"
           >
             {views.length > 0
               ? views.map((v) => (

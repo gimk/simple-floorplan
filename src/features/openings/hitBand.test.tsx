@@ -109,7 +109,7 @@ function hitLine(html: string): string {
 
 /** The two resize handles of the layer. */
 function handles(html: string): string[] {
-  const squares = html.match(/<rect [^>]*stroke="#D93A12"[^>]*>/g) ?? []
+  const squares = html.match(/<rect [^>]*stroke="#FF3B00"[^>]*>/g) ?? []
   expect(squares).toHaveLength(2)
   return squares
 }
@@ -178,10 +178,10 @@ describe('OpeningsLayer hit band on a thick wall', () => {
 describe('OpeningsLayer gap eraser on a thick artboard', () => {
   it('drops the opaque eraser on a thick artboard, even for a flush opening', () => {
     // The stroke mask of RoomsLayer already cuts both flush room borders out of the opening.
-    for (const gap of [0, 5, 10]) expect(layer(10, emptySelection, gap)).not.toContain('#FFFFFF')
+    for (const gap of [0, 5, 10]) expect(layer(10, emptySelection, gap)).not.toContain('#F7F6F2')
   })
 
   it('keeps the eraser when the walls are thin', () => {
-    expect(layer(0, emptySelection)).toContain('#FFFFFF')
+    expect(layer(0, emptySelection)).toContain('#F7F6F2')
   })
 })

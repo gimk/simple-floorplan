@@ -1,16 +1,38 @@
-// Titled block used by every sidebar panel. Optional icon, optional collapsible body
-// (open state is remembered per viewer in localStorage) and optional header actions.
-import { useId, useState } from 'react'
+// Titled block used by every sidebar panel. Headings are text only (no header icon, see the
+// deprecated `icon` prop), with an optional collapsible body (the open state is remembered per
+// viewer in localStorage) and optional header actions.
+// Beton Brut Zine: two header tones, one component.
+//   ink  (default) — the full-bleed INVERTED BLACK bar of the tool panels, 11 px paper caps.
+//   slab           — the light concrete editorial bar of the Inspect panel: ink caps on slab,
+//                    a hairline under the bar. Set it per section or once for a whole panel
+//                    with `PanelToneProvider`.
+// Both bars span the panel edge to edge (hence no horizontal padding on the outer <section>);
+// the body carries the `px-3 py-3` padding, plus its own row gap.
+import { createContext, useContext, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { HEADING, MUTED, PANEL_CARD, SECTION_PAD } from './styles'
+import { MUTED, PANEL_CARD } from './styles'
+
+/** Header tone of a section: `ink` = inverted black bar, `slab` = light concrete bar. */
+export type PanelTone = 'ink' | 'slab'
+
+/** Default tone of every `PanelSection` under it (default: `ink`). */
+export const PanelToneCtx = createContext<PanelTone>('ink')
+
+/** Sets the header tone of every `PanelSection` in its subtree. */
+export function PanelToneProvider({ tone, children }: { tone: PanelTone; children: ReactNode }) {
+  return <PanelToneCtx.Provider value={tone}>{children}</PanelToneCtx.Provider>
+}
 
 export type PanelSectionProps = {
   /** Optional memory key for the open state (default: the title). */
   id?: string
   /** Section heading (also the memory key when `id` is omitted). */
   title: string
-  /** Small icon shown before the title. */
+  /**
+   * @deprecated Ignored: section headers no longer show an icon. Kept so existing callers keep
+   * compiling; drop it when the call site is touched.
+   */
   icon?: ReactNode
   /** Right-hand header content, e.g. `<IconButton label="Delete room" … />`. */
   actions?: ReactNode
@@ -20,11 +42,39 @@ export type PanelSectionProps = {
   defaultOpen?: boolean
   /** Muted line under the heading. */
   description?: string
+  /** Header tone (default: the `PanelToneProvider` value, itself `ink` by default). */
+  tone?: PanelTone
   children?: ReactNode
   className?: string
-  /** Classes of the body wrapper (default: `mt-2 flex flex-col gap-2`). */
+  /** Classes of the body wrapper after `px-3 py-3` (default: `flex flex-col gap-2`). */
   contentClassName?: string
 }
+
+/** Header bar frame: 32 / 44 px high, edge to edge. Identical for both tones. */
+const HEADER_BAR = 'flex min-h-8 items-center gap-1 px-3 py-1 pointer-coarse:min-h-11'
+
+/** Per-tone header colours: the bar, its heading, its chevron and its header actions. */
+const HEADER_TONE: Record<PanelTone, { bar: string; heading: string; chevron: string; actions: string }> = {
+  ink: {
+    bar: 'bg-ink text-paper',
+    heading: 'text-paper',
+    chevron: 'text-ink-inv-muted',
+    actions: '[&_button]:text-paper [&_button:hover]:bg-ink-inv-hover',
+  },
+  slab: {
+    bar: 'bg-slab text-ink border-b border-rule',
+    heading: 'text-ink',
+    chevron: 'text-ink-3',
+    // Empty on purpose: a `IconButton variant="danger"` keeps its own text-danger here.
+    actions: '',
+  },
+}
+
+/** The section heading type: 11 px uppercase micro caps on the bar. */
+const HEADING_BAR = 'text-[11px] font-semibold uppercase tracking-[0.08em]'
+
+/** Padding of the body, once the header bar has the full width. */
+const BODY_PAD = 'px-3 py-3'
 
 const storageKey = (key: string) => `panel-section:${key}`
 
@@ -48,16 +98,18 @@ function writeOpen(key: string, open: boolean): void {
 export function PanelSection({
   id,
   title,
-  icon,
   actions,
   collapsible = false,
   defaultOpen = true,
   description,
+  tone,
   children,
   className,
   contentClassName,
 }: PanelSectionProps) {
   const autoId = useId()
+  const inheritedTone = useContext(PanelToneCtx)
+  const look = HEADER_TONE[tone ?? inheritedTone]
   const memoryKey = id ?? title
   const [storedOpen, setStoredOpen] = useState(() => (collapsible ? readOpen(memoryKey, defaultOpen) : defaultOpen))
   const toggle = () => {
@@ -67,9 +119,10 @@ export function PanelSection({
   }
   const open = collapsible ? storedOpen : true
   const bodyId = `${autoId}-body`
+  const heading = `${HEADING_BAR} ${look.heading}`
   return (
-    <section className={`${PANEL_CARD} ${SECTION_PAD} flex flex-col border-t border-rule-ink first:border-t-0 ${className ?? ''}`}>
-      <div className="flex min-h-8 items-center gap-1 pointer-coarse:min-h-11">
+    <section className={`${PANEL_CARD} flex flex-col border-t border-rule-ink first:border-t-0 ${className ?? ''}`}>
+      <div className={`${HEADER_BAR} ${look.bar}`} data-section-header="true">
         {collapsible ? (
           <h2 className="min-w-0 flex-1">
           <button
@@ -79,21 +132,27 @@ export function PanelSection({
             onClick={toggle}
             className="flex min-h-8 w-full min-w-0 items-center gap-2 rounded-none text-left pointer-coarse:min-h-11"
           >
-            <ChevronDown size={14} strokeWidth={1.25} className={`shrink-0 text-ink-3 ${open ? '' : '-rotate-90'}`} />
-            {icon}
-            <span className={`truncate ${HEADING}`}>{title}</span>
+            <ChevronDown size={14} strokeWidth={1.25} className={`shrink-0 ${look.chevron} ${open ? '' : '-rotate-90'}`} />
+            <span className={`truncate ${heading}`}>{title}</span>
           </button>
           </h2>
         ) : (
-          <h2 className={`flex min-w-0 flex-1 items-center gap-2 ${HEADING}`}>
-            {icon}
+          <h2 className={`flex min-w-0 flex-1 items-center gap-2 ${heading}`}>
             <span className="truncate">{title}</span>
           </h2>
         )}
-        {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+        {actions && (
+          <div className={`flex shrink-0 items-center gap-1 ${look.actions}`}>
+            {actions}
+          </div>
+        )}
       </div>
-      {description && open && <p className={`mt-1 ${MUTED}`}>{description}</p>}
-      <div id={bodyId} className={open ? (contentClassName ?? 'mt-2 flex flex-col gap-2') : 'hidden'}>
+      {description && open && (
+        <div className="px-3 pt-2">
+          <p className={MUTED}>{description}</p>
+        </div>
+      )}
+      <div id={bodyId} className={open ? `${BODY_PAD} ${contentClassName ?? 'flex flex-col gap-2'}` : 'hidden'}>
         {children}
       </div>
     </section>

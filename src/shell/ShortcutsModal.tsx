@@ -143,7 +143,7 @@ export function ShortcutsModal({ mode, onClose, mac: macProp, initialFilter, ini
         type="button"
         aria-hidden="true"
         tabIndex={-1}
-        className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-[4px]"
+        className="absolute inset-0 bg-[var(--scrim)]"
         onClick={onClose}
       />
       <div
@@ -173,6 +173,8 @@ export function ShortcutsModal({ mode, onClose, mac: macProp, initialFilter, ini
             <Segmented
               ariaLabel="Filter by mode"
               size="sm"
+              // A dialog keeps sentence case: no mono caps and no positive tracking here.
+              typography="sans"
               className="sm:w-64"
               options={MODE_FILTERS.map((f) => ({ value: f.value, label: f.label }))}
               value={filter}

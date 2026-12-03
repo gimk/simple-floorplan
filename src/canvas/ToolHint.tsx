@@ -30,7 +30,7 @@ export function ToolHint({ text, step, dismissible = false, muted = false, posit
       className={`pointer-events-none fixed left-1/2 z-30 flex max-w-[min(95vw,40rem)] -translate-x-1/2 justify-center ${place} ${className}`}
     >
       <div
-        className={`glass-hud pointer-events-none flex items-center gap-2 border border-rule! px-3 py-1 text-center text-xs leading-snug ${
+        className={`glass-hud pointer-events-none flex items-center gap-2 px-3 py-1 text-center text-xs leading-snug ${
           muted ? 'text-ink-3' : 'text-ink'
         }`}
       >

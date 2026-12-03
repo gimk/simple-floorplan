@@ -8,8 +8,21 @@ import { useId, useState } from 'react'
 import { Armchair, ChevronDown, ChevronUp, PaintBucket, Paintbrush, Plus, Square } from 'lucide-react'
 import { pointInPolygon } from '../../model/geometry'
 import { useDoc } from '../../model/store'
-import type { FurnitureItem, Room } from '../../model/types'
-import { BTN, BackLink, EmptyHint, FieldRow, IconButton, MUTED, NumberField, PanelSection, TextField, formatM2 } from '../../shell/panel'
+import type { FloorPattern, FurnitureItem, Room } from '../../model/types'
+import {
+  BTN,
+  BackLink,
+  ChipGroup,
+  EmptyHint,
+  FieldRow,
+  IconButton,
+  MUTED,
+  NumberField,
+  PanelSection,
+  RowList,
+  TextField,
+  formatM2,
+} from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { isPatterned } from '../rooms/floorPatterns'
 import { roomAreaM2 } from '../artboards/frame'
@@ -18,6 +31,9 @@ import { renameRoom } from '../rooms/actions'
 import { roomWalls, formatLengthCm } from '../rooms/ops'
 import { addFurniture, reorderFurniture, setRoomFill, setRoomFloorPattern, setRoomFloorPatternAngle, setRoomWallColor } from './actions'
 import { FLOOR_PATTERNS, FLOOR_SWATCHES, FURNITURE_COLORS, WALL_ACCENT_COLORS } from './presets'
+
+/** Quick pattern angles, in degrees, offered next to the exact field. */
+const QUICK_ANGLE_DEG = [0, 45, 90, 135] as const
 
 export type DesignRoomInspectProps = {
   /** Artboard that holds the room. */
@@ -178,26 +194,12 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
           })}
         </div>
         <p className={MUTED}>{currentLabel}</p>
-        <div className="grid grid-cols-3 gap-1" role="group" aria-label="Floor pattern">
-          {FLOOR_PATTERNS.map((p) => {
-            const active = (room.floorPattern ?? 'solid') === p.id
-            return (
-              <button
-                key={p.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setRoomFloorPattern(artboard.id, room.id, p.id)}
-                className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-2 text-center leading-none text-xs font-medium pointer-coarse:min-h-11 ${
-                  active
-                    ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
-                    : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-                }`}
-              >
-                {p.label}
-              </button>
-            )
-          })}
-        </div>
+        <ChipGroup
+          ariaLabel="Floor pattern"
+          value={room.floorPattern ?? 'solid'}
+          options={FLOOR_PATTERNS.map((p) => ({ value: p.id, label: p.label }))}
+          onChange={(id) => setRoomFloorPattern(artboard.id, room.id, id as FloorPattern)}
+        />
         {isPatterned(room.floorPattern) && (
           <>
             <FieldRow label="Pattern angle" hint="degrees">
@@ -210,32 +212,18 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                 onCommit={(v) => setRoomFloorPatternAngle(artboard.id, room.id, v ?? 0)}
               />
             </FieldRow>
-            <div className="grid grid-cols-4 gap-1" role="group" aria-label="Quick pattern angle">
-              {[0, 45, 90, 135].map((a) => {
-                const active = (room.floorPatternAngleDeg ?? 0) === a
-                return (
-                  <button
-                    key={a}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setRoomFloorPatternAngle(artboard.id, room.id, a)}
-                    className={`flex min-h-8 min-w-0 items-center justify-center rounded-none border px-1 text-center leading-none font-mono text-xs font-medium tabular-nums pointer-coarse:min-h-11 ${
-                      active
-                        ? 'border-t-2 border-t-accent border-ink bg-ink text-paper'
-                        : 'border-t-2 border-t-transparent border-rule text-ink-2 hover:bg-slab-hover hover:text-ink active:bg-slab-press'
-                    }`}
-                  >
-                    {`${a}°`}
-                  </button>
-                )
-              })}
-            </div>
+            <ChipGroup
+              ariaLabel="Quick pattern angle"
+              value={String(room.floorPatternAngleDeg ?? 0)}
+              options={QUICK_ANGLE_DEG.map((a) => ({ value: String(a), label: `${a}°` }))}
+              onChange={(deg) => setRoomFloorPatternAngle(artboard.id, room.id, Number(deg))}
+            />
           </>
         )}
       </PanelSection>
 
       <PanelSection title="Wall paint" icon={<Paintbrush size={14} strokeWidth={1.25} aria-hidden="true" />}>
-        <ul className="flex flex-col gap-1" aria-label="Walls of this room">
+        <RowList ariaLabel="Walls of this room">
           {roomWalls(room).map((w) => {
             const paint = room.wallColors?.[String(w.index)]
             const open = wallIndex === w.index
@@ -284,7 +272,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
               </li>
             )
           })}
-        </ul>
+        </RowList>
       </PanelSection>
 
       <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
@@ -297,7 +285,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
             </button>
           </>
         ) : (
-          <ul className="flex flex-col gap-1" aria-label="Furniture in this room">
+          <RowList ariaLabel="Furniture in this room">
             {listed.map((item) => {
               const index = artboard.furniture.findIndex((f) => f.id === item.id)
               return (
@@ -333,7 +321,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
                 </li>
               )
             })}
-          </ul>
+          </RowList>
         )}
       </PanelSection>
     </>

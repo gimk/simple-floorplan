@@ -1,6 +1,7 @@
 // Square icon-only button: 32 px, 44 px on coarse pointers. `label` is both the
 // aria-label and the tooltip, so it is required.
-// Beton & Verre: square, no shadow, no `dark:` pairs. Callers pass icons with strokeWidth 1.25.
+// Beton Brut Zine: square, no shadow, no `dark:` pairs. Callers pass icons with strokeWidth 1.25.
+// `masthead` is the inverted black top bar: paper glyph, orange block when pressed.
 import type { ReactNode } from 'react'
 
 export type IconButtonProps = {
@@ -8,8 +9,11 @@ export type IconButtonProps = {
   label: string
   icon: ReactNode
   onClick: () => void
-  /** `danger` = red action such as delete. `bar` = on a toolbar. `primary` = filled accent. `ghost` = no hover fill. */
-  variant?: 'default' | 'bar' | 'primary' | 'danger' | 'ghost'
+  /**
+   * `danger` = red action such as delete. `bar` = on a toolbar. `primary` = filled accent.
+   * `ghost` = no hover fill. `masthead` = on the inverted black top bar.
+   */
+  variant?: 'default' | 'bar' | 'primary' | 'danger' | 'ghost' | 'masthead'
   disabled?: boolean
   /** Set for a toggle button (`aria-pressed`). */
   pressed?: boolean
@@ -23,10 +27,16 @@ const LOOK: Record<NonNullable<IconButtonProps['variant']>, string> = {
   primary: 'bg-ink text-paper hover:bg-ink-2',
   danger: 'text-danger hover:bg-danger/10',
   ghost: 'text-ink-3 hover:text-ink',
+  masthead: 'border border-rule-inv text-paper hover:bg-ink-inv-hover active:bg-ink-inv-press',
 }
 
 export function IconButton({ label, icon, onClick, variant = 'default', disabled, pressed, type = 'button', className }: IconButtonProps) {
-  const on = pressed ? 'border-b-2 border-b-accent bg-slab-inset text-ink' : ''
+  const masthead = variant === 'masthead'
+  const on = pressed
+    ? masthead
+      ? 'bg-accent text-ink border-accent'
+      : 'border-b-2 border-b-accent bg-slab-inset text-ink'
+    : ''
   return (
     <button
       type={type}

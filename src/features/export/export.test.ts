@@ -99,7 +99,7 @@ describe('renderArtboardSvg', () => {
     expect(svg).toContain(`width="${widthPx}"`)
     expect(svg).toContain(`height="${heightPx}"`)
     expect(svg).toContain('viewBox="')
-    expect(svg).toContain('fill="#FFFFFF"')
+    expect(svg).toContain('fill="#F7F6F2"')
     expect(svg.trimEnd().endsWith('</svg>')).toBe(true)
     expect(widthPx).toBeGreaterThan(0)
     expect(heightPx).toBeGreaterThan(0)
@@ -134,10 +134,10 @@ describe('renderArtboardSvg', () => {
     const { svg } = renderArtboardSvg(populated())
     expect(svg).toContain('data-room="r1"')
     expect(svg).toContain('fill="#22d3ee" fill-opacity="0.22"')
-    expect(svg).toContain('fill="rgba(17,19,21,0.04)"')
+    expect(svg).toContain('fill="rgba(13,13,13,0.04)"')
     // Page scale stays 2 px/cm here, so a 1.5px outline is 0.75 cm wide in the viewBox.
     expect(count(svg, '<polygon data-room=')).toBe(2)
-    expect(count(svg, 'stroke="#111315" stroke-opacity="0.4" stroke-width="0.5"')).toBeGreaterThanOrEqual(2)
+    expect(count(svg, 'stroke="#0D0D0D" stroke-opacity="0.4" stroke-width="0.5"')).toBeGreaterThanOrEqual(2)
     // Name and area of each room, in m²: 12 and 9.
     expect(svg).toContain('>Living</text>')
     expect(svg).toContain('>12 m²</text>')
@@ -179,9 +179,9 @@ describe('renderArtboardSvg', () => {
     expect(svg.indexOf('data-opening="d1"')).toBeGreaterThan(svg.indexOf('data-furniture="f1"'))
     expect(svg.indexOf('data-opening="d1"')).toBeGreaterThan(svg.indexOf('data-room="r1"'))
     // Every opening first clears the wall with a background-coloured gap line.
-    expect(svg).toContain('<line x1="157.5" y1="0" x2="242.5" y2="0" stroke="#FFFFFF" stroke-width="1.5" />')
-    expect(svg).toContain('<line x1="490" y1="0" x2="610" y2="0" stroke="#FFFFFF" stroke-width="1.5" />')
-    expect(svg).toContain('<line x1="700" y1="100" x2="700" y2="200" stroke="#FFFFFF" stroke-width="1.5" />')
+    expect(svg).toContain('<line x1="157.5" y1="0" x2="242.5" y2="0" stroke="#F7F6F2" stroke-width="1.5" />')
+    expect(svg).toContain('<line x1="490" y1="0" x2="610" y2="0" stroke="#F7F6F2" stroke-width="1.5" />')
+    expect(svg).toContain('<line x1="700" y1="100" x2="700" y2="200" stroke="#F7F6F2" stroke-width="1.5" />')
   })
 
   it('renders rect furniture with its default corner radius and circle furniture as an ellipse', () => {
@@ -190,7 +190,7 @@ describe('renderArtboardSvg', () => {
     // Default 4 cm radius, as on the canvas: one path with an arc per corner.
     expect(svg).toContain(
       '<path d="M -30 -16 A 4 4 0 0 1 -26 -20 L 26 -20 A 4 4 0 0 1 30 -16 ' +
-        'L 30 16 A 4 4 0 0 1 26 20 L -26 20 A 4 4 0 0 1 -30 16 Z" fill="rgba(255,255,255,0.92)"',
+        'L 30 16 A 4 4 0 0 1 26 20 L -26 20 A 4 4 0 0 1 -30 16 Z" fill="rgba(247,246,242,0.94)"',
     )
     expect(svg).toContain('>Chair</text>')
     expect(svg).toContain('data-furniture="f2" transform="translate(250 200) rotate(15)"')
@@ -200,11 +200,11 @@ describe('renderArtboardSvg', () => {
 
   it('draws the subtle direction arrow only when showDirection is true', () => {
     const off = renderArtboardSvg(artboard({ furniture: [chair()] })).svg
-    expect(off).not.toContain('stroke="rgba(17,19,21,0.55)"')
+    expect(off).not.toContain('stroke="rgba(13,13,13,0.58)"')
     expect(off).not.toContain('<path d="M -2.25')
 
     const hidden = renderArtboardSvg(artboard({ furniture: [chair({ showDirection: false })] })).svg
-    expect(hidden).not.toContain('stroke="rgba(17,19,21,0.55)"')
+    expect(hidden).not.toContain('stroke="rgba(13,13,13,0.58)"')
 
     // Front edge on local -Y: a small chevron, 45 degree wings, white at 0.55 opacity.
     // The 400 x 300 room keeps the scale at 2 px/cm, so the arrow is 9 px wide over 4 cm.
@@ -212,12 +212,12 @@ describe('renderArtboardSvg', () => {
       artboard({ rooms: [rect('r1', 'Living', 0, 0, 400, 300)], furniture: [chair({ showDirection: true })] }),
     )
     expect(svg).toContain(
-      '<path d="M -2.25 -15.75 L 0 -18 L 2.25 -15.75" fill="none" stroke="rgba(17,19,21,0.55)" ' +
+      '<path d="M -2.25 -15.75 L 0 -18 L 2.25 -15.75" fill="none" stroke="rgba(13,13,13,0.58)" ' +
         'stroke-width="0.5" stroke-linecap="butt" stroke-linejoin="miter" />',
     )
     // One arrow only, and it sits above the item label in the drawing order.
-    expect(count(svg, 'stroke="rgba(17,19,21,0.55)"')).toBe(1)
-    expect(svg.indexOf('stroke="rgba(17,19,21,0.55)"')).toBeLessThan(svg.indexOf('>Chair</text>'))
+    expect(count(svg, 'stroke="rgba(13,13,13,0.58)"')).toBe(1)
+    expect(svg.indexOf('stroke="rgba(13,13,13,0.58)"')).toBeLessThan(svg.indexOf('>Chair</text>'))
   })
 
   it('applies a custom corner radius on rect furniture, clamped to half the shorter side', () => {
@@ -384,7 +384,7 @@ describe('renderArtboardSvg opening variants', () => {
   it('draws a pocket door with a sliding leaf, a dashed pocket receiver and a slide line', () => {
     const g = groupOf(oneDoor({ variant: 'pocket' }), 'd1')
     // The 1px line of the gap through the wall stays, as on the canvas.
-    expect(g).toContain('<line x1="157.5" y1="0" x2="242.5" y2="0" stroke="#111315" stroke-width="0.5" />')
+    expect(g).toContain('<line x1="157.5" y1="0" x2="242.5" y2="0" stroke="#0D0D0D" stroke-width="0.5" />')
     // One panel and one dashed receiver box, on the hinge side of the opening.
     expect(count(g, '<polygon')).toBe(2)
     expect(count(g, 'stroke-dasharray')).toBe(1)
@@ -414,7 +414,7 @@ describe('renderArtboardSvg opening variants', () => {
     // 62% of 120 cm = 74.4 cm per sash, staggered on either side of the wall line.
     expect(sliding).toContain('<polygon points="140,1 214.4,1 214.4,2.5 140,2.5"')
     expect(sliding).toContain('<polygon points="185.6,-2.5 260,-2.5 260,-1 185.6,-1"')
-    expect(sliding).toContain('<line x1="140" y1="0" x2="260" y2="0" stroke="#111315" stroke-width="0.5" />')
+    expect(sliding).toContain('<line x1="140" y1="0" x2="260" y2="0" stroke="#0D0D0D" stroke-width="0.5" />')
 
     const standard = groupOf(oneWindow(), 'w1')
     expect(count(standard, '<polygon')).toBe(0)
@@ -552,7 +552,7 @@ describe('renderArtboardSvg with wall thickness', () => {
     expect(svg).toContain('data-room-strokes="r1" mask="url(#wall-stroke-mask-ab1)"')
     for (const m of svg.matchAll(/<polygon data-room="[^"]*"[^>]*>/g)) expect(m[0]).toContain('stroke="none"')
     for (const m of svg.matchAll(/<g data-room-strokes="[^"]*"[^>]*>[\s\S]*?<\/g>/g)) {
-      expect(m[0]).toContain('fill="none" stroke="#111315" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"')
+      expect(m[0]).toContain('fill="none" stroke="#0D0D0D" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round"')
     }
     // Thin walls keep the single outlined polygon and no second mask.
     const thin = thick(0)
@@ -560,7 +560,7 @@ describe('renderArtboardSvg with wall thickness', () => {
     expect(count(thin, 'data-room-strokes=')).toBe(0)
     expect(thin).toContain(
       '<polygon data-room="r1" points="0,0 400,0 400,300 0,300" fill="#22d3ee" fill-opacity="0.22" ' +
-        'stroke="#111315" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round" />',
+        'stroke="#0D0D0D" stroke-opacity="0.4" stroke-width="0.5" stroke-linejoin="round" />',
     )
   })
 
@@ -593,10 +593,10 @@ describe('renderArtboardSvg with wall thickness', () => {
   it('drops the dark gap line over a thick wall and keeps it over a thin one', () => {
     // The two masks already remove the wall and both room borders, so the dark eraser bar is only
     // needed when the walls are thin.
-    expect(groupOf(thick(0), 'w1')).toContain('stroke="#FFFFFF" stroke-width="1.5"')
-    expect(groupOf(thick(10), 'w1')).not.toContain('stroke="#FFFFFF"')
-    expect(groupOf(thick(10), 'd1')).not.toContain('stroke="#FFFFFF"')
-    expect(groupOf(thick(0), 'd1')).toContain('stroke="#FFFFFF" stroke-width="1.5"')
+    expect(groupOf(thick(0), 'w1')).toContain('stroke="#F7F6F2" stroke-width="1.5"')
+    expect(groupOf(thick(10), 'w1')).not.toContain('stroke="#F7F6F2"')
+    expect(groupOf(thick(10), 'd1')).not.toContain('stroke="#F7F6F2"')
+    expect(groupOf(thick(0), 'd1')).toContain('stroke="#F7F6F2" stroke-width="1.5"')
   })
 })
 
@@ -614,7 +614,7 @@ describe('renderArtboardSvg with flush rooms', () => {
     expect(g).not.toContain('data-wall-shift')
     // Short centred jamb ticks only, and no dark eraser bar over the page.
     expect(count(g, '<line')).toBe(3) // the two ticks and the wall line of the door symbol
-    expect(g).not.toContain('stroke="#FFFFFF"')
+    expect(g).not.toContain('stroke="#F7F6F2"')
     // Each tick is a few cm wide and centred on the shared wall line at x = 400 (a 10 cm jamb would
     // run from x = 400 to x = 410).
     const ticks = [...g.matchAll(/<line x1="([-\d.]+)" y1="[-\d.]+" x2="([-\d.]+)" y2="[-\d.]+"/g)]
@@ -660,11 +660,11 @@ describe('renderArtboardSvg with fence walls', () => {
     const svg = fenced({})
     expect(count(svg, '<polyline')).toBe(0)
     expect(svg).toContain(
-      '<polygon points="0,0 400,0 400,300 0,300" fill="none" stroke="#17191B" stroke-width="20" ' +
+      '<polygon points="0,0 400,0 400,300 0,300" fill="none" stroke="#0D0D0D" stroke-width="20" ' +
         'stroke-linejoin="miter" stroke-miterlimit="4" />',
     )
     expect(svg).toContain(
-      '<polygon points="400,0 700,0 700,300 400,300" fill="none" stroke="#17191B" stroke-width="20" ' +
+      '<polygon points="400,0 700,0 700,300 400,300" fill="none" stroke="#0D0D0D" stroke-width="20" ' +
         'stroke-linejoin="miter" stroke-miterlimit="4" />',
     )
     expect(svg).not.toContain('data-wall-kind="fence"')
@@ -674,7 +674,7 @@ describe('renderArtboardSvg with fence walls', () => {
     const svg = fenced({ '0': 'fence' })
     // The three solid edges of r1 form one open run from (400,0) back to (0,0).
     expect(svg).toContain(
-      '<polyline points="400,0 400,300 0,300 0,0" fill="none" stroke="#17191B" stroke-width="20" ' +
+      '<polyline points="400,0 400,300 0,300 0,0" fill="none" stroke="#0D0D0D" stroke-width="20" ' +
         'stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="butt" />',
     )
     // No closed wall body along the fence edge, and the unfenced room keeps its polygon.
@@ -690,7 +690,8 @@ describe('renderArtboardSvg with fence walls', () => {
         wallKinds: { '0': 'fence', '1': 'fence', '2': 'fence', '3': 'fence' },
       }],
     })).svg
-    expect(svg).not.toContain('stroke="#17191B"')
+    // The thick wall body is the only miter-joined, miterlimit-4 stroke: no body left here.
+    expect(svg).not.toContain('stroke-miterlimit="4"')
     expect(count(svg, 'data-wall-kind="fence"')).toBe(4)
   })
 
@@ -700,14 +701,14 @@ describe('renderArtboardSvg with fence walls', () => {
     const group = fenceGroup(svg, 'r1:0')
     // 2 px/cm: 1.5 px = 0.75 cm, the 6/4 px dashes are 3/2 cm.
     expect(group).toContain(
-      '<line x1="0" y1="0" x2="400" y2="0" stroke="#5C6369" stroke-width="0.5" stroke-dasharray="3 2" />',
+      '<line x1="0" y1="0" x2="400" y2="0" stroke="#52534F" stroke-width="0.5" stroke-dasharray="3 2" />',
     )
     // The top wall of the room faces up (y -1): the outer rail sits 4 cm above the border.
-    expect(group).toContain('<line x1="0" y1="-4" x2="400" y2="-4" stroke="#5C6369" stroke-width="0.5" />')
+    expect(group).toContain('<line x1="0" y1="-4" x2="400" y2="-4" stroke="#52534F" stroke-width="0.5" />')
     // Posts at both ends and every ~60 cm: 7 intervals over 400 cm, so 8 posts plus the 2 rails.
     expect(count(group, '<line')).toBe(10)
-    expect(group).toContain('<line x1="0" y1="0" x2="0" y2="-4" stroke="#5C6369" stroke-width="0.5" />')
-    expect(group).toContain('<line x1="400" y1="0" x2="400" y2="-4" stroke="#5C6369" stroke-width="0.5" />')
+    expect(group).toContain('<line x1="0" y1="0" x2="0" y2="-4" stroke="#52534F" stroke-width="0.5" />')
+    expect(group).toContain('<line x1="400" y1="0" x2="400" y2="-4" stroke="#52534F" stroke-width="0.5" />')
   })
 
   it('strokes the solid edges of a fenced room as a polyline inside the stroke mask', () => {
@@ -716,13 +717,13 @@ describe('renderArtboardSvg with fence walls', () => {
     expect(from).toBeGreaterThan(-1)
     const g = svg.slice(from, svg.indexOf('</g>', from))
     expect(g).toContain(
-      '<polyline points="400,0 400,300 0,300 0,0" fill="none" stroke="#111315" stroke-opacity="0.4" stroke-width="0.5" ' +
+      '<polyline points="400,0 400,300 0,300 0,0" fill="none" stroke="#0D0D0D" stroke-opacity="0.4" stroke-width="0.5" ' +
         'stroke-linejoin="round" />',
     )
     expect(g).toContain('data-wall-kind="fence" data-fence="r1:0"')
     // The fill polygon of r1 lost its border; the unfenced room keeps the closed one.
-    expect(svg).toContain('<polygon data-room="r1" points="0,0 400,0 400,300 0,300" fill="rgba(17,19,21,0.04)" stroke="none" />')
-    expect(svg).toContain('<polygon points="400,0 700,0 700,300 400,300" fill="none" stroke="#111315" stroke-opacity="0.4" stroke-width="0.5"')
+    expect(svg).toContain('<polygon data-room="r1" points="0,0 400,0 400,300 0,300" fill="rgba(13,13,13,0.04)" stroke="none" />')
+    expect(svg).toContain('<polygon points="400,0 700,0 700,300 400,300" fill="none" stroke="#0D0D0D" stroke-opacity="0.4" stroke-width="0.5"')
   })
 
   it('renders the railing on thin walls too, in an unmasked stroke group', () => {
@@ -731,7 +732,8 @@ describe('renderArtboardSvg with fence walls', () => {
     expect(svg).toContain('<g data-room-strokes="r1">')
     expect(svg).toContain('data-wall-kind="fence" data-fence="r1:0"')
     // No thick wall body at all, and the border moved out of the fill polygon.
-    expect(svg).not.toContain('stroke="#17191B"')
+    // The thick wall body is the only miter-joined, miterlimit-4 stroke: no body left here.
+    expect(svg).not.toContain('stroke-miterlimit="4"')
     expect(svg).toContain('data-room="r1" points="0,0 400,0 400,300 0,300" fill=');
     expect(svg).toContain('stroke="none" />')
   })

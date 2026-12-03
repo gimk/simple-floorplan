@@ -184,7 +184,7 @@ export function PlansList({ onOpened }: { onOpened?: () => void }) {
           {rejected && <p role="alert" className="text-xs text-danger">Wrong passcode</p>}
         </form>
       ) : cloud.state === 'unavailable' ? (
-        <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-3">
+        <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-2">
           <Cloud size={16} strokeWidth={1.25} aria-hidden="true" /> Cloud is not available.
         </p>
       ) : cloud.projects.length === 0 ? (

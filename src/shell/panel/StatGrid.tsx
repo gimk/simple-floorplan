@@ -29,11 +29,17 @@ const TONE: Record<StatTone, string> = {
 
 export function StatGrid({ items, columns = 2, className }: StatGridProps) {
   return (
-    <dl className={`grid gap-px rounded-none border border-rule-hair bg-rule-hair ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'} ${className ?? ''}`}>
-      {items.map((item) => (
-        <div key={item.label} className="min-w-0 bg-paper px-2 py-1.5">
+    <dl className={`-mx-3 grid gap-px rounded-none border-y border-rule bg-rule-hair ${columns === 2 ? 'grid-cols-2' : 'grid-cols-1'} ${className ?? ''}`}>
+      {items.map((item, index) => (
+        <div key={item.label} className="min-w-0 bg-slab px-3 py-2">
           <dt className="truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">{item.label}</dt>
-          <dd className={`font-mono text-sm tabular-nums ${TONE[item.tone ?? 'default']}`}>
+          {/* Editorial scale: the primary metric (Area) reads like an architectural monograph
+              schedule entry, the secondary ones stay small annotations. */}
+          <dd
+            className={`flex flex-col items-baseline font-mono tabular-nums ${
+              index === 0 ? 'text-xl font-bold leading-tight tracking-tight' : 'text-sm font-medium leading-snug'
+            } ${TONE[item.tone ?? 'default']}`}
+          >
             {typeof item.value === 'number' ? formatDecimal(item.value) : item.value}
             {item.hint && <span className={`block font-sans font-normal ${MUTED}`}>{item.hint}</span>}
           </dd>
