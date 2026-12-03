@@ -316,9 +316,10 @@ export function SelectField({
   const searchLabel = named ? `Search ${named}` : 'Search options'
 
   // The search box, the first row of a searchable list. It sticks at the top of the scrolling
-  // box and draws its own rule, so the options scroll under it.
+  // box and draws its own rule, so the options scroll under it. shrink-0: the popup is a flex column
+  // with a max height, and a long list must not squeeze the row.
   const searchRow = (
-    <div className="sticky top-0 z-10 flex h-10 items-center gap-2 border-b border-rule bg-paper px-2.5 pointer-coarse:h-14">
+    <div className="sticky top-0 z-10 flex h-10 shrink-0 items-center gap-2 border-b border-rule bg-paper px-2.5 pointer-coarse:h-14">
       <Search size={16} strokeWidth={1.25} aria-hidden="true" className="shrink-0 text-ink-3" />
       <input
         ref={searchRef}
