@@ -318,8 +318,8 @@ export function SelectField({
   // The search box, the first row of a searchable list. It sticks at the top of the scrolling
   // box and draws its own rule, so the options scroll under it.
   const searchRow = (
-    <div className="sticky top-0 z-10 flex h-8 items-center gap-1 border-b border-rule bg-paper px-2 pointer-coarse:h-11">
-      <Search size={14} strokeWidth={1.25} aria-hidden="true" className="shrink-0 text-ink-3" />
+    <div className="sticky top-0 z-10 flex h-10 items-center gap-2 border-b border-rule bg-paper px-2.5 pointer-coarse:h-14">
+      <Search size={16} strokeWidth={1.25} aria-hidden="true" className="shrink-0 text-ink-3" />
       <input
         ref={searchRef}
         type="text"
@@ -349,7 +349,7 @@ export function SelectField({
             id={listId}
             role="listbox"
             aria-label={ariaLabel ?? ariaLabelProp}
-            className={POPUP_BOX}
+            className={searchable ? `${POPUP_BOX} scroll-pt-10 pointer-coarse:scroll-pt-14` : POPUP_BOX}
             style={{
               left: pos.left,
               width: pos.width,
