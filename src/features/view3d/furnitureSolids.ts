@@ -1034,6 +1034,24 @@ function sink(c: Ctx, s: Shades) {
   span(c, -W / 2, W / 2, H - wt, H, hz1, D / 2, s.light)
   span(c, -W / 2, hx0, H - wt, H, hz0, hz1, s.light)
   span(c, hx1, W / 2, H - wt, H, hz0, hz1, s.light)
+  // Storage under the bowl: cabinet doors in the front zone, as on the counter (2 doors from 60 cm wide),
+  // each with a vertical bar handle next to the centre reveal line (or at the free edge of a single door).
+  const gap = Math.min(FR * 0.5, Math.max(0.3, D * 0.01))
+  const pT = Math.max(MIN_SIZE, FR - gap)
+  const zPanel = -D / 2 + gap
+  const y0 = ph + 0.5, y1 = Math.max(y0, H - wt - 0.5)
+  if (y1 - y0 > MIN_SIZE) {
+    const n = W >= 60 ? 2 : 1
+    const dw = Math.max(MIN_SIZE, W / n)
+    const dh = y1 - y0
+    const hl = Math.min(dh * 0.35, 20)
+    for (let i = 0; i < n; i++) {
+      const x0 = -W / 2 + i * dw
+      box(c, x0 + dw / 2, y0, zPanel + pT / 2, Math.max(MIN_SIZE, dw - 1.2), dh, pT, s.light)
+      const hx = n === 2 ? (i === 0 ? -3 : 3) : W / 2 - Math.min(dw * 0.15, 4)
+      barHandle(c, s, hx, Math.max(y0, y1 - 4 - hl), zPanel, gap, hl, true)
+    }
+  }
   // Recessed stainless bowl: 4 thin inner walls, darker bottom plate, drain disc, and rim.
   const wallT = 1
   span(c, hx0, hx1, bowlBot, H, hz0, hz0 + wallT, s.metal)
