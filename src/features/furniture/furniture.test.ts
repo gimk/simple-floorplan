@@ -63,9 +63,9 @@ describe('presets and swatches', () => {
     expect(FURNITURE_COLORS.map((c) => c.label)).toContain('Terracotta')
   })
 
-  it('110 furniture presets: unique ids, valid shapes and usable sizes', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(110)
-    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(110)
+  it('113 furniture presets: unique ids, valid shapes and usable sizes', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(113)
+    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(113)
     const colors = new Set(FURNITURE_COLORS.map((c) => c.color))
     for (const p of FURNITURE_PRESETS) {
       expect(p.name.length).toBeGreaterThan(0)
@@ -124,6 +124,7 @@ describe('presets and swatches', () => {
       'boiler', 'wall-light',
       'garden-chair', 'outdoor-sofa', 'sun-lounger',
       'treadmill', 'exercise-bike',
+      'wall-mirror', 'round-mirror', 'floor-mirror',
       'man-idle', 'man-walk', 'man-sit', 'woman-idle', 'woman-walk', 'woman-sit', 'child-idle', 'child-walk', 'child-sit',
     ])
     const plain = [

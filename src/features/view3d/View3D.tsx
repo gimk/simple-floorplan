@@ -11,6 +11,7 @@ import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { DEFAULT_WALL_OUTER_COLOR, buildScene, clipSpanToHeight, computeWallTargetHeights, wallPieceFootprint, wallSideOffsets } from './buildScene'
 import type { FloorMeshData, Pt, SceneData, WallPieceData, WallSegmentData } from './buildScene'
+import { MIRROR_COLOR } from './furnitureSolids'
 import type { FurniturePartData } from './furnitureSolids'
 import { PRESET_FOV, computePresetPose } from './cameraPresets'
 import type { CameraSnapshot, View3DHandle } from './cameraPresets'
@@ -309,7 +310,47 @@ function furniturePartPolygonOffset(rank: number): THREE.MeshStandardMaterialPar
 }
 
 /**
- * Material options for a solid or glowing furniture part (translucent glass uses `glassMat`).
+ * Painted mirror glass: a diagonal silver-blue gradient with 2 thin, soft white streaks that suggest a
+ * reflection. Real reflections are too heavy, so every mirror part shares this one texture.
+ * Null without a canvas (the unit tests run in Node): such a part falls back to a plain MIRROR_COLOR.
+ */
+function mirrorGlassTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null
+  const size = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const g = canvas.getContext('2d')
+  if (!g) return null
+  const base = g.createLinearGradient(0, 0, size, size)
+  base.addColorStop(0, '#eef3f6')
+  base.addColorStop(0.55, '#b7c6cf')
+  base.addColorStop(1, '#8fa3ae')
+  g.fillStyle = base
+  g.fillRect(0, 0, size, size)
+  // 2 thin, soft, semi-transparent white streaks, parallel to the diagonal, to suggest a reflection.
+  for (const [x0, w, a] of [[0.12, 0.07, 0.34], [0.28, 0.035, 0.22]] as [number, number, number][]) {
+    const band = g.createLinearGradient(x0 * size, 0, (x0 + w) * size, 0)
+    band.addColorStop(0, 'rgba(255, 255, 255, 0)')
+    band.addColorStop(0.5, `rgba(255, 255, 255, ${a})`)
+    band.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    g.fillStyle = band
+    g.beginPath()
+    g.moveTo(x0 * size, 0)
+    g.lineTo((x0 + w) * size, 0)
+    g.lineTo((x0 + w) * size + size * 0.25, size)
+    g.lineTo(x0 * size + size * 0.25, size)
+    g.closePath()
+    g.fill()
+  }
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/**
+ * Material options for a solid or glowing furniture part (translucent glass uses `glassMat`, a mirror part
+ * uses the shared mirror material of its depth rank).
  * `index` is the part position in the part list: coplanar faces of overlapping parts are pushed apart so that
  * a later part is drawn in front of an earlier one.
  */
@@ -430,6 +471,8 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   const lampLumens = data.lamps.reduce((t, l) => t + l.lumens, 0)
 
   const materials = new Map<string, THREE.Material>()
+  /** Textures owned by those materials (a material does not dispose its map). */
+  const mirrorTexs: THREE.Texture[] = []
   const mat = (key: string, make: () => THREE.Material) => {
     let m = materials.get(key)
     if (!m) { m = make(); materials.set(key, m) }
@@ -443,6 +486,25 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   const glassMat = mat('glass', () => new THREE.MeshStandardMaterial({
     color: GLASS, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0, depthWrite: false,
   }))
+  // Mirror glass: one shared gradient texture (created once, disposed with the scene) and one material
+  // per depth rank, so a mirror face in front of its frame keeps the polygon offset of the part.
+  const mirrorMat = mat('mirror', () => {
+    const tex = mirrorGlassTexture() // one texture for every mirror of the scene
+    if (tex) mirrorTexs.push(tex)
+    // No canvas (Node): a plain silver-blue part, so a scene build never throws.
+    return tex
+      ? new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.15, metalness: 0.1 })
+      : new THREE.MeshStandardMaterial({ color: MIRROR_COLOR, roughness: 0.15, metalness: 0.1 })
+  })
+  const mirrorMatFor = (rank: number): THREE.Material => rank === 0
+    ? mirrorMat
+    : mat(`mirror|${rank}`, () => {
+      const m = mirrorMat.clone() // the texture stays shared
+      m.polygonOffset = true
+      m.polygonOffsetFactor = -rank * 0.1
+      m.polygonOffsetUnits = -rank * 2
+      return m
+    })
   // Vermilion marks the selection, matte: no emissive, no glow, no outline halo.
   const selWallMat = mat('sel-wall', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.95, metalness: 0 }))
   const selFurnMat = mat('sel-furn', () => new THREE.MeshStandardMaterial({ color: SIGNAL, roughness: 0.7, metalness: 0 }))
@@ -688,14 +750,18 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
       const g = geo(partGeometry(p))
       const partMat = p.translucent
         ? glassMat
-        : std(p.color, furniturePartMaterialOptions(p, i))
+        : p.mirror
+          ? mirrorMatFor(furniturePartRank(i))
+          : std(p.color, furniturePartMaterialOptions(p, i))
       const mesh = new THREE.Mesh(g, partMat)
       mesh.position.set(p.cx, p.cy, p.cz)
       mesh.castShadow = !p.translucent && !p.emissive
       mesh.receiveShadow = !p.emissive
       if (!lampItems.has(f.id)) mesh.layers.enable(LAYER_FURNITURE)
       group.add(mesh)
-      if (!p.translucent) painted.push({ mesh, mat: partMat, rank: furniturePartRank(i) })
+      // Glass and mirror parts stay out of `painted`: the selection repaint never replaces their material,
+      // so a mirror never takes the vermilion of a selected item (and never the item colour either).
+      if (!p.translucent && !p.mirror) painted.push({ mesh, mat: partMat, rank: furniturePartRank(i) })
       // Blueprint look: an edge outline on every part.
       const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g, 30)), edgeMat)
       lines.position.copy(mesh.position)
@@ -713,6 +779,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
       for (const m of materials.values()) m.dispose()
+      for (const t of mirrorTexs) t.dispose()
       disposeAll()
     },
   }

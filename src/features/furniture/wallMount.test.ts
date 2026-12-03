@@ -55,6 +55,12 @@ describe('isWallMounted', () => {
     expect(isWallMounted(makeItem({ model: 'sofa' }))).toBe(false)
     expect(isWallMounted(makeItem({ name: 'Bed' }))).toBe(false)
   })
+
+  it('hangs the wall and round mirrors on the wall, and keeps the floor mirror on the floor', () => {
+    expect(isWallMounted(makeItem({ name: 'Wall Mirror', model: 'wallMirror' }))).toBe(true)
+    expect(isWallMounted(makeItem({ name: 'Round Mirror', model: 'roundMirror' }))).toBe(true)
+    expect(isWallMounted(makeItem({ name: 'Floor Mirror', model: 'floorMirror' }))).toBe(false)
+  })
 })
 
 describe('snapToWall', () => {

@@ -34,6 +34,8 @@ export type FurniturePartData = {
   color: string
   /** Glass: drawn see-through. */
   translucent?: boolean
+  /** Mirror glass: drawn with a fixed silver gradient, no reflection. */
+  mirror?: boolean
   /** Light source (bulb, shade, diffuser): drawn glowing in its colour. */
   emissive?: boolean
 }
@@ -45,6 +47,8 @@ export type FurnitureArchetype = FurnitureModel
 const RUG_MAX_HEIGHT = 2
 const RUG_LIFT = 0.5
 export const GLASS_COLOR = '#9fd3ff'
+/** Colour of a mirror part: silver-blue, drawn with a fixed gradient (no real reflection). */
+export const MIRROR_COLOR = '#c9d6de'
 /** Colour of a glowing part (bulb, lamp shade, diffuser). */
 export const LIGHT_COLOR = '#fff1cc'
 /** Thickness of a front panel (door, drawer), cm. */
@@ -155,6 +159,10 @@ export function furnitureArchetype(
   if (has('desk')) return 'desk'
   if (has('table')) return f.shape === 'circle' ? 'roundTable' : 'table'
   if (has('mirror wardrobe')) return 'mirrorWardrobe'
+  if (has('round mirror')) return 'roundMirror'
+  if (has('floor mirror', 'standing mirror', 'cheval mirror')) return 'floorMirror'
+  // After the mirror wardrobe rule, so "Mirror Wardrobe" never lands here.
+  if (has('wall mirror', 'mirror')) return 'wallMirror'
   if (has('wardrobe', 'shoe cabinet')) return 'tallStorage'
   if (has('wall shelf', 'wall shelves', 'floating shelf')) return 'wallShelf'
   if (has('bookshelf', 'bookcase')) return 'bookshelf'
@@ -219,6 +227,8 @@ export type Ctx = {
 }
 export type Extra = {
   radii?: Radii; rotationX?: number; rotationY?: number; translucent?: boolean; emissive?: boolean
+  /** Mirror glass: drawn with a fixed silver gradient in 2D and in 3D. */
+  mirror?: boolean
   /** How far this part may rise above the item height (a tap above a worktop). The item height stays the worktop height. */
   overTop?: number
 }
@@ -274,6 +284,7 @@ function add(c: Ctx, kind: FurniturePartKind, cx: number, y0: number, cz: number
   if (extra.rotationX) part.rotationX = extra.rotationX
   if (yaw) part.rotationY = yaw
   if (extra.translucent) part.translucent = true
+  if (extra.mirror) part.mirror = true
   if (extra.emissive) part.emissive = true
   c.parts.push(part)
 }
@@ -286,8 +297,8 @@ export const rbox = (c: Ctx, cx: number, y0: number, cz: number, sx: number, sy:
   add(c, 'roundedBox', cx, y0, cz, sx, sy, sz, color, { ...extra, radii })
 
 /** Box between two x, y, z ranges (unflipped item-local). */
-export const span = (c: Ctx, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) =>
-  box(c, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, color)
+export const span = (c: Ctx, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string, extra?: Extra) =>
+  box(c, (x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, color, extra)
 
 /** A short block foot at each item-local (x, z) position, from the floor up to `h`. */
 function feet(c: Ctx, s: Shades, spots: [number, number][], h: number, t: number) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveShades, partFootprint, shade, type Ctx } from '../furnitureSolids'
+import { MIRROR_COLOR, deriveShades, partFootprint, shade, type Ctx } from '../furnitureSolids'
 import { ROOMS_BUILDERS } from './rooms'
 
 /** Typical size W x D x H in cm for each model (from the task table). */
@@ -8,6 +8,9 @@ const SIZES: Record<keyof typeof ROOMS_BUILDERS, [number, number, number]> = {
   dressingTable: [100, 45, 140],
   changingTable: [80, 50, 95],
   mirrorWardrobe: [100, 60, 210],
+  wallMirror: [60, 3, 90],
+  roundMirror: [60, 3, 60],
+  floorMirror: [60, 40, 170],
   bidet: [38, 55, 40],
   towelRail: [50, 10, 80],
   vanityUnit: [80, 46, 85],
@@ -214,9 +217,9 @@ describe('rooms builders', () => {
   it('dressingTable: 2 drawers with knobs and a framed mirror above the top', () => {
     const c = build('dressingTable', SIZES.dressingTable)
     const H = SIZES.dressingTable[2]
-    const mirror = shade(deriveShades('#4b5563').metal, 1.12)
-    const panel = c.parts.find((p) => p.color === mirror)!
+    const panel = c.parts.find((p) => p.mirror === true)!
     expect(panel).toBeDefined()
+    expect(panel.color).toBe(MIRROR_COLOR)
     expect(panel.cz).toBeGreaterThan(0) // the mirror stands at the back (+z)
     expect(panel.cy + panel.sy / 2).toBeLessThanOrEqual(H)
     // 4 frame bars round the panel, all above the table top.
@@ -226,14 +229,69 @@ describe('rooms builders', () => {
 
   it('mirrorWardrobe: 2 doors, 2 mirror faces and 2 pulls near the middle', () => {
     const c = build('mirrorWardrobe', SIZES.mirrorWardrobe)
-    const mirror = shade(deriveShades('#4b5563').metal, 1.12)
-    const faces = c.parts.filter((p) => p.color === mirror)
+    const faces = c.parts.filter((p) => p.mirror === true)
+    for (const p of faces) expect(p.color).toBe(MIRROR_COLOR)
     expect(faces).toHaveLength(2)
     for (const p of faces) expect(Math.abs(p.cx)).toBeGreaterThan(SIZES.mirrorWardrobe[0] * 0.2)
     const metal = deriveShades('#4b5563').metal
     const pulls = c.parts.filter((p) => p.color === metal && p.sy > SIZES.mirrorWardrobe[2] * 0.1)
     expect(pulls).toHaveLength(2)
     for (const p of pulls) expect(Math.abs(p.cx)).toBeLessThan(SIZES.mirrorWardrobe[0] * 0.2)
+  })
+
+  it('wallMirror: a back board on the wall, 4 frame bars and a mirror panel behind the bar faces', () => {
+    const c = build('wallMirror', SIZES.wallMirror) // 60 x 3 x 90
+    const [W, D, H] = SIZES.wallMirror
+    const glass = c.parts.filter((p) => p.mirror === true)
+    expect(glass).toHaveLength(1)
+    expect(glass[0].color).toBe(MIRROR_COLOR)
+    // The back board covers the full width and height, at the back (+z).
+    const board = c.parts.find((p) => p.cz > 0 && Math.abs(p.cy - H / 2) < 0.01)!
+    expect(board.sx).toBeCloseTo(W, 5)
+    expect(board.sy).toBeCloseTo(H, 5)
+    expect(board.mirror).toBeUndefined()
+    expect(board.cz + board.sz / 2).toBeCloseTo(D / 2, 5) // flush with the back edge (the wall)
+    // The 4 frame bars stand in front of the back board (-z) and the glass is behind their front face.
+    const bars = c.parts.filter((p) => p.color === deriveShades('#4b5563').base)
+    expect(bars).toHaveLength(4)
+    for (const b of bars) expect(b.cz).toBeLessThan(board.cz)
+    expect(glass[0].cz - glass[0].sz / 2).toBeGreaterThan(Math.min(...bars.map((b) => b.cz - b.sz / 2)))
+    expect(c.parts).toHaveLength(6)
+  })
+
+  it('roundMirror: 3 discs lying on z, the glass in front of the frame and the same centre height', () => {
+    const c = build('roundMirror', SIZES.roundMirror) // 60 x 3 x 60
+    const [W, , H] = SIZES.roundMirror
+    const discs = c.parts.filter((p) => Math.abs((p.rotationX ?? 0) - Math.PI / 2) < 1e-9)
+    expect(discs).toHaveLength(3)
+    const glass = discs.find((p) => p.mirror === true)!
+    expect(glass.color).toBe(MIRROR_COLOR)
+    // The frame disc is the full diameter of the short side; the glass is smaller and in front (-z).
+    const frame = discs.filter((p) => p !== glass && p.color !== deriveShades('#4b5563').dark)[0]
+    expect(frame.sx).toBeCloseTo(Math.min(W, H), 5)
+    expect(glass.sx).toBeLessThan(frame.sx)
+    expect(glass.cz).toBeLessThan(frame.cz)
+    // All 3 are centred at half the item height (the disc faces -z and +z).
+    for (const d of discs) expect(d.cy).toBeCloseTo(H / 2, 5)
+  })
+
+  it('floorMirror: 2 feet on the floor, 2 posts to H and a framed mirror face at the front', () => {
+    const c = build('floorMirror', SIZES.floorMirror) // 60 x 40 x 170
+    const [, D, H] = SIZES.floorMirror
+    const glass = c.parts.filter((p) => p.mirror === true)
+    expect(glass).toHaveLength(1)
+    expect(glass[0].color).toBe(MIRROR_COLOR)
+    // The glass face looks at the front (-z), centred on z = 0.
+    expect(glass[0].cz).toBeLessThan(0)
+    // 2 feet along z on the floor, and 2 posts that reach the item height.
+    const dark = deriveShades('#4b5563').dark
+    const feet = c.parts.filter((p) => p.color === dark && p.cz - p.sy / 2 < 0.01 && p.sz > p.sx)
+    expect(feet).toHaveLength(2)
+    for (const f of feet) expect(f.sz).toBeLessThanOrEqual(D + 1e-6)
+    const posts = c.parts.filter((p) => p.color === deriveShades('#4b5563').base && p.cy + p.sy / 2 > H - 1)
+    expect(posts.length).toBeGreaterThanOrEqual(2)
+    // The glass starts well above the floor, like a framed cheval mirror.
+    expect(glass[0].cy - glass[0].sy / 2).toBeGreaterThan(4)
   })
 
   it('vanityUnit: a worktop round a hole, an inset bowl and a tap below the item height', () => {

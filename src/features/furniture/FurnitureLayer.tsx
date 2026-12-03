@@ -52,7 +52,7 @@ import {
   CANVAS_FURNITURE_DETAIL, CANVAS_FURNITURE_FILL, CANVAS_FURNITURE_STROKE, CANVAS_GUIDE, CANVAS_HALO,
   CANVAS_HANDLE_FILL, CANVAS_LABEL, CANVAS_LABEL_2, CANVAS_SELECT, CANVAS_SNAP, CANVAS_TAPE_BG, CANVAS_TAPE_FG,
 } from '../../shell/canvasTokens'
-import { cachedPlanSymbolParts } from './planSymbol'
+import { MIRROR_GRADIENT_ID, cachedPlanSymbolParts, mirrorGradientSvg } from './planSymbol'
 import type { PlanPart } from './planSymbol'
 
 const ORANGE = CANVAS_SELECT
@@ -66,10 +66,20 @@ const FURNITURE_OPACITY = 0.78
 /** The plan symbol shows only when the smaller side of the item is at least this size on screen. */
 const SYMBOL_MIN_PX = 16
 
+/**
+ * The one mirror gradient of the plan: a fixed silver-blue diagonal. Declared in the layer's own SVG
+ * output, so every renderer of the layer (desktop, phone viewer) gets it. The markup comes from
+ * planSymbol.ts, the same string the SVG export writes (like the floor patterns of RoomsLayer).
+ */
+function MirrorGradientDefs() {
+  return <defs dangerouslySetInnerHTML={{ __html: mirrorGradientSvg() }} />
+}
+
 /** One part of a plan symbol: opaque fill (it covers the lower parts) and a thin light outline. */
 function PlanPartShape({ part }: { part: PlanPart }) {
   const style = {
-    fill: part.color,
+    // A mirror part has no real reflection: the fixed gradient stands in for it.
+    fill: part.mirror ? `url(#${MIRROR_GRADIENT_ID})` : part.color,
     fillOpacity: part.translucent ? 0.25 : 1,
     stroke: CANVAS_FURNITURE_STROKE,
     strokeOpacity: 0.5,
@@ -748,6 +758,7 @@ function FurnitureLayerImpl({ artboard }: { artboard: Artboard }) {
       opacity={design ? 1 : 0.32}
       pointerEvents={design ? undefined : 'none'}
     >
+      <MirrorGradientDefs />
       {artboard.furniture.map((item) => (
         <g key={item.id} data-furniture-id={item.id} data-entity="furniture" data-id={item.id} aria-label={`${item.name} (${Math.round(item.widthCm)}×${Math.round(item.depthCm)} cm)`}>
           <g

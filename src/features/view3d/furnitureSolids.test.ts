@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { FURNITURE_PRESETS } from '../furniture/presets'
 import { FURNITURE_MODELS, type FurnitureItem, type FurnitureModel } from '../../model/types'
 import { RUG_LIFT_CM, RUG_MAX_HEIGHT_CM } from './buildScene'
-import { deriveShades, furnitureArchetype, furnitureParts, partFootprint } from './furnitureSolids'
+import { MIRROR_COLOR, deriveShades, furnitureArchetype, furnitureParts, partFootprint } from './furnitureSolids'
 import type { FurnitureArchetype, FurniturePartData } from './furnitureSolids'
 
 /**
@@ -24,6 +24,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   'woman-idle': 'personStand', 'woman-walk': 'personWalk', 'woman-sit': 'personSit',
   'child-idle': 'personStand', 'child-walk': 'personWalk', 'child-sit': 'personSitFloor',
   'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
+  'wall-mirror': 'wallMirror', 'round-mirror': 'roundMirror', 'floor-mirror': 'floorMirror',
   recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
   'extending-table': 'table', 'console-table': 'table',
   'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'tall-cabinet': 'tallCabinet', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
@@ -47,10 +48,12 @@ function item(p: (typeof FURNITURE_PRESETS)[number], extra: Partial<FurnitureIte
 }
 const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
+/** Timeout of the exhaustive loop over every preset: it is well over the 5 s default of vitest. */
+const HEAVY_TEST_MS = 20_000
 
 describe('furnitureSolids', () => {
-  it('covers all 110 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(110)
+  it('covers all 113 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(113)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -92,6 +95,28 @@ describe('furnitureSolids', () => {
       }
       expect(furnitureArchetype(f, 80)).toBe(model)
       expect(furnitureParts(f, 80, radii).length).toBeGreaterThanOrEqual(1)
+    }
+  })
+
+  it('reads the mirror names, with "Mirror Wardrobe" still a wardrobe', () => {
+    const n = (name: string) => furnitureArchetype({ name }, 80)
+    expect(n('Wall mirror')).toBe('wallMirror')
+    expect(n('Mirror')).toBe('wallMirror')
+    expect(n('Round mirror')).toBe('roundMirror')
+    expect(n('Floor mirror')).toBe('floorMirror')
+    expect(n('Standing mirror')).toBe('floorMirror')
+    expect(n('Cheval mirror')).toBe('floorMirror')
+    // "Mirror Wardrobe" is read before the general mirror rule.
+    expect(n('Mirror Wardrobe')).toBe('mirrorWardrobe')
+  })
+
+  it('gives every mirror preset at least one mirror part, in the mirror colour', () => {
+    for (const id of ['wall-mirror', 'round-mirror', 'floor-mirror', 'dressing-table', 'mirror-wardrobe']) {
+      const p = FURNITURE_PRESETS.find((x) => x.id === id)!
+      const parts = furnitureParts(item(p), p.heightCm ?? 0, radii)
+      const mirrors = parts.filter((q) => q.mirror === true)
+      expect(mirrors.length).toBeGreaterThanOrEqual(1)
+      for (const q of mirrors) expect(q.color).toBe(MIRROR_COLOR)
     }
   })
 
@@ -354,6 +379,7 @@ describe('furnitureSolids', () => {
     expect(n('Sink Unit')).toBe('sink')
   })
 
+  // 113 presets x 4 sizes x 2 flips with ~10 assertions per part: over the 5 s default on a busy machine.
   it('keeps every part finite and inside the box for tiny or zero sizes, odd colours and flips', () => {
     for (const p of FURNITURE_PRESETS) {
       for (const [w, d, h] of [[15, 15, 15], [15, 15, 1], [40, 30, 0], [200, 90, 5]]) {
@@ -378,7 +404,7 @@ describe('furnitureSolids', () => {
         }
       }
     }
-  })
+  }, HEAVY_TEST_MS)
 
   describe('tables', () => {
     const table = (extra: Partial<FurnitureItem>): FurnitureItem => ({

@@ -22,6 +22,22 @@ export type PlanPart = {
   color: string
   /** Glass (shower screen): drawn faint. */
   translucent?: boolean
+  /** Mirror glass: drawn with a fixed silver gradient, no reflection. */
+  mirror?: boolean
+}
+
+/** Id of the mirror gradient in every SVG drawing of a plan symbol (canvas, phone view, export). */
+export const MIRROR_GRADIENT_ID = 'sfp-mirror-gradient'
+/** Stops of that gradient: top-left to bottom-right, a fixed silver-blue, no reflection. */
+export const MIRROR_GRADIENT_STOPS: readonly (readonly [number, string])[] = [
+  [0, '#eef3f6'],
+  [0.55, '#b7c6cf'],
+  [1, '#8fa3ae'],
+]
+/** The mirror gradient as SVG markup, for a <defs> (the export renders strings, not JSX). */
+export function mirrorGradientSvg(indent = '      '): string {
+  const stops = MIRROR_GRADIENT_STOPS.map(([o, c]) => `<stop offset="${o}" stop-color="${c}" />`).join('')
+  return `${indent}<linearGradient id="${MIRROR_GRADIENT_ID}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient>`
 }
 
 /** Parts smaller than this on both axes are dropped (no visible detail). */
@@ -93,6 +109,7 @@ export function planSymbolParts(item: FurnitureItem, opts: { mirror?: boolean } 
       }
       if (p.kind === 'roundedBox' && p.cornerRadiiCm) part.radii = p.cornerRadiiCm
       if (p.translucent) part.translucent = true
+      if (p.mirror) part.mirror = true
       // three.js rotateY(a) turns +x towards -z; in the plan (z down the screen) that is rotate(-a).
       if (p.rotationY) part.rotationDeg = (-p.rotationY * 180) / Math.PI
       return { part, top }

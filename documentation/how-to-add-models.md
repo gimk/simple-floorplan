@@ -159,7 +159,9 @@ The `plant` preset does this (line 191): `{ id: 'plant', name: 'Plant', shape: '
 - a part turned on X (the washing machine door) shows its length along y from above;
 - parts smaller than `MIN_PART_CM` (1 cm) on both axes are dropped;
 - parts are sorted lowest top first, so higher parts cover lower ones;
-- a `translucent` part is drawn faint (`fillOpacity` 0.25 in `FurnitureLayer.tsx`, line 70).
+- a `translucent` part is drawn faint (`fillOpacity` 0.25 in `FurnitureLayer.tsx`, line 70);
+- a `mirror` part is filled with the one fixed gradient `url(#sfp-mirror-gradient)`, declared in the
+  layer's own `<defs>` and again in the SVG export (`mirrorGradientSvg()` in `planSymbol.ts`).
 
 `rotationY` becomes `part.rotationDeg = -rotationY` in degrees, because three.js `rotateY` turns +x towards -z.
 
@@ -225,6 +227,7 @@ Extra fields (`Extra`, line 218):
 | `rotationX` | Turn on X, in radians (a lying cylinder). Mixes `sy` and `sz` |
 | `rotationY` | Turn on the vertical axis, in radians. A single flip reverses it |
 | `translucent` | Glass: see-through in 2D and 3D |
+| `mirror` | Mirror glass: a fixed silver-blue gradient in 2D and in 3D, no reflection |
 | `emissive` | A light source: glows in its own colour |
 | `overTop` | How far the part may rise above `H` (a tap, a burner) |
 
@@ -246,6 +249,9 @@ Every body colour must come from `s`, so the colour row of the Inspect card repa
 Two fixed colours exist:
 
 - `GLASS_COLOR` (`#9fd3ff`, line 47) for glass parts: drawn faint in 2D, and with the fixed glass material in 3D;
+- `MIRROR_COLOR` (`#c9d6de`, line 51) for mirror parts, with `{ mirror: true }`: a fixed silver-blue gradient in
+  2D, and the shared mirror material (gradient texture, roughness 0.15) in 3D. A mirror part stays out of the
+  selection repaint, like glass;
 - `LIGHT_COLOR` (`#fff1cc`, line 49) for glowing parts.
 
 `View3D.tsx` turns each part into a mesh (line 526):

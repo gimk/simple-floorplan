@@ -122,6 +122,9 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'exerciseBike', label: 'Exercise bike', category: 'Fitness' },
   { value: 'treadmill', label: 'Treadmill', category: 'Fitness' },
   // Decoration
+  { value: 'floorMirror', label: 'Floor mirror (cheval)', category: 'Decoration' },
+  { value: 'roundMirror', label: 'Round mirror', category: 'Decoration' },
+  { value: 'wallMirror', label: 'Wall mirror', category: 'Decoration' },
   { value: 'personSit', label: 'Person sitting (chair)', category: 'Decoration' },
   { value: 'personSitFloor', label: 'Person sitting (floor)', category: 'Decoration' },
   { value: 'personStand', label: 'Person standing', category: 'Decoration' },

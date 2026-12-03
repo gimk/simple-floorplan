@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FurnitureItem } from '../../model/types'
+import { MIRROR_COLOR } from '../view3d/furnitureSolids'
 import { cachedPlanSymbolParts, planSymbolParts } from './planSymbol'
 
 const item = (p: Partial<FurnitureItem> = {}): FurnitureItem => ({
@@ -44,6 +45,19 @@ describe('planSymbolParts', () => {
       const parts = planSymbolParts(item({ name: 'Person', model, widthCm: 50, depthCm: 60, heightCm: 170 }))
       expect(parts.length).toBeGreaterThanOrEqual(2)
     }
+  })
+
+  it('keeps the mirror flag of a mirror part, so the layer can fill it with the gradient', () => {
+    const wall = planSymbolParts(item({ name: 'Wall Mirror', presetId: 'wall-mirror', widthCm: 60, depthCm: 3, heightCm: 90 }))
+    expect(wall.some((p) => p.mirror === true)).toBe(true)
+    for (const p of wall.filter((q) => q.mirror)) expect(p.color).toBe(MIRROR_COLOR)
+    // The 3 mirror presets and the 2 older mirror faces all keep it.
+    for (const presetId of ['round-mirror', 'floor-mirror', 'mirror-wardrobe']) {
+      const parts = planSymbolParts(item({ name: 'Mirror', presetId, widthCm: 60, depthCm: 40, heightCm: 120 }))
+      expect(parts.some((p) => p.mirror === true)).toBe(true)
+    }
+    // No mirror flag on a plain model.
+    expect(planSymbolParts(item()).some((p) => p.mirror === true)).toBe(false)
   })
 
   it('a washing machine shows its round door on top; a dishwasher does not', () => {

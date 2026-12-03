@@ -283,3 +283,36 @@ describe('FurnitureLayer corner radius handles', () => {
     toolRef.current = 'select'
   })
 })
+
+describe('FurnitureLayer mirror gradient', () => {
+  it('declares the mirror gradient once and fills a mirror part with it', () => {
+    selectionRef.current = { kind: 'none' }
+    const mirrorBoard: Artboard = {
+      ...board(),
+      furniture: [
+        // 60 x 40: the plan symbol shows from 16 px on the smaller side (zoom 1 in this test).
+        { id: 'f1', name: 'Floor Mirror', model: 'floorMirror', shape: 'rect', xCm: 100, yCm: 100, widthCm: 60, depthCm: 40, rotationDeg: 0, color: '#4b5563', heightCm: 170 },
+      ],
+    }
+    const html = renderToStaticMarkup(<FurnitureLayer artboard={mirrorBoard} />)
+    // The gradient is part of the layer's own output, so every renderer of the layer gets it.
+    expect(html.split('<linearGradient').length - 1).toBe(1)
+    expect(html).toContain('id="sfp-mirror-gradient"')
+    expect(html).toContain('stop-color="#eef3f6"')
+    expect(html).toContain('stop-color="#b7c6cf"')
+    expect(html).toContain('stop-color="#8fa3ae"')
+    // The mirror part is filled with it (opaque), no part keeps the plain silver hex.
+    expect(html).toContain('fill="url(#sfp-mirror-gradient)"')
+    expect(html).not.toContain('fill="#c9d6de"')
+    // No dark-mode class, no shadow and no rounded corner sneaks into the UI sources.
+    expect(html).not.toContain('filter=')
+    expect(html).not.toContain('dark:')
+  })
+
+  it('declares no second gradient for an item without a mirror part', () => {
+    selectionRef.current = { kind: 'none' }
+    const html = renderToStaticMarkup(<FurnitureLayer artboard={board()} />)
+    expect(html).toContain('id="sfp-mirror-gradient"')
+    expect(html).not.toContain('fill="url(#sfp-mirror-gradient)"')
+  })
+})

@@ -9,7 +9,7 @@ import { DEFAULT_PATTERN_FILL, isPatterned, patternId, patternSvg } from '../roo
 import { ARTBOARD_PAD_CM, artboardFrame, roomAreaM2 } from '../artboards/frame'
 import { compassGeometry, floorLabel, northDegOf } from '../artboards/compass'
 import { directionArrowGeometry, furnitureCornerRadiiCm, roundedRectPath } from '../furniture/geometry'
-import { planSymbolParts } from '../furniture/planSymbol'
+import { MIRROR_GRADIENT_ID, mirrorGradientSvg, planSymbolParts } from '../furniture/planSymbol'
 import {
   FENCE_COLOR, FENCE_THICKNESS_CM, WALL_COLOR, edgeOutwardNormal, isFenceWall,
   jambSegment, openingSymbolShift, openingWall, roomDoorThresholds, wallMaskModel, wallStrokeMaskModel, wallThicknessOf,
@@ -431,7 +431,9 @@ function furnitureSvg(f: FurnitureItem, ctx: Ctx): string[] {
   if (parts.length > 0) {
     out.push(`      <g opacity="0.78">`)
     for (const p of parts) {
-      const style = `fill="${esc(p.color)}" fill-opacity="${p.translucent ? 0.25 : 1}" stroke="${CANVAS_FURNITURE_STROKE}" stroke-opacity="0.5" stroke-width="${num(ctx.u(1))}"`
+      // A mirror part has no real reflection: the fixed gradient stands in for it.
+      const fill = p.mirror ? `url(#${MIRROR_GRADIENT_ID})` : esc(p.color)
+      const style = `fill="${fill}" fill-opacity="${p.translucent ? 0.25 : 1}" stroke="${CANVAS_FURNITURE_STROKE}" stroke-opacity="0.5" stroke-width="${num(ctx.u(1))}"`
       if (p.kind === 'ellipse') out.push(`        <ellipse cx="${num(p.x)}" cy="${num(p.y)}" rx="${num(p.w / 2)}" ry="${num(p.h / 2)}" ${style} />`)
       else {
         const t = `translate(${num(p.x)} ${num(p.y)})${p.rotationDeg ? ` rotate(${num(p.rotationDeg)})` : ''}`
@@ -643,8 +645,10 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
     ...headerSvg(artboard, sheetX, sheetW, sheetY, opts.projectTitle, ctx.u),
   )
   body.push(...wallLayerSvg(artboard, ctx))
-  // Declared here so both masks come before the shapes that reference them.
+  // Declared here so both masks come before the shapes that reference them, and the one mirror
+  // gradient of the plan before the furniture that fills with it.
   body.push(...strokeMaskSvg(artboard, ctx))
+  body.push('    <defs>', mirrorGradientSvg('      '), '    </defs>')
   const doorThresholds = roomDoorThresholds(artboard.rooms, artboard.openings, ctx.wallThicknessCm)
   for (const room of artboard.rooms) body.push(...roomSvg(room, ctx, doorThresholds.get(room.id)))
   if (includeFurniture) for (const f of artboard.furniture) body.push(...furnitureSvg(f, ctx))

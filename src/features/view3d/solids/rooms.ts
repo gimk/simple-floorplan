@@ -1,6 +1,6 @@
 // Bedroom, bathroom and office 3D builders: bunk bed, dressing table, changing table, mirror wardrobe,
 // bidet, towel rail, vanity unit, corner bath, walk-in shower screen, L-desk, monitor and filing cabinet.
-import { box, cyl, rbox, span, clamp, shade, FR, GLASS_COLOR, LIGHT_COLOR, type Ctx, type Shades } from '../furnitureSolids'
+import { box, cyl, rbox, span, clamp, shade, FR, GLASS_COLOR, LIGHT_COLOR, MIN_SIZE, MIRROR_COLOR, type Ctx, type Shades } from '../furnitureSolids'
 
 /**
  * Bunk bed: 4 corner posts, two bunk frames with side rails, a bed base board and a mattress per
@@ -93,11 +93,10 @@ function dressingTable(c: Ctx, s: Shades) {
   if (mH > 4) {
     const mW = Math.min(W * 0.88, 90), fw = clamp(mW * 0.045, 2, 4.5), fd = clamp(D * 0.08, 2, 4)
     const mz = D / 2 - 1 - fd / 2, x0 = -mW / 2, x1 = mW / 2
-    const mirror = shade(s.metal, 1.12)
     for (const sx of [-1, 1]) span(c, sx === -1 ? x0 : x1 - fw, sx === -1 ? x0 + fw : x1, topY, H, mz - fd / 2, mz + fd / 2, s.dark)
     span(c, x0, x1, H - fw, H, mz - fd / 2, mz + fd / 2, s.dark)
     span(c, x0, x1, topY, topY + fw, mz - fd / 2, mz + fd / 2, s.dark)
-    span(c, x0 + fw, x1 - fw, topY + fw, H - fw, mz - fd / 2 - 0.4, mz + fd / 2, mirror)
+    span(c, x0 + fw, x1 - fw, topY + fw, H - fw, mz - fd / 2 - 0.4, mz + fd / 2, MIRROR_COLOR, { mirror: true })
     // 2 small feet that hold the mirror frame on the top.
     for (const sx of [-1, 1]) box(c, sx * mW * 0.35, topY, mz - fd, fw * 1.6, fw, fd * 1.2, s.dark)
   }
@@ -155,13 +154,12 @@ function mirrorWardrobe(c: Ctx, s: Shades) {
   box(c, 0, top, 0, W, H - top, D, s.base) // top slab
   const n = W >= 140 ? 3 : 2
   const dw = W / n, gap = clamp(W * 0.006, 0.3, 1.2)
-  const mirror = shade(s.metal, 1.12)
   const mIn = clamp(dw * 0.11, 1.5, 6) // width of the door frame around the mirror
   const barH = clamp(H * 0.16, 12, 45), bt = clamp(hp * 0.5, 0.5, 1.2)
   for (let i = 0; i < n; i++) {
     const x0 = -W / 2 + dw * i + gap, x1 = x0 + dw - 2 * gap, cx = (x0 + x1) / 2
     span(c, x0, x1, ph + gap, top - gap, fz, fz + FR, s.light) // door slab
-    span(c, x0 + mIn, x1 - mIn, ph + mIn, top - mIn, fz - 0.3, fz, mirror) // mirror face
+    span(c, x0 + mIn, x1 - mIn, ph + mIn, top - mIn, fz - 0.3, fz, MIRROR_COLOR, { mirror: true }) // mirror face
     // Upright pull at the edge nearest the middle of the front.
     const hx = cx < 0 ? x1 - mIn * 0.4 : x0 + mIn * 0.4
     const hy = ph + (top - ph) * 0.42
@@ -532,7 +530,73 @@ function toyChest(c: Ctx, s: Shades) {
   cyl(c, W * 0.08, lidTop, D * 0.08, b * 1.1, toyH * 0.7, b * 1.1, s.deep)
 }
 
+/**
+ * Wall mirror: a thin back board over the full width and height at the back (+z), a frame of 4 bars at
+ * the front (-z) and a mirror panel inside the frame, a little behind the front face of the bars.
+ * Wall-mounted: the back edge sits on the wall, the elevation comes from the item.
+ */
+function wallMirror(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const t = Math.min(D * 0.4, clamp(Math.min(W, H) * 0.05, 0.6, 2)) // back board thickness
+  const fw = clamp(Math.min(W, H) * 0.05, 1.5, 4) // frame bar width
+  const fd = Math.min(2.5, Math.max(MIN_SIZE, D - t)) // frame bar depth
+  const zBack0 = D / 2 - t // front face of the back board: the bars start here
+  span(c, -W / 2, W / 2, 0, H, zBack0, D / 2, s.dark) // back board, full width and height
+  const z0 = zBack0 - fd, z1 = zBack0 // the frame bars stand in front of the back board
+  span(c, -W / 2, -W / 2 + fw, 0, H, z0, z1, s.base) // left bar
+  span(c, W / 2 - fw, W / 2, 0, H, z0, z1, s.base) // right bar
+  span(c, -W / 2 + fw, W / 2 - fw, H - fw, H, z0, z1, s.base) // top bar
+  span(c, -W / 2 + fw, W / 2 - fw, 0, fw, z0, z1, s.base) // bottom bar
+  // Mirror glass inside the frame, in front of the back board and a little behind the bar faces.
+  const gt = Math.min(0.5, fd) // glass thickness
+  span(c, -W / 2 + fw, W / 2 - fw, fw, H - fw, z0 + 0.2, z0 + 0.2 + gt, MIRROR_COLOR, { mirror: true })
+}
+
+/**
+ * Round mirror: a hanging disc on the wall. A back plate, the frame disc and the mirror disc are
+ * cylinders lying on X (their axis runs along z), centred at half the item height.
+ */
+function roundMirror(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const dia = Math.min(W, H) // diameter of the frame disc
+  const fw = clamp(dia * 0.05, 1.5, 4) // frame width round the glass
+  const glass = Math.max(2, dia - 2 * fw) // diameter of the glass and of the back plate
+  const y0 = Math.max(0, H / 2 - dia / 2) // the frame disc is centred at half the item height
+  const y0Glass = Math.max(0, H / 2 - glass / 2)
+  const t = (k: number) => Math.max(MIN_SIZE, D * k)
+  // Frame disc, then the mirror glass in front of it (-z), then a thin back plate at +z.
+  cyl(c, 0, y0, D * 0.05, dia, t(0.4), dia, s.base, { rotationX: Math.PI / 2 })
+  cyl(c, 0, y0Glass, -D * 0.3, glass, t(0.3), glass, MIRROR_COLOR, { rotationX: Math.PI / 2, mirror: true })
+  cyl(c, 0, y0Glass, D * 0.35, glass, t(0.2), glass, s.dark, { rotationX: Math.PI / 2 })
+}
+
+/**
+ * Floor mirror (cheval): 2 feet along z near the sides, 2 upright posts, a back board between them and
+ * a framed mirror face at the front (-z). Vertical, centred on z = 0.
+ */
+function floorMirror(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const post = clamp(W * 0.04, 2, 5) // post section
+  const px = W / 2 - post / 2
+  const footLen = Math.max(post, D - 2), footT = Math.max(1.5, post * 0.7)
+  const ft = clamp(D * 0.06, 1.2, 3) // foot thickness
+  const frameY0 = clamp(H * 0.05, 4, 12), frameY1 = Math.max(frameY0 + 10, H - clamp(H * 0.02, 2, 6))
+  const fw = clamp(Math.min(W, H) * 0.04, 2, 5) // frame bar width
+  const bt = Math.max(MIN_SIZE, Math.min(D * 0.15, 1.5)) // back board thickness
+  // 2 feet along z, then the 2 upright posts on them.
+  for (const sx of [-1, 1]) {
+    box(c, sx * (W / 2 - footT / 2 - 0.5), 0, 0, footT, ft, footLen, s.dark)
+    box(c, sx * px, 0, 0, post, H, post, s.base)
+  }
+  // Back board between the posts, then the frame: top and bottom bars, and the mirror face.
+  span(c, -px + post / 2, px - post / 2, frameY0, frameY1, -bt / 2, bt / 2, s.dark)
+  span(c, -px + post / 2, px - post / 2, frameY0, frameY0 + fw, -bt / 2 - 0.4, bt / 2, s.base)
+  span(c, -px + post / 2, px - post / 2, frameY1 - fw, frameY1, -bt / 2 - 0.4, bt / 2, s.base)
+  span(c, -px + post / 2, px - post / 2, frameY0 + fw, frameY1 - fw, -bt / 2 - 0.4, -bt / 2, MIRROR_COLOR,
+    { mirror: true })
+}
+
 export const ROOMS_BUILDERS = {
-  bunkBed, dressingTable, changingTable, mirrorWardrobe, bidet, towelRail, vanityUnit, cornerBath,
-  showerScreen, lDesk, monitor, filingCabinet, toyChest,
+  bunkBed, dressingTable, changingTable, mirrorWardrobe, wallMirror, roundMirror, floorMirror, bidet, towelRail,
+  vanityUnit, cornerBath, showerScreen, lDesk, monitor, filingCabinet, toyChest,
 } satisfies Record<string, (c: Ctx, s: Shades) => void>

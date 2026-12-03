@@ -15,6 +15,8 @@ export const WALL_MOUNTED_MODELS: readonly string[] = [
   'boiler',
   'pegboard',
   'wallShelf',
+  'wallMirror',
+  'roundMirror',
 ]
 
 /** Default snap distance from the item's back edge to a wall face, in cm. */
