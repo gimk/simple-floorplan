@@ -1150,7 +1150,9 @@ function DesktopApp() {
                 className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex items-center justify-between gap-2 px-3 max-md:bottom-[max(1rem,env(safe-area-inset-bottom))] ${showGrid ? 'pl-7' : ''}`}
               >
                 <ZoomControls />
-                <div className="flex flex-1 justify-center">
+                {/* Below 2xl the tool bar sits on the right, so a zoom strip that changes width
+                    (zoom label) cannot push it around. */}
+                <div className="flex flex-1 justify-end 2xl:justify-center">
                   <PlanToolbar />
                 </div>
                 {/* Right balance spacer: keeps the tool bar optically centred on wide monitors. */}
