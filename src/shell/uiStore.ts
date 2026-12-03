@@ -88,6 +88,27 @@ type UiState = UiData & {
   set: (patch: Partial<UiData>) => void
 }
 
+/** localStorage key of the 3D render switches (shadows, ceiling shadow, lamps) the user set last. */
+const VIEW_PREFS_KEY = 'sfp.view3dPrefs'
+type ViewPrefs = Pick<UiData, 'viewShadows' | 'viewCeilingShadow' | 'viewLamps'>
+/** All three are off by default: they make the 3D view much heavier to run. */
+const VIEW_PREFS_DEFAULT: ViewPrefs = { viewShadows: false, viewCeilingShadow: false, viewLamps: false }
+
+/** Read the saved 3D render switches (best effort: any problem gives the defaults). */
+function loadViewPrefs(): ViewPrefs {
+  try {
+    const raw = globalThis.localStorage?.getItem(VIEW_PREFS_KEY)
+    if (!raw) return VIEW_PREFS_DEFAULT
+    const v = JSON.parse(raw) as Partial<Record<keyof ViewPrefs, unknown>>
+    const pick = (k: keyof ViewPrefs) => (typeof v[k] === 'boolean' ? (v[k] as boolean) : VIEW_PREFS_DEFAULT[k])
+    return { viewShadows: pick('viewShadows'), viewCeilingShadow: pick('viewCeilingShadow'), viewLamps: pick('viewLamps') }
+  } catch {
+    return VIEW_PREFS_DEFAULT
+  }
+}
+
+const initialViewPrefs = loadViewPrefs()
+
 export const useUi = create<UiState>((set) => ({
   view: { x: -100, y: -100, zoom: 1 },
   tool: 'select',
@@ -110,11 +131,11 @@ export const useUi = create<UiState>((set) => ({
   wallViewMode: 'cutaway',
   viewProjection: 'perspective',
   viewBackdrop: 'light',
-  viewShadows: true,
+  viewShadows: initialViewPrefs.viewShadows,
   viewSimpleFurniture: false,
   viewSunHour: 14,
-  viewCeilingShadow: true,
-  viewLamps: true,
+  viewCeilingShadow: initialViewPrefs.viewCeilingShadow,
+  viewLamps: initialViewPrefs.viewLamps,
   walkMode: false,
   walkEyeHeightCm: 165,
   walkFovDeg: 50,
@@ -123,6 +144,17 @@ export const useUi = create<UiState>((set) => ({
   viewerMode: isMobileViewerNow(),
   set: (patch) => set(patch),
 }))
+
+// Save the 3D render switches when the user changes one, so the next visit starts with them.
+useUi.subscribe((s, prev) => {
+  if (s.viewShadows === prev.viewShadows && s.viewCeilingShadow === prev.viewCeilingShadow && s.viewLamps === prev.viewLamps) return
+  try {
+    const prefs: ViewPrefs = { viewShadows: s.viewShadows, viewCeilingShadow: s.viewCeilingShadow, viewLamps: s.viewLamps }
+    globalThis.localStorage?.setItem(VIEW_PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // Private mode or full storage: keep the switches for this session only.
+  }
+})
 
 /** True while the phone read-only viewer is active. Use it to guard any edit path. */
 export const isViewerMode = (): boolean => useUi.getState().viewerMode

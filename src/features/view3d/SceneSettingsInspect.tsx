@@ -38,8 +38,8 @@ export function SceneSettingsInspect() {
   const viewShadows = useUi((s) => s.viewShadows)
   const viewSimpleFurniture = useUi((s) => s.viewSimpleFurniture)
   const viewSunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
-  const viewCeilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
-  const viewLamps = useUi((s) => s.viewLamps) ?? true
+  const viewCeilingShadow = useUi((s) => s.viewCeilingShadow) ?? false
+  const viewLamps = useUi((s) => s.viewLamps) ?? false
   const walkMode = useUi((s) => s.walkMode)
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)
   const walkFovDeg = useUi((s) => s.walkFovDeg)

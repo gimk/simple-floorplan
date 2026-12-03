@@ -730,8 +730,8 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const ceilingHeightCm = artboard?.ceilingHeightCm ?? DEFAULT_CEILING_HEIGHT_CM
   const northDeg = useDoc((s) => s.doc.northDeg)
   const sunHour = useUi((s) => s.viewSunHour) ?? DEFAULT_SUN_HOUR
-  const ceilingShadow = useUi((s) => s.viewCeilingShadow) ?? true
-  const lampsOn = useUi((s) => s.viewLamps) ?? true
+  const ceilingShadow = useUi((s) => s.viewCeilingShadow) ?? false
+  const lampsOn = useUi((s) => s.viewLamps) ?? false
   const floor = artboard?.floor
   // Touch screen: the walk mode then reads the virtual joystick and a one finger drag turns the eye.
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY)
