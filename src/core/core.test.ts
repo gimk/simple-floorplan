@@ -240,8 +240,8 @@ describe('summarizeProject', () => {
     expect(ab.openings[0]).toMatchObject({ kind: 'door', variant: 'standard', roomId, xCm: 100, yCm: 0, angleDeg: 0, widthCm: 85, hinge: 'left', swing: 'in', heightCm: null, sillCm: null })
     expect(ab.furniture[0]).toMatchObject({ name: 'Sofa', shape: 'rect', xCm: 200, yCm: 150, widthCm: 220, depthCm: 95, rotationDeg: 0, heightCm: 80, showDirection: true, cornerRadiusCm: 0 })
     // The summary always holds the 4 effective radii. The sofa preset has no radius of its own, so
-    // the canvas default (4 cm) applies to every corner.
-    expect(ab.furniture[0].cornerRadiiCm).toEqual([4, 4, 4, 4])
+    // the canvas default (0 cm, square) applies to every corner.
+    expect(ab.furniture[0].cornerRadiiCm).toEqual([0, 0, 0, 0])
     // A per-corner radius of the document shows up as is, top-left first.
     const perCorner = summarizeProject(
       ok(d3, { type: 'update_furniture', furnitureId: ab.furniture[0].id, patch: { cornerRadiiCm: [1, 2, 3, 4] } }).doc,

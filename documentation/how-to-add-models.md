@@ -181,7 +181,7 @@ Draw a special 2D symbol only when the projection is wrong. The person figures d
 The flip flags `flipX` and `flipY` mirror the whole item, not the parts. The group transform is `translate(x y) rotate(deg) scale(flipX ? -1 : 1, flipY ? -1 : 1)` (`FurnitureLayer.tsx`, line 754). So call `cachedPlanSymbolParts(item)` without `mirror`, and do not build flipped parts yourself.
 In 3D, `add()` mirrors `cx` on `flipX` and `cz` on `flipY`.
 
-The corner radii come from `furnitureCornerRadiiCm(item)` (`src/features/furniture/geometry.ts`, line 493). The default is `DEFAULT_CORNER_RADIUS_CM` (4 cm), clamped to half the shorter side.
+The corner radii come from `furnitureCornerRadiiCm(item)` (`src/features/furniture/geometry.ts`). The default is `DEFAULT_CORNER_RADIUS_CM` (0 cm, square corners), clamped to half the shorter side.
 
 ---
 

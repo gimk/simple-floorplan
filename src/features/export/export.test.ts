@@ -184,14 +184,11 @@ describe('renderArtboardSvg', () => {
     expect(svg).toContain('<line x1="700" y1="100" x2="700" y2="200" stroke="#F7F6F2" stroke-width="1.5" />')
   })
 
-  it('renders rect furniture with its default corner radius and circle furniture as an ellipse', () => {
+  it('renders rect furniture with its default square corners and circle furniture as an ellipse', () => {
     const { svg } = renderArtboardSvg(populated())
     expect(svg).toContain('data-furniture="f1" transform="translate(60 60) rotate(0)"')
-    // Default 4 cm radius, as on the canvas: one path with an arc per corner.
-    expect(svg).toContain(
-      '<path d="M -30 -16 A 4 4 0 0 1 -26 -20 L 26 -20 A 4 4 0 0 1 30 -16 ' +
-        'L 30 16 A 4 4 0 0 1 26 20 L -26 20 A 4 4 0 0 1 -30 16 Z" fill="rgba(247,246,242,0.94)"',
-    )
+    // Default 0 cm radius, as on the canvas and in 3D: square corners, no arc.
+    expect(svg).toContain('<path d="M -30 -20 L 30 -20 L 30 20 L -30 20 Z" fill="rgba(247,246,242,0.94)"')
     expect(svg).toContain('>Chair</text>')
     expect(svg).toContain('data-furniture="f2" transform="translate(250 200) rotate(15)"')
     expect(svg).toContain('<ellipse cx="0" cy="0" rx="40" ry="40"')

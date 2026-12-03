@@ -158,8 +158,8 @@ describe('presets and swatches', () => {
 // ---------- corner radius and direction arrow ----------
 
 describe('furnitureCornerRadiusCm / directionArrowGeometry', () => {
-  it('defaults the corner radius to 4 cm and clamps it to half the shorter side', () => {
-    expect(furnitureCornerRadiusCm(100, 60)).toBe(4)
+  it('defaults the corner radius to 0 cm and clamps it to half the shorter side', () => {
+    expect(furnitureCornerRadiusCm(100, 60)).toBe(0)
     expect(furnitureCornerRadiusCm(100, 60, 12)).toBe(12)
     expect(furnitureCornerRadiusCm(100, 60, 900)).toBe(30)
     expect(furnitureCornerRadiusCm(20, 10, 6)).toBe(5)
@@ -169,8 +169,8 @@ describe('furnitureCornerRadiusCm / directionArrowGeometry', () => {
 
   it('gives the effective radii of the 4 corners, clamped, with one radius for all as the fallback', () => {
     const base = { widthCm: 100, depthCm: 60 }
-    // No radius in the document: the default 4 cm on all 4 corners.
-    expect(furnitureCornerRadiiCm(base)).toEqual([4, 4, 4, 4])
+    // No radius in the document: the default 0 cm (square) on all 4 corners.
+    expect(furnitureCornerRadiiCm(base)).toEqual([0, 0, 0, 0])
     expect(furnitureCornerRadiiCm({ ...base, cornerRadiusCm: 12 })).toEqual([12, 12, 12, 12])
     // The per-corner field wins over the single radius, top-left, top-right, bottom-right, bottom-left.
     expect(furnitureCornerRadiiCm({ ...base, cornerRadiusCm: 12, cornerRadiiCm: [1, 2, 3, 4] })).toEqual([1, 2, 3, 4])

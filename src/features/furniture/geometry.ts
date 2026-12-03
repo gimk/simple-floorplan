@@ -465,16 +465,16 @@ export function computeMeasureGuides(selected: FurnitureItem, target: MeasureTar
   return computeMeasureGuidesForBox(furnitureAxisBounds(selected), target, artboard, furnitureWorldCorners(selected))
 }
 
-/** Corner radius of a 'rect' item, in cm. Default 4 cm, never more than half of the shorter side. */
+/** Corner radius of a 'rect' item, in cm. Default 0 (square corners, as the 3D model), never more than half of the shorter side. */
 export function furnitureCornerRadiusCm(widthCm: number, depthCm: number, cornerRadiusCm?: number): number {
-  return Math.max(0, Math.min(cornerRadiusCm ?? 4, widthCm / 2, depthCm / 2))
+  return Math.max(0, Math.min(cornerRadiusCm ?? DEFAULT_CORNER_RADIUS_CM, widthCm / 2, depthCm / 2))
 }
 
 /** The 4 corner radii of a 'rect' item: top-left, top-right, bottom-right, bottom-left. */
 export type CornerRadii = [number, number, number, number]
 
 /** Default corner radius of a 'rect' item, in cm, when the document holds none. */
-export const DEFAULT_CORNER_RADIUS_CM = 4
+export const DEFAULT_CORNER_RADIUS_CM = 0
 
 /** The radii a 'rect' item can hold: the source of the effective radii and of the write rules. */
 export type CornerRadiiSource = {
@@ -487,7 +487,7 @@ export type CornerRadiiSource = {
 /**
  * Effective corner radii of a 'rect' item, in cm, in the order top-left, top-right, bottom-right,
  * bottom-left of the unrotated local box. `cornerRadiiCm` wins when it holds 4 values; otherwise all
- * 4 corners use `cornerRadiusCm` (default 4). Each radius is clamped to >= 0 and to half of the
+ * 4 corners use `cornerRadiusCm` (default 0). Each radius is clamped to >= 0 and to half of the
  * shorter side, the largest radius that still looks like a rounded rectangle.
  */
 export function furnitureCornerRadiiCm(item: CornerRadiiSource): CornerRadii {
