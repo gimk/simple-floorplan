@@ -112,6 +112,8 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   // Storage
   { id: 'wardrobe', name: 'Wardrobe', shape: 'rect', widthCm: 150, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 200, showDirection: true },
   { id: 'bookshelf', name: 'Bookshelf', shape: 'rect', widthCm: 100, depthCm: 35, color: DEFAULT_PRESET_COLOR, heightCm: 180, showDirection: true },
+  { id: 'wall-shelf', name: 'Wall Shelf', shape: 'rect', widthCm: 80, depthCm: 22, color: DEFAULT_PRESET_COLOR, heightCm: 18, elevationCm: 140, showDirection: true, model: 'wallShelf' },
+  { id: 'wall-shelves', name: 'Wall Shelves', shape: 'rect', widthCm: 80, depthCm: 25, color: DEFAULT_PRESET_COLOR, heightCm: 110, elevationCm: 100, showDirection: true, model: 'wallShelf' },
   { id: 'chest-of-drawers', name: 'Chest of Drawers', shape: 'rect', widthCm: 80, depthCm: 50, color: DEFAULT_PRESET_COLOR, heightCm: 80, showDirection: true },
   { id: 'sideboard', name: 'Sideboard', shape: 'rect', widthCm: 160, depthCm: 45, color: DEFAULT_PRESET_COLOR, heightCm: 80, showDirection: true },
   { id: 'tv-unit', name: 'TV Unit', shape: 'rect', widthCm: 180, depthCm: 40, color: DEFAULT_PRESET_COLOR, heightCm: 120, showDirection: true },
@@ -233,6 +235,8 @@ export const FURNITURE_CATEGORY_BY_ID: Record<string, string> = {
   'console-table': 'Tables',
   wardrobe: 'Storage',
   bookshelf: 'Storage',
+  'wall-shelf': 'Storage',
+  'wall-shelves': 'Storage',
   'chest-of-drawers': 'Storage',
   sideboard: 'Storage',
   'tv-unit': 'Storage',

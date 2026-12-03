@@ -155,6 +155,7 @@ export function furnitureArchetype(
   if (has('table')) return f.shape === 'circle' ? 'roundTable' : 'table'
   if (has('mirror wardrobe')) return 'mirrorWardrobe'
   if (has('wardrobe', 'shoe cabinet')) return 'tallStorage'
+  if (has('wall shelf', 'wall shelves', 'floating shelf')) return 'wallShelf'
   if (has('bookshelf', 'bookcase')) return 'bookshelf'
   if (has('tv unit', 'tv stand', 'tv cabinet')) return 'tvUnit'
   if (has('tv', 'television')) return 'tv'
@@ -814,6 +815,61 @@ function bookshelf(c: Ctx, s: Shades) {
 }
 
 /**
+ * Wall-mounted shelves. A low item (n = 1 board) is one floating shelf on two metal L brackets: a wall
+ * plate and an arm under the board. A tall item is a rack: two vertical wall rails with the boards
+ * spread evenly between the item floor and the item height, a bracket arm under every board above the
+ * bottom one, and small blocks of books on the two lowest boards. The wall is at +z, the front is -z.
+ */
+function wallShelf(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  // Board thickness, and the board count from the item height: 18 cm gives 1, 75 cm gives 3, 110 cm gives 4.
+  const t = Math.min(H / 2, clamp(H * 0.03, 1.8, 2.5))
+  const n = clamp(Math.floor(H / 25), 1, 8)
+  // The two fixings, inset from the ends, and the width of a fixing.
+  const bx = W / 2 - Math.min(W * 0.2, 15)
+  const bw = clamp(W * 0.025, 1.2, 2)
+  const zF = -D / 2, zB = D / 2
+  const railT = 1.5 // depth of a wall fixing
+  const zRailFront = Math.max(zF + MIN_SIZE, zB - railT)
+  const plateTop = Math.max(0, H - t)
+  const x0 = (x: number) => Math.min(x - bw / 2, x + bw / 2)
+  const x1 = (x: number) => Math.max(x - bw / 2, x + bw / 2)
+  if (n === 1) {
+    // One floating board at the item height, on two L brackets.
+    span(c, -W / 2, W / 2, plateTop, H, zF, zB, s.light)
+    for (const sx of [-1, 1]) {
+      span(c, x0(sx * bx), x1(sx * bx), 0, plateTop, zRailFront, zB, s.metal) // wall plate
+      span(c, x0(sx * bx), x1(sx * bx), Math.max(0, plateTop - 1.5), plateTop,
+        Math.min(zF + D * 0.2, zB), zB, s.metal) // arm under the board
+    }
+    return
+  }
+  // Two vertical rails on the wall, in the item colour, full height.
+  for (const sx of [-1, 1]) span(c, x0(sx * bx), x1(sx * bx), 0, H, zRailFront, zB, s.base)
+  const step = (H - t) / (n - 1) // distance between the tops of two boards
+  const space = Math.max(MIN_SIZE, step - t) // clear height above a board
+  const bookShades = [s.dark, s.deep]
+  for (let i = 0; i < n; i++) {
+    const topY = t + i * step
+    const bottomY = topY - t
+    // The board stops at the front face of the rails.
+    span(c, -W / 2, W / 2, bottomY, topY, zF, zRailFront, s.light)
+    // A bracket arm under every board except the bottom one.
+    if (i > 0) {
+      for (const sx of [-1, 1]) {
+        span(c, x0(sx * bx), x1(sx * bx), Math.max(0, bottomY - 1.5), bottomY,
+          Math.min(zF + D * 0.25, zRailFront), zRailFront, s.metal)
+      }
+    }
+    // A block of books on the 2 lowest boards, when the space above the board takes a book.
+    if (i < 2 && space >= 15) {
+      const bd = Math.max(MIN_SIZE, (D - railT) * 0.7)
+      box(c, -W * 0.2, topY, Math.min(zF + bd / 2, zB - bd / 2), W * 0.25, Math.min(space * 0.7, 22), bd, bookShades[i % 2])
+    }
+  }
+}
+
+/**
  * Sideboard body of height `hs`: 4 short legs, the carcass, a top slab, and front panels (doors across a
  * wide unit, stacked drawers on a narrow one) with metal bar handles. The front is -z.
  */
@@ -1442,7 +1498,7 @@ function single(c: Ctx, shape: 'rect' | 'circle', radii: Radii, color: string) {
 
 const BUILDERS: Partial<Record<FurnitureArchetype, (c: Ctx, s: Shades) => void>> = {
   ...KITCHEN_LIGHTS_BUILDERS, ...LIVING_BUILDERS, ...ROOMS_BUILDERS, ...OUTDOOR_BUILDERS,
-  bed, cot, sofa, cornerSofa, chair, officeChair, table, desk, roundTable, pedestal, tallStorage, bookshelf,
+  bed, cot, sofa, cornerSofa, chair, officeChair, table, desk, roundTable, pedestal, tallStorage, bookshelf, wallShelf,
   lowStorage, tvUnit, counter, sink, cooker, appliance, drumAppliance, americanFridge, bathtub, shower, toilet, basin,
   personStand, personWalk, personSit, personSitFloor,
 }

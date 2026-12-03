@@ -15,7 +15,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   bed: 'bed', 'single-bed': 'bed', 'bed-140': 'bed', 'bed-180': 'bed', 'baby-cot': 'cot', 'bedside-table': 'pedestal',
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
-  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
+  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'wall-shelf': 'wallShelf', 'wall-shelves': 'wallShelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
   'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', 'kitchen-washing-machine': 'drumAppliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
@@ -49,8 +49,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 107 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(107)
+  it('covers all 109 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(109)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -802,6 +802,23 @@ describe('cabinets, kitchen units and bathroom models', () => {
     const books = parts.filter((q) => q.sy > 10 && top(q) < H - 2)
     expect(books.length).toBeGreaterThanOrEqual(6)
     expect(new Set(books.map((q) => q.color)).size).toBeGreaterThanOrEqual(3)
+  })
+
+  it('wall shelf: 1 floating board at the height; wall shelves: 4 boards on 2 wall rails', () => {
+    // A board is as wide as the item and thin (a few cm).
+    const boards = (id: string, W: number) => partsOf(id).filter((q) => q.sx > W - 0.5 && q.sy <= 3)
+    const shelf = FURNITURE_PRESETS.find((x) => x.id === 'wall-shelf')!
+    const one = boards('wall-shelf', shelf.widthCm)
+    expect(one).toHaveLength(1)
+    expect(top(one[0])).toBeCloseTo(shelf.heightCm ?? 0, 2)
+    // Two L brackets under the board: a wall plate and an arm each, in metal.
+    expect(partsOf('wall-shelf').filter((q) => q.color === shades.metal)).toHaveLength(4)
+    const rack = FURNITURE_PRESETS.find((x) => x.id === 'wall-shelves')!
+    const many = boards('wall-shelves', rack.widthCm)
+    expect(many).toHaveLength(4)
+    // The bottom board sits on the item floor and the top board ends at the item height.
+    expect(Math.min(...many.map(bottom))).toBeCloseTo(0, 2)
+    expect(Math.max(...many.map(top))).toBeCloseTo(rack.heightCm ?? 0, 2)
   })
 
   it('sideboard: 4 short legs, a top slab, door fronts and bar handles', () => {

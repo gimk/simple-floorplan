@@ -58,6 +58,7 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'table', label: 'Table', category: 'Tables' },
   // Storage
   { value: 'bookshelf', label: 'Bookshelf', category: 'Storage' },
+  { value: 'wallShelf', label: 'Wall shelf', category: 'Storage' },
   { value: 'lowStorage', label: 'Chest / sideboard', category: 'Storage' },
   { value: 'mirrorWardrobe', label: 'Mirror wardrobe', category: 'Storage' },
   { value: 'toyChest', label: 'Toy chest', category: 'Storage' },

@@ -91,7 +91,7 @@ export type Opening = {
 /** 3D model kinds of a furniture item (see src/features/view3d/furnitureSolids.ts). */
 export const FURNITURE_MODELS = [
   'bed', 'cot', 'sofa', 'cornerSofa', 'chair', 'officeChair', 'table', 'desk', 'roundTable',
-  'pedestal', 'tallStorage', 'bookshelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
+  'pedestal', 'tallStorage', 'bookshelf', 'wallShelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
   'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug',
   'personStand', 'personWalk', 'personSit', 'personSitFloor',
   'toyChest', 'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'bench', 'barStool',

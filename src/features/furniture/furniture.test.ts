@@ -63,9 +63,9 @@ describe('presets and swatches', () => {
     expect(FURNITURE_COLORS.map((c) => c.label)).toContain('Terracotta')
   })
 
-  it('107 furniture presets: unique ids, valid shapes and usable sizes', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(107)
-    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(107)
+  it('109 furniture presets: unique ids, valid shapes and usable sizes', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(109)
+    expect(new Set(FURNITURE_PRESETS.map((p) => p.id)).size).toBe(109)
     const colors = new Set(FURNITURE_COLORS.map((c) => c.color))
     for (const p of FURNITURE_PRESETS) {
       expect(p.name.length).toBeGreaterThan(0)
@@ -115,7 +115,7 @@ describe('presets and swatches', () => {
       'bunk-bed', 'changing-table', 'dressing-table',
       'sofa', 'armchair', 'sofa-2', 'corner-sofa', 'dining-chair', 'recliner', 'chaise-longue',
       'desk', 'console-table',
-      'wardrobe', 'bookshelf', 'chest-of-drawers', 'sideboard', 'tv-unit', 'shoe-cabinet', 'toy-chest', 'mirror-wardrobe',
+      'wardrobe', 'bookshelf', 'wall-shelf', 'wall-shelves', 'chest-of-drawers', 'sideboard', 'tv-unit', 'shoe-cabinet', 'toy-chest', 'mirror-wardrobe',
       'kitchen-counter', 'base-cabinet-60', 'sink-unit', 'cooker', 'dishwasher', 'kitchen-washing-machine', 'fridge', 'american-fridge',
       'wall-cabinet', 'wall-pegboard', 'tall-unit', 'tall-cabinet', 'range-hood', 'corner-cabinet', 'freezer',
       'toilet', 'washbasin', 'double-washbasin', 'washing-machine', 'dryer', 'bidet', 'towel-rail', 'vanity-unit',
