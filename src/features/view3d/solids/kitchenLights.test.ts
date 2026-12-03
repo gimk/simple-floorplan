@@ -7,6 +7,7 @@ const TYPICAL: Record<string, [number, number, number]> = {
   wallCabinet: [60, 35, 70],
   pegboard: [80, 12, 60],
   tallUnit: [60, 60, 210],
+  tallCabinet: [60, 60, 210],
   rangeHood: [60, 50, 70],
   barStool: [38, 38, 75],
   bench: [120, 35, 45],
@@ -318,6 +319,13 @@ describe('KITCHEN_LIGHTS_BUILDERS', () => {
       expect(bezel).toBeDefined()
       expect(bezel!.sx).toBeGreaterThan(lens.sx)
     }
+  })
+
+  it('tall cabinet: has no dark oven parts, only doors and metal handles', () => {
+    const c = ctx(60, 60, 210)
+    KITCHEN_LIGHTS_BUILDERS.tallCabinet(c, shades)
+    expect(c.parts.some((p) => p.color === shades.deep)).toBe(false) // no oven glass window, no control strip
+    expect(c.parts.filter((p) => p.color === shades.light)).toHaveLength(2) // the two doors
   })
 
   it('tall unit: the oven window and strip stand behind the doors and in front of the oven plate', () => {

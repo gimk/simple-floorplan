@@ -72,6 +72,7 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'rangeHood', label: 'Range hood', category: 'Kitchen' },
   { value: 'sink', label: 'Sink unit', category: 'Kitchen' },
   { value: 'tallUnit', label: 'Tall unit (oven)', category: 'Kitchen' },
+  { value: 'tallCabinet', label: 'Tall cabinet (no oven)', category: 'Kitchen' },
   { value: 'wallCabinet', label: 'Wall cabinet', category: 'Kitchen' },
   { value: 'pegboard', label: 'Pegboard', category: 'Kitchen' },
   // Bathroom

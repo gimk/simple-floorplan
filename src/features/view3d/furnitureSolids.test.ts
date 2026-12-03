@@ -26,7 +26,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
   recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
   'extending-table': 'table', 'console-table': 'table',
-  'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
+  'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'tall-cabinet': 'tallCabinet', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
   'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
   bidet: 'bidet', 'towel-rail': 'towelRail', 'vanity-unit': 'vanityUnit', 'corner-bath': 'cornerBath', 'shower-screen': 'showerScreen',
   tv: 'tv', radiator: 'radiator', fireplace: 'fireplace', piano: 'piano', 'grand-piano': 'grandPiano',
@@ -49,8 +49,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 106 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(106)
+  it('covers all 107 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(107)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 

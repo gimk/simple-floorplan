@@ -1,4 +1,4 @@
-// Kitchen extras and light fittings (wall cabinet, tall unit, hood, stool, bench, trolley, lamps, ceiling lights).
+// Kitchen extras and light fittings (wall cabinet, tall unit, tall cabinet, hood, stool, bench, trolley, lamps, ceiling lights).
 import { box, cyl, rbox, span, clamp, MIN_SIZE, FR, LIGHT_COLOR, type Ctx, type Shades } from '../furnitureSolids'
 
 /**
@@ -74,6 +74,32 @@ function tallUnit(c: Ctx, s: Shades) {
   handleBar(c, s, -hl / 2, hl / 2, y2 - (y2 - y1) * 0.28, fz - 0.45, proud + 0.3) // oven handle
   rbox(c, 0, y2 + gap, zf + d / 2, pw, Math.max(MIN_SIZE, H - y2 - gap), d, s.light, [r, r, r, r]) // upper door
   handleBar(c, s, -hl / 2, hl / 2, Math.max(y2 + gap, H - gap - hl * 0.35), zf, proud) // upper door handle
+}
+
+/**
+ * Tall kitchen column without an oven (larder cabinet): recessed plinth, carcass and two full-width door
+ * panels on the front (-z) face with a reveal line between them. The lower door handle sits near its TOP
+ * edge and the upper door handle near its BOTTOM edge, so the two handles meet at the reveal line.
+ */
+function tallCabinet(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const d = Math.min(FR, D * 0.15) // front panel thickness
+  const proud = Math.min(0.7, D * 0.03) // the handles stand in front of the front plane
+  const zf = -D / 2 + proud // front plane of the doors
+  const ph = Math.min(8, H * 0.05) // plinth height
+  const gap = clamp(H * 0.004, MIN_SIZE, 1.2) // reveal line between the panels
+  const pw = Math.max(MIN_SIZE, W - 2 * gap) // panel width
+  const r = Math.min(1.2, pw * 0.05)
+  box(c, 0, 0, (zf + d + 1 + D / 2) / 2, Math.max(MIN_SIZE, W - 6), ph, Math.max(MIN_SIZE, D / 2 - zf - d - 1), s.dark) // recessed plinth
+  span(c, -W / 2, W / 2, ph, H, zf + d, D / 2, s.base) // carcass
+  const y1 = ph + (H - ph) * 0.62 // top of the lower door
+  const hl = Math.min(pw * 0.6, 30) // handle bar length
+  rbox(c, 0, ph + gap, zf + d / 2, pw, Math.max(MIN_SIZE, y1 - ph - gap), d, s.light, [r, r, r, r]) // lower door
+  const hly = Math.max(ph + gap, y1 - gap - hl * 0.12) // lower door handle, near its top edge
+  handleBar(c, s, -hl / 2, hl / 2, hly, zf, proud)
+  rbox(c, 0, y1 + gap, zf + d / 2, pw, Math.max(MIN_SIZE, H - y1 - gap), d, s.light, [r, r, r, r]) // upper door
+  const huy = clamp(y1 + gap + hl * 0.35, y1 + gap, Math.max(y1 + gap, H - gap - hl * 0.12)) // upper door handle, near its bottom edge
+  handleBar(c, s, -hl / 2, hl / 2, huy, zf, proud)
 }
 
 /**
@@ -517,6 +543,6 @@ function pegboard(c: Ctx, s: Shades) {
 
 /** Builders of this group, keyed by model id. */
 export const KITCHEN_LIGHTS_BUILDERS = {
-  wallCabinet, tallUnit, rangeHood, barStool, bench, kitchenTrolley,
+  wallCabinet, tallUnit, tallCabinet, rangeHood, barStool, bench, kitchenTrolley,
   floorLamp, tableLamp, pendantLight, ceilingLight, wallLight, chandelier, trackLight, pegboard,
 } satisfies Record<string, (c: Ctx, s: Shades) => void>
