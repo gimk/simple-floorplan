@@ -21,6 +21,8 @@ type UiData = {
   activePageId: string | null
   /** Saved camera of each page, by page id. UI state only: never in the document. */
   pageViews: Record<string, View>
+  /** Saved 2D camera of each page and 2D mode, key `${pageId}|${mode}`. UI state only: never in the document. */
+  modeViews: Record<string, View>
   selection: Selection
   /** Opening kind being placed while tool = 'place-opening'. */
   placingOpeningKind: OpeningKind | null
@@ -116,6 +118,7 @@ export const useUi = create<UiState>((set) => ({
   activeArtboardId: null,
   activePageId: null,
   pageViews: {},
+  modeViews: {},
   selection: { kind: 'none' },
   placingOpeningKind: null,
   calibratingImageId: null,
@@ -154,6 +157,21 @@ useUi.subscribe((s, prev) => {
   } catch {
     // Private mode or full storage: keep the switches for this session only.
   }
+})
+
+/** Key of the saved 2D camera of a mode on a page, in `modeViews`. */
+export const modeViewKey = (pageId: string, mode: Mode): string => `${pageId}|${mode}`
+
+// Keep one 2D camera per page and 2D mode: Plan and Design share `view`, View mode has none.
+// Only a mode change runs the body: the setState below keeps the mode, so the subscriber returns early.
+useUi.subscribe((s, prev) => {
+  if (s.mode === prev.mode) return
+  // `activePageId` only: importing features/pages here would make an import cycle.
+  const page = s.activePageId ?? ''
+  const modeViews = { ...s.modeViews }
+  if (prev.mode !== 'views') modeViews[modeViewKey(page, prev.mode)] = prev.view
+  const restore = s.mode !== 'views' ? modeViews[modeViewKey(page, s.mode)] : undefined
+  useUi.setState(restore ? { modeViews, view: restore } : { modeViews })
 })
 
 /** True while the phone read-only viewer is active. Use it to guard any edit path. */

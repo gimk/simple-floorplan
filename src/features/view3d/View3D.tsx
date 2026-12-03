@@ -81,6 +81,11 @@ type Api = {
   setLamps: (on: boolean) => void
 }
 type SavedCamera = { artboardId: string; pos: THREE.Vector3; target: THREE.Vector3; orthoHalfH: number; zoom: number }
+/**
+ * Last camera of each artboard, by artboard id. Module level: View3D unmounts when the user leaves
+ * View mode (App renders it only there), so a ref would lose the camera on every mode switch.
+ */
+const savedCameras = new Map<string, SavedCamera>()
 
 /** Floor-plane outline of a floor or threshold as a Shape in (x, -z), so rotateX(-PI/2) lays it on XZ facing +Y. */
 function flatGeometry(
@@ -755,7 +760,6 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
   const backdropRef = useRef(backdrop)
   const shadowsRef = useRef(viewShadows)
   const selectionRef = useRef(selection)
-  const savedCamera = useRef<SavedCamera | null>(null)
   const walkEyeHeightRef = useRef(walkEyeHeightCm)
   const walkFovRef = useRef(walkFovDeg)
   const ceilingHeightRef = useRef(ceilingHeightCm)
@@ -849,7 +853,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
     let width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight)
     const persp = new THREE.PerspectiveCamera(FOV, width / height, 5, R * 60)
     // Camera saved for this artboard (see the cleanup): it restores the view across a scene rebuild.
-    const savedCam = artboardId !== undefined && savedCamera.current?.artboardId === artboardId ? savedCamera.current : null
+    const savedCam = artboardId !== undefined ? savedCameras.get(artboardId) ?? null : null
     let orthoHalfH = savedCam ? savedCam.orthoHalfH : dist * Math.tan((FOV * Math.PI) / 360)
     const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -R * 40, R * 40)
     const updateOrtho = () => {
@@ -1475,9 +1479,12 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       useUi.getState().set({ walkPointerLocked: false })
       touchLook.clear()
       resetJoystickVector()
-      savedCamera.current = savedOrbit
-        ? { artboardId: artboardId ?? '', pos: savedOrbit.pos.clone(), target: savedOrbit.target.clone(), orthoHalfH: savedOrbit.orthoHalfH, zoom: savedOrbit.zoom }
-        : { artboardId: artboardId ?? '', pos: camera.position.clone(), target: controls.target.clone(), orthoHalfH, zoom: ortho.zoom }
+      savedCameras.set(
+        artboardId ?? '',
+        savedOrbit
+          ? { artboardId: artboardId ?? '', pos: savedOrbit.pos.clone(), target: savedOrbit.target.clone(), orthoHalfH: savedOrbit.orthoHalfH, zoom: savedOrbit.zoom }
+          : { artboardId: artboardId ?? '', pos: camera.position.clone(), target: controls.target.clone(), orthoHalfH, zoom: ortho.zoom },
+      )
       apiRef.current = null
       if (handleRef && handleRef.current === handle) handleRef.current = null
       controls.removeEventListener('start', stopIntro)
