@@ -180,7 +180,7 @@ function Surface({ kind }: { kind: OpeningKind }) {
 
   const previewHit = locked ?? hover
   const overlap = !!preview && !!previewHit && overlapsExisting(preview.ab, previewHit.snap, preview.op.widthCm)
-  const label = kind === 'door' ? 'Door' : kind === 'window' ? 'Window' : 'Opening'
+  const label = kind === 'door' ? 'Door' : kind === 'window' ? 'Window' : 'Passage'
   const hint = locked
     ? 'Move to choose swing · Click to place · Esc unlock'
     : !hover

@@ -10,7 +10,7 @@
 - Page: a named group (`pages`, each `{ id, name }`) of artboards and reference images, like a Figma page or a sheet of a drawing set. Every artboard and every reference image has a `pageId`. A missing or unknown `pageId` means the first page. A project always has at least one page.
 - Room: a polygon of `vertices` (interior). Walls are drawn outward from each edge. Each wall has an edge index.
 - Wall kind: `wallKinds` maps an edge index as a string (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`. A fence is a low railing, for example a balcony parapet, about 100 cm high and 4 cm thick. An edge with no entry is a normal wall.
-- Opening: a door, window or opening (`kind`) placed on a wall, with a centre (`xCm`, `yCm`), an `angleDeg`, a `widthCm` and optional style `variant`.
+- Opening: a door, window or passage (`kind`) placed on a wall, with a centre (`xCm`, `yCm`), an `angleDeg`, a `widthCm` and optional style `variant`. A passage has `kind` `"opening"`: it is the plain gap in a wall (the UI calls it Passage), with style `"standard"` (square) or `"arch"`.
 - Furniture: a `rect` or `circle` item with a position, size, `rotationDeg` and `color`.
 - Reference image: a PNG, JPG, WebP, SVG or PDF placed on the plan (Plan mode only), with `cmPerPx` scale and `opacity`.
 - Modes: Plan (key `1`) and Design (key `2`). In Design mode the furniture panel and the tape tool are used.

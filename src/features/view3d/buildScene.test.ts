@@ -8,6 +8,7 @@ import { FENCE_COLOR, FENCE_THICKNESS_CM } from '../rooms/walls'
 import {
   DEFAULT_OPENING_COLOR, DEFAULT_WALL_INNER_COLOR, DEFAULT_WALL_OUTER_COLOR, DOOR_AJAR_DEG, buildScene, clipSpanToHeight,
   computeWallTargetHeights, splitWallPieces, wallPieceFootprint,
+  ARCH_SLICES,
 } from './buildScene'
 import type { Pt, WallSegmentData } from './buildScene'
 
@@ -21,6 +22,9 @@ const door = (p: Partial<Opening> = {}): Opening => ({
 })
 const windowOp = (p: Partial<Opening> = {}): Opening => ({
   id: 'w', kind: 'window', xCm: 200, yCm: 0, angleDeg: 0, widthCm: 120, ...p,
+})
+const passage = (p: Partial<Opening> = {}): Opening => ({
+  id: 'p', kind: 'opening', xCm: 200, yCm: 0, angleDeg: 0, widthCm: 120, ...p,
 })
 const item = (p: Partial<FurnitureItem> = {}): FurnitureItem => ({
   id: 'f', name: 'Sofa', shape: 'rect', xCm: 100, yCm: 50, widthCm: 60, depthCm: 40, rotationDeg: 0, color: '#abc', ...p,
@@ -1093,8 +1097,53 @@ describe('opening 3D models', () => {
     expect(g.parts.find((p) => p.kind === 'frame')!.color).toBe(DEFAULT_OPENING_COLOR)
   })
 
-  it('gives an open passage no model', () => {
+  it('gives a square passage no model', () => {
     expect(wallOf(one({ openings: [door({ id: 'o', kind: 'opening' })] }), 'r:0').openingModels).toEqual([])
+    expect(wallOf(one({ openings: [passage({ variant: 'standard' })] }), 'r:0').openingModels).toEqual([])
+  })
+
+  it('an arch passage fills the two upper corners of its cut with spandrel slices', () => {
+    const a = one({ openings: [passage({ variant: 'arch' })] })
+    const w = wallOf(a, 'r:0')
+    const m = modelOf(a, 'r:0', 'p')
+    expect(m.kind).toBe('arch')
+    // The cut stays rectangular: width 120 cm, height 210 cm from the floor.
+    expect(m.bounds).toEqual({ u0: 140, u1: 260, y0: 0, y1: 210 })
+    for (const p of m.parts) {
+      expect(p.kind).toBe('spandrel')
+      // Inside the cut.
+      expect(p.u - p.su / 2).toBeGreaterThanOrEqual(m.bounds.u0 - 1e-6)
+      expect(p.u + p.su / 2).toBeLessThanOrEqual(m.bounds.u1 + 1e-6)
+      expect(p.y0).toBeGreaterThanOrEqual(m.bounds.y0 - 1e-6)
+      expect(p.y1).toBeLessThanOrEqual(m.bounds.y1 + 1e-6)
+      // Inside the wall thickness.
+      expect(p.d - p.sd / 2).toBeGreaterThanOrEqual(-1e-6)
+      expect(p.d + p.sd / 2).toBeLessThanOrEqual(w.thicknessCm + 1e-6)
+    }
+    // One slice per step across the width, split into an inner half and an outer half of the wall.
+    const inner = m.parts.filter((p) => p.color === w.innerColor).sort((x, y) => x.u - y.u)
+    const outer = m.parts.filter((p) => p.color === w.outerColor)
+    expect(inner).toHaveLength(ARCH_SLICES)
+    expect(outer).toHaveLength(ARCH_SLICES)
+    expect(new Set(inner.map((p) => p.u))).toEqual(new Set(outer.map((p) => p.u)))
+    // Slices near the jambs are tall, the ones near the crown are thin: the hole reads as an arch.
+    expect(inner[0].sy).toBeGreaterThan(inner[Math.floor(inner.length / 2)].sy * 10)
+    // Semicircle: rise = width / 2 = 60 cm. The centre of the first slice sits half a step inside its
+    // springing point, so the slice is 60 - sqrt(60^2 - (60 - step / 2)^2) tall (47.82 cm for 48 slices).
+    const half = 120 / ARCH_SLICES / 2
+    expect(inner[0].sy).toBeCloseTo(60 - Math.sqrt(60 * 60 - (60 - half) ** 2), 1)
+    // Only the corners are filled: the hole itself stays open from 0 to the springing point, 210 - 60.
+    for (const p of m.parts) expect(p.y0).toBeGreaterThan(150)
+    // The parts clip to a lowered wall like every other opening part.
+    for (const p of m.parts) expect(clipSpanToHeight(p.y0, p.y1, 30)).toBeNull()
+  })
+
+  it('an arch passage keeps the same rectangular cut as a square one', () => {
+    const square = wallOf(one({ openings: [passage()] }), 'r:0')
+    const arch = wallOf(one({ openings: [passage({ variant: 'arch' })] }), 'r:0')
+    // The solid pieces of the wall come from the same rectangular cut: only the model is added.
+    expect(arch.pieces).toEqual(square.pieces)
+    expect(arch.pieces).toHaveLength(3)
   })
 
   it('emits each model once on a shared wall', () => {

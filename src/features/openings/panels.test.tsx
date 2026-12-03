@@ -10,8 +10,8 @@
 // replaced by a fixed fake document:
 //   artboard "ab1" (Plan A) -> o1 = standard door, 85 cm wide at (200, 0); o2 = standard window,
 //   120 cm wide at (200, 300); o3 = french door; o4 = pocket door; o5 = sliding window;
-//   o6 = plain opening; o7 = single casement window (hinge right, swing out);
-//   o8 = double casement window (swing out).
+//   o6 = plain passage; o7 = single casement window (hinge right, swing out);
+//   o8 = double casement window (swing out); o9 = arch passage.
 //   Two reference images: img1 visible, img2 hidden.
 // The interactive behaviour (arming the tool, editing, flipping, deleting) is not covered here.
 import { describe, expect, it, vi } from 'vitest'
@@ -79,6 +79,7 @@ const { AB, fakeDoc } = vi.hoisted(() => {
           { id: 'o4', kind: 'door', xCm: 200, yCm: 0, angleDeg: 0, widthCm: 85, hinge: 'left', swing: 'in', variant: 'pocket' },
           { id: 'o5', kind: 'window', xCm: 200, yCm: 300, angleDeg: 0, widthCm: 120, variant: 'sliding' },
           { id: 'o6', kind: 'opening', xCm: 100, yCm: 300, angleDeg: 0, widthCm: 100 },
+          { id: 'o9', kind: 'opening', xCm: 300, yCm: 300, angleDeg: 0, widthCm: 100, variant: 'arch' },
           { id: 'o7', kind: 'window', xCm: 200, yCm: 300, angleDeg: 0, widthCm: 120, hinge: 'right', swing: 'out', variant: 'casement' },
           { id: 'o8', kind: 'window', xCm: 200, yCm: 300, angleDeg: 0, widthCm: 120, swing: 'out', variant: 'double-casement' },
         ],
@@ -113,14 +114,14 @@ describe('ObjectsPanel', () => {
     expect(html).toContain('aria-label="Architectural objects"')
     expect(html).toContain('aria-label="Place door"')
     expect(html).toContain('aria-label="Place window"')
-    expect(html).toContain('aria-label="Place opening"')
+    expect(html).toContain('aria-label="Place passage"')
     // A compact 3-column architectural cell grid, not a stacked list of rows: full bleed, flush
     // under the black section bar (edge to edge, hairline dividers). No bottom rule and no stray
     // strip when nothing is armed: the next section starts right under the grid.
     expect(html).toContain('-mx-3 -mt-3 grid grid-cols-3 divide-x divide-rule bg-paper -mb-3 border-b-0')
     expect(html).toContain('>Door<')
     expect(html).toContain('>Window<')
-    expect(html).toContain('>Opening<')
+    expect(html).toContain('>Passage<')
     // default widths of a new door / window / opening
     expect(html).toContain('85 cm')
     expect(html).toContain('120 cm')
@@ -196,12 +197,26 @@ describe('OpeningInspect', () => {
     expect(html).not.toContain('>French (double)<')
     expect(html).not.toContain('>Pocket sliding<')
     expect(html).not.toContain('>Bypass sliding<')
-    // A plain opening has no style picker at all.
+    // A passage has its own style picker (square or arch), and neither the door nor the window one.
     const gap = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o6" />)
-    expect(gap).toContain('Delete Opening')
+    expect(gap).toContain('Delete Passage')
+    expect(gap).toContain('aria-label="Passage style"')
+    expect(gap).toContain('>Square<')
     expect(gap).not.toContain('aria-label="Door style"')
     expect(gap).not.toContain('aria-label="Window style"')
     expect(gap).not.toContain('Hinge left')
+  })
+
+  it('offers the two passage styles and shows the arch one on an arch passage', () => {
+    const square = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o6" />)
+    expect(square).toContain('>Passage<')
+    expect(square).toContain('>Square<')
+    expect(square).not.toContain('>Arch<')
+
+    const arch = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o9" />)
+    expect(arch).toContain('aria-label="Passage style"')
+    expect(arch).toContain('>Arch<')
+    expect(arch).toContain('Delete Passage')
   })
 
   it('keeps the hinge and the swing flips on a standard door', () => {

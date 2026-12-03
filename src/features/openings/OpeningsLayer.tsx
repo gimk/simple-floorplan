@@ -120,7 +120,7 @@ function OpeningShapeImpl({ op, selected = false, ghost = false, wall = null, st
           strokeWidth={weight(p.weight ?? 1)}
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeDasharray={p.dashed ? `${px(3)} ${px(3)}` : undefined}
+          strokeDasharray={p.dashed ? `${px(p.dash?.[0] ?? 3)} ${px(p.dash?.[1] ?? 3)}` : undefined}
           opacity={p.opacity}
         />
       ))}

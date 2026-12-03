@@ -95,10 +95,16 @@ export type WallPieceData = { u0: number; u1: number; y0: number; y1: number }
 /** The glass of a window opening, in the same wall space as the pieces. */
 export type WindowPaneData = { openingId: string; u0: number; u1: number; y0: number; y1: number }
 
-/** Kind of a 3D opening model. 'sliding-door' is a door of variant 'pocket', 'bypass' or 'bypass-glass'. */
-export type OpeningModelKind = 'window' | 'door' | 'sliding-door'
-/** What a model part is: frames and sills are solid; glass is translucent; leaf, handle and panel are solid too. */
-export type OpeningPartKind = 'frame' | 'sill' | 'mullion' | 'glass' | 'leaf' | 'handle' | 'panel'
+/**
+ * Kind of a 3D opening model. 'sliding-door' is a door of variant 'pocket', 'bypass' or 'bypass-glass'.
+ * 'arch' is a passage of variant 'arch': the two spandrel fills that make its cut read as an arch.
+ */
+export type OpeningModelKind = 'window' | 'door' | 'sliding-door' | 'arch'
+/**
+ * What a model part is: frames and sills are solid; glass is translucent; leaf, handle and panel are
+ * solid too. A spandrel is one slice of the arch soffit, in the colour of the wall.
+ */
+export type OpeningPartKind = 'frame' | 'sill' | 'mullion' | 'glass' | 'leaf' | 'handle' | 'panel' | 'spandrel'
 
 /**
  * One box of an opening model, in wall space: `u` along the wall from its start, `y` above the floor, `d` along the
@@ -363,6 +369,8 @@ export const SLIDER_OVERLAP_CM = 4
 export const DEFAULT_OPENING_COLOR = '#2C2D2B'
 const FRAME_COLORS: Record<OpeningModelKind, string> = {
   window: DEFAULT_OPENING_COLOR, door: DEFAULT_OPENING_COLOR, 'sliding-door': DEFAULT_OPENING_COLOR,
+  // An arch model has no frame: its parts take the colours of the wall (see buildOpeningParts).
+  arch: DEFAULT_OPENING_COLOR,
 }
 const LEAF_COLOR = DEFAULT_OPENING_COLOR
 const HANDLE_COLOR = '#7A7B75'
@@ -370,11 +378,18 @@ const SILL_COLOR = '#D2D6D9'
 
 type Cut = { u0: number; u1: number; y0: number; y1: number }
 
-/** Model kind of an opening, or null when it has no 3D model (an open passage). */
+/** Number of spandrel slices of an arch passage, across its whole width. */
+export const ARCH_SLICES = 48
+
+/**
+ * Model kind of an opening, or null when it has no 3D model: a square passage is a plain rectangular
+ * hole. An arch passage keeps that hole and gets an 'arch' model, the spandrels that fill its upper
+ * corners, so they hide together with their wall in the cutaway view.
+ */
 function openingModelKind(op: Opening): OpeningModelKind | null {
   if (op.kind === 'window') return 'window'
   if (op.kind === 'door') return op.variant === 'pocket' || op.variant === 'bypass' || op.variant === 'bypass-glass' ? 'sliding-door' : 'door'
-  return null
+  return op.variant === 'arch' ? 'arch' : null
 }
 
 /**
@@ -387,6 +402,11 @@ function openingModelKind(op: Opening): OpeningModelKind | null {
 function buildOpeningParts(
   kind: OpeningModelKind, op: Opening, cut: Cut, midD: number, thick: number, hingeLow: boolean, side: 1 | -1,
   lowPanelSide: 1 | -1 = 1, normalSide: 1 | -1 = 1,
+  /**
+   * The two faces of the wall and their colours, used by the arch spandrels: `innerD` / `outerD` are
+   * the d of the room face and of the far face (same convention as wallSideOffsets).
+   */
+  wall?: { innerD: number; outerD: number; innerColor: string; outerColor: string },
 ): OpeningPartData[] {
   const parts: OpeningPartData[] = []
   const width = cut.u1 - cut.u0, h = cut.y1 - cut.y0
@@ -407,6 +427,32 @@ function buildOpeningParts(
   }
   const inU0 = cut.u0 + ft, inU1 = cut.u1 - ft
   const head0 = cut.y1 - ft
+
+  if (kind === 'arch') {
+    // An arch passage: the cut stays rectangular, and its two upper corners are filled with spandrel
+    // slices up to the arch curve, so the hole reads as an arch. The rise is at most half the width
+    // (a semicircle) and at most half the height: a low passage gets a segmental arch through both
+    // springing points. Radius of the circle through the two springing points and the crown, with
+    // its centre on the opening centre line at cut.y1 - radius.
+    const rise = Math.min(width / 2, h / 2)
+    if (rise > EPS && wall) {
+      const radius = (width * width / 4 + rise * rise) / (2 * rise)
+      const cy = cut.y1 - radius
+      const uc = (cut.u0 + cut.u1) / 2
+      const step = width / ARCH_SLICES
+      // Inner and outer halves: a wall can have a different paint on each face, so each half keeps its own.
+      const midFace = (wall.innerD + wall.outerD) / 2
+      for (let i = 0; i < ARCH_SLICES; i++) {
+        const u0 = cut.u0 + i * step, u1 = u0 + step
+        const s = (u0 + u1) / 2 - uc
+        const curve = cy + Math.sqrt(Math.max(0, radius * radius - s * s))
+        if (cut.y1 - curve <= EPS) continue
+        box('spandrel', wall.innerColor, u0, u1, curve, cut.y1, (wall.innerD + midFace) / 2, Math.abs(midFace - wall.innerD))
+        box('spandrel', wall.outerColor, u0, u1, curve, cut.y1, (wall.outerD + midFace) / 2, Math.abs(wall.outerD - midFace))
+      }
+    }
+    return parts
+  }
 
   if (kind === 'window') {
     const sillTop = cut.y0 + ft
@@ -701,7 +747,10 @@ function buildWalls(artboard: Artboard, rooms: Room[], heightCm: number): WallBu
         const lowPanelSide = ((u0 <= u1 ? 1 : -1) * (along >= 0 ? 1 : -1)) as 1 | -1
         t.wall.openingModels.push({
           openingId: op.id, kind: modelKind, bounds: cut,
-          parts: buildOpeningParts(modelKind, op, cut, (o0 + o1) / 2, t.wall.thicknessCm, hingeLow, side, lowPanelSide, (along >= 0 ? 1 : -1) as 1 | -1),
+          parts: buildOpeningParts(
+            modelKind, op, cut, (o0 + o1) / 2, t.wall.thicknessCm, hingeLow, side, lowPanelSide, (along >= 0 ? 1 : -1) as 1 | -1,
+            { innerD: o0, outerD: o1, innerColor: t.wall.innerColor, outerColor: t.wall.outerColor },
+          ),
         })
       }
     }

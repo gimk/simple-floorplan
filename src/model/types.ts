@@ -52,7 +52,13 @@ export type DoorVariant = 'standard' | 'pocket' | 'bypass' | 'bypass-glass' | 'f
  * casement styles add swinging leaves (with their quarter-circle arcs) on top of the frame.
  */
 export type WindowVariant = 'standard' | 'sliding' | 'casement' | 'double-casement'
-export type OpeningVariant = DoorVariant | WindowVariant
+/**
+ * Passage styles. 'standard' is the square passage: a plain gap with a flat head. 'arch' keeps the
+ * same rectangular hole and fills its two upper corners with a curved soffit, so the gap reads as an
+ * arch in 3D and as a dashed line over the gap in plan.
+ */
+export type PassageVariant = 'standard' | 'arch'
+export type OpeningVariant = DoorVariant | WindowVariant | PassageVariant
 
 export type Opening = {
   id: string
@@ -73,7 +79,10 @@ export type Opening = {
   swing?: 'in' | 'out'
   heightCm?: number
   sillCm?: number
-  /** Style variant: a DoorVariant for doors, a WindowVariant for windows. Omitted = 'standard'. */
+  /**
+   * Style variant: a DoorVariant for doors, a WindowVariant for windows, a PassageVariant for
+   * passages (kind 'opening'). Omitted = 'standard'.
+   */
   variant?: OpeningVariant
   /** Optional colour (hex) of a door or window in 3D. Omitted = the default colours. */
   color?: string

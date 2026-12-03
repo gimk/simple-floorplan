@@ -1,5 +1,5 @@
 // Right-panel Inspect card for one selected opening (documentation/agent-guide.md):
-// breadcrumb back to the artboard, the kind (door / window / opening), the style variant, the width
+// breadcrumb back to the artboard, the kind (door / window / passage), the style variant, the width
 // in cm, the height and sill in cm (used by the 3D view), the hinge and swing flips (only where the
 // style has them) and Delete.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared sidebar
@@ -41,7 +41,7 @@ export type OpeningInspectProps = {
   className?: string
 }
 
-const KIND_LABEL: Record<OpeningKind, string> = { door: 'Door', window: 'Window', opening: 'Opening' }
+const KIND_LABEL: Record<OpeningKind, string> = { door: 'Door', window: 'Window', opening: 'Passage' }
 
 /** Curated door and window colours for the shared ColorRow. */
 const OPENING_COLORS = [
@@ -68,7 +68,7 @@ const KIND_ICON: Record<OpeningKind, ReactNode> = {
 const KIND_OPTIONS = [
   { value: 'door', label: 'Door' },
   { value: 'window', label: 'Window' },
-  { value: 'opening', label: 'Opening' },
+  { value: 'opening', label: 'Passage' },
 ] as const
 
 /** Door styles. French doors are symmetric, the two sliding styles slide in the plane of the wall. */
@@ -87,6 +87,16 @@ const WINDOW_VARIANT_OPTIONS = [
   { value: 'sliding', label: 'Sliding' },
   { value: 'casement', label: 'Single casement' },
   { value: 'double-casement', label: 'Double casement' },
+] as const
+
+/**
+ * Passage styles. A passage is a plain gap in the wall; 'arch' keeps the same rectangular hole and
+ * fills its upper corners with a curved soffit, so the gap reads as an arch in 3D and as a dashed
+ * line over the gap in plan.
+ */
+const PASSAGE_VARIANT_OPTIONS = [
+  { value: 'standard', label: 'Square' },
+  { value: 'arch', label: 'Arch' },
 ] as const
 
 /**
@@ -151,6 +161,7 @@ export function OpeningInspect({ artboardId, openingId, className }: OpeningInsp
   const kind = opening.kind
   const isDoor = kind === 'door'
   const isWindow = kind === 'window'
+  const isPassage = kind === 'opening'
   const variant = openingVariant(opening)
   // French doors swing from both ends (symmetric, no hinge) and the two sliding styles stay in the
   // plane of the wall, so neither of them uses the hinge or the swing side. A single casement
@@ -160,9 +171,11 @@ export function OpeningInspect({ artboardId, openingId, className }: OpeningInsp
     (isDoor && (variant === 'standard' || variant === 'french' || variant === 'french-glass')) ||
     (isWindow && (variant === 'casement' || variant === 'double-casement'))
 
+  // A style belongs to one kind only (an 'arch' is a passage style, a 'pocket' a door style), so a
+  // kind change drops the variant: 'standard' is the look of every kind, stored as no variant.
   const setKind = (value: string) => {
     if (value === kind) return
-    updateOpening(artboard.id, opening.id, { kind: value as OpeningKind })
+    updateOpening(artboard.id, opening.id, { kind: value as OpeningKind, variant: undefined })
   }
 
   // 'standard' is stored as no variant at all, so old and new documents stay equivalent.
@@ -264,6 +277,12 @@ export function OpeningInspect({ artboardId, openingId, className }: OpeningInsp
       {isWindow && (
         <FieldRow label="Style">
           <SelectField ariaLabel="Window style" value={variant} options={WINDOW_VARIANT_OPTIONS} onChange={setVariant} />
+        </FieldRow>
+      )}
+
+      {isPassage && (
+        <FieldRow label="Style">
+          <SelectField ariaLabel="Passage style" value={variant} options={PASSAGE_VARIANT_OPTIONS} onChange={setVariant} />
         </FieldRow>
       )}
 

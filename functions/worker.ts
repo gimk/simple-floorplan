@@ -534,8 +534,8 @@ const PROJECT_DOC_DEFS = {
       sillCm: { type: 'number', minimum: 0 },
       variant: {
         type: 'string',
-        enum: ['standard', 'pocket', 'bypass', 'french', 'sliding', 'casement', 'double-casement'],
-        description: 'Door styles: standard, pocket, bypass, french. Window styles: standard, sliding, casement, double-casement. Omitted means standard.',
+        enum: ['standard', 'pocket', 'bypass', 'bypass-glass', 'french', 'french-glass', 'sliding', 'casement', 'double-casement', 'arch'],
+        description: 'Door styles: standard, pocket, bypass, bypass-glass, french, french-glass. Window styles: standard, sliding, casement, double-casement. Passage styles (kind opening): standard (square), arch. Omitted means standard.',
       },
     },
   },

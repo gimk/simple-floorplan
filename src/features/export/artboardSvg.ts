@@ -506,7 +506,7 @@ function openingSvg(op: Opening, ctx: Ctx, wall: OpeningWall | null): string[] {
     const attrs =
       `stroke="${LINE}" stroke-width="${num(ctx.u(p.weight ?? 1))}"` +
       (p.opacity === undefined ? '' : ` stroke-opacity="${num(p.opacity)}"`) +
-      (p.dashed ? ` stroke-dasharray="${num(ctx.u(3))} ${num(ctx.u(3))}"` : '')
+      (p.dashed ? ` stroke-dasharray="${num(ctx.u(p.dash?.[0] ?? 3))} ${num(ctx.u(p.dash?.[1] ?? 3))}"` : '')
     if (p.closed) {
       out.push(
         `      <polygon points="${p.pts.map((q) => `${num(q.x)},${num(q.y)}`).join(' ')}" ` +

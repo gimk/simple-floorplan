@@ -162,6 +162,11 @@ export type OpeningSymbolPath = {
   weight?: number
   opacity?: number
   dashed?: boolean
+  /**
+   * Dash pattern in px (on, off) of a dashed stroke; default 3 3, the pocket receiver look. An arch
+   * passage uses 6 4, the architectural dash of an element above the cut plane.
+   */
+  dash?: readonly [number, number]
 }
 
 /** Quarter-circle door swing arc: `M from A radius radius 0 0 sweepFlag to`. */
@@ -293,7 +298,12 @@ export function openingSymbol(op: Opening, u: (px: number) => number): OpeningSy
     return { wallLine: false, paths: frame, arcs: [] }
   }
 
-  // 'opening': the plain wall gap, made visible by the end ticks the renderers add.
+  // 'opening': the plain wall gap, made visible by the end ticks the renderers add. An arch passage
+  // is over the cut plane, so its gap also gets the architectural dashed line across it, on the
+  // wall centre line (the renderers shift the symbol onto the wall for a thick wall).
+  if (variant === 'arch') {
+    return { wallLine: false, paths: [seg(-half, 0, half, 0, { dashed: true, dash: [6, 4] })], arcs: [] }
+  }
   return { wallLine: false, paths: [], arcs: [] }
 }
 

@@ -186,7 +186,7 @@ export function describeSelection(doc: ProjectDoc, sel: Selection): string {
   }
   if (sel.kind === 'opening') {
     const o = ab.openings.find((x) => x.id === sel.openingId)
-    return o ? `${o.kind === 'opening' ? 'Opening' : o.kind === 'door' ? 'Door' : 'Window'}, ${formatLengthCm(o.widthCm, precision)} centimeters wide` : ''
+    return o ? `${o.kind === 'opening' ? 'Passage' : o.kind === 'door' ? 'Door' : 'Window'}, ${formatLengthCm(o.widthCm, precision)} centimeters wide` : ''
   }
   if (sel.kind === 'furnitureMulti') {
     const count = ab.furniture.filter((x) => sel.furnitureIds.includes(x.id)).length

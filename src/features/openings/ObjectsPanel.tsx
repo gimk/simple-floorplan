@@ -1,5 +1,5 @@
 // Left-panel content of Plan mode (documentation/agent-guide.md):
-//   - "Openings": Door / Window / Opening picker buttons. A click arms the place-opening tool with
+//   - "Openings": Door / Window / Passage picker buttons. A click arms the place-opening tool with
 //     that kind; a second click on the active item goes back to Select. The placing hint shows only
 //     while a kind is armed: when idle the section stays one clean 3-cell strip.
 //   - "Reference": the canvas images of the project, one click to select one, plus a compact
@@ -29,7 +29,7 @@ type PickerItem = {
   label: string
   /** Small line under the label: the default width used by a new opening. */
   detail: string
-  /** Styles the Inspect card offers for this kind (none for a plain opening). */
+  /** Styles the Inspect card offers for this kind (none for a plain passage). */
   styles?: string
   icon: ReactNode
 }
@@ -58,8 +58,9 @@ const PICKERS: readonly PickerItem[] = [
   },
   {
     kind: 'opening',
-    label: 'Opening',
+    label: 'Passage',
     detail: `${DEFAULT_OPENING_WIDTH_CM.opening} cm`,
+    styles: 'Square · Arch',
     icon: <RectangleHorizontal size={16} strokeWidth={1.25} aria-hidden="true" />,
   },
 ]

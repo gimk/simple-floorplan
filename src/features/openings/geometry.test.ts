@@ -438,6 +438,21 @@ describe('openingSymbol', () => {
     expect(s).toEqual({ wallLine: false, paths: [], arcs: [] })
   })
 
+  it('arch passage: the gap plus a dashed line across it on the wall centre line', () => {
+    const passage = op({ kind: 'opening', hinge: undefined, swing: undefined })
+    const arch = openingSymbol({ ...passage, variant: 'arch' }, u)
+    expect(arch.wallLine).toBe(false)
+    expect(arch.arcs).toHaveLength(0)
+    expect(arch.paths).toHaveLength(1)
+    // One straight line over the whole gap (60..140 on y = 50).
+    expect(arch.paths[0].pts).toEqual([{ x: 60, y: 50 }, { x: 140, y: 50 }])
+    expect(arch.paths[0].dashed).toBe(true)
+    expect(arch.paths[0].dash).toEqual([6, 4])
+    // The square passage keeps no dashed line at all.
+    const square = openingSymbol({ ...passage, variant: 'standard' }, u)
+    expect(square.paths.some((p) => p.dashed)).toBe(false)
+  })
+
   it('draws on a rotated wall with the same geometry', () => {
     const vertical = op({ angleDeg: 90, xCm: 100, yCm: 0 }) // y -40..40 on x = 100
     const s = openingSymbol({ ...vertical, variant: 'bypass' }, u)

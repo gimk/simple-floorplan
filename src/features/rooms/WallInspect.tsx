@@ -75,7 +75,7 @@ function openingsHint(openings: Opening[]): string {
   return `${count} on this wall (${kinds})`
 }
 
-const OPENING_LABEL = { door: 'Door', window: 'Window', opening: 'Opening' } as const
+const OPENING_LABEL = { door: 'Door', window: 'Window', opening: 'Passage' } as const
 
 /** Choices of the Kind dropdown of the add-opening form, in the order of the panel. */
 const OPENING_KIND_CHOICES = (['door', 'window', 'opening'] as const).map((kind) => ({

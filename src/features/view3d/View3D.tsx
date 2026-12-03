@@ -622,11 +622,18 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     for (const model of w.openingModels) {
       for (const p of model.parts) {
         const g = geo(new THREE.BoxGeometry(p.su, p.sy, p.sd))
-        const mesh = new THREE.Mesh(g, p.kind === 'glass' ? glassMat : std(p.color, { roughness: 0.6 }))
+        // An arch spandrel slice is part of the wall: the same matte concrete as the wall faces, and no
+        // edge outline (the slices would show as vertical stripes on the wall).
+        const spandrel = p.kind === 'spandrel'
+        const material = p.kind === 'glass' ? glassMat : spandrel ? std(p.color, concrete) : std(p.color, { roughness: 0.6 })
+        const mesh = new THREE.Mesh(g, material)
         mesh.position.set(p.u, p.y, s * p.d)
         mesh.rotation.y = -s * p.rotation
         const meshes: THREE.Object3D[] = [mesh]
-        if (p.solid) {
+        if (spandrel) {
+          mesh.castShadow = true
+          mesh.receiveShadow = true
+        } else if (p.solid) {
           mesh.castShadow = true
           mesh.receiveShadow = true
           const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g)), edgeMat)
