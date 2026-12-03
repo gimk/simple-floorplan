@@ -253,7 +253,6 @@ function DesktopApp() {
   const uiHidden = useUi((s) => s.uiHidden)
   const showGrid = useUi((s) => s.showGrid)
   const isMd = useMediaQuery('(min-width: 768px)')
-  const isLg = useMediaQuery('(min-width: 1024px)')
   // Wall-length editor request + the selection object that opened it (see `wallEditor` below).
   const [editWall, setEditWall] = useState<{ req: EditWallRequest; openedWith: Selection } | null>(null)
 
@@ -887,9 +886,10 @@ function DesktopApp() {
     setUi({ activeArtboardId: id, selection: { kind: 'artboard', artboardId: id }, tool: 'select' })
   }
   const leftInline = isMd && !leftCollapsed && !uiHidden
-  const inspectInline = isLg && !inspectCollapsed && !uiHidden
+  // Both panels are docked from 768 px (tablet) up: there is no button to open a drawer any more.
+  const inspectInline = isMd && !inspectCollapsed && !uiHidden
   const leftSheet = !isMd && drawer === 'left' && !uiHidden
-  const inspectSheet = !isLg && drawer === 'inspect' && !uiHidden
+  const inspectSheet = !isMd && drawer === 'inspect' && !uiHidden
   const closeDrawer = () => setUi({ drawer: null })
   const leftName = mode === 'plan' ? 'Objects panel' : mode === 'views' ? 'View panel' : 'Furniture panel'
 
