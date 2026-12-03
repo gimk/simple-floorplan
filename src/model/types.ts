@@ -94,7 +94,7 @@ export const FURNITURE_MODELS = [
   'pedestal', 'tallStorage', 'bookshelf', 'wallShelf', 'lowStorage', 'tvUnit', 'counter', 'sink', 'cooker', 'appliance',
   'drumAppliance', 'americanFridge', 'bathtub', 'shower', 'toilet', 'basin', 'rug',
   'personStand', 'personWalk', 'personSit', 'personSitFloor',
-  'toyChest', 'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'bench', 'barStool',
+  'toyChest', 'bunkBed', 'changingTable', 'dressingTable', 'mirrorWardrobe', 'recliner', 'chaiseLongue', 'ottoman', 'storageSeat', 'bench', 'barStool',
   'piano', 'grandPiano', 'fireplace', 'tv', 'radiator', 'wallCabinet', 'tallUnit', 'tallCabinet', 'rangeHood', 'kitchenTrolley',
   'bidet', 'towelRail', 'vanityUnit', 'cornerBath', 'showerScreen', 'lDesk', 'monitor', 'filingCabinet',
   'coatRack', 'boiler', 'ironingBoard', 'laundryBasket',

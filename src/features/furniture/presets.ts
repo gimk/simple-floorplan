@@ -118,6 +118,7 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
   { id: 'sideboard', name: 'Sideboard', shape: 'rect', widthCm: 160, depthCm: 45, color: DEFAULT_PRESET_COLOR, heightCm: 80, showDirection: true },
   { id: 'tv-unit', name: 'TV Unit', shape: 'rect', widthCm: 180, depthCm: 40, color: DEFAULT_PRESET_COLOR, heightCm: 120, showDirection: true },
   { id: 'shoe-cabinet', name: 'Shoe Cabinet', shape: 'rect', widthCm: 80, depthCm: 30, color: DEFAULT_PRESET_COLOR, heightCm: 100, showDirection: true },
+  { id: 'storage-seat', name: 'Storage Seat Cube', shape: 'rect', widthCm: 45, depthCm: 40, color: DEFAULT_PRESET_COLOR, heightCm: 45, showDirection: true, model: 'storageSeat' },
   { id: 'toy-chest', name: 'Toy Chest', shape: 'rect', widthCm: 80, depthCm: 45, color: DEFAULT_PRESET_COLOR, heightCm: 55, showDirection: true, model: 'toyChest' },
   { id: 'mirror-wardrobe', name: 'Mirror Wardrobe', shape: 'rect', widthCm: 100, depthCm: 60, color: DEFAULT_PRESET_COLOR, heightCm: 210, showDirection: true, model: 'mirrorWardrobe' },
   // Kitchen
@@ -241,6 +242,7 @@ export const FURNITURE_CATEGORY_BY_ID: Record<string, string> = {
   sideboard: 'Storage',
   'tv-unit': 'Storage',
   'shoe-cabinet': 'Storage',
+  'storage-seat': 'Storage',
   'toy-chest': 'Storage',
   'mirror-wardrobe': 'Storage',
   'kitchen-counter': 'Kitchen',

@@ -15,7 +15,7 @@ const EXPECTED: Record<string, FurnitureArchetype> = {
   bed: 'bed', 'single-bed': 'bed', 'bed-140': 'bed', 'bed-180': 'bed', 'baby-cot': 'cot', 'bedside-table': 'pedestal',
   sofa: 'sofa', armchair: 'sofa', 'sofa-2': 'sofa', 'corner-sofa': 'cornerSofa', 'dining-chair': 'chair', 'office-chair': 'officeChair',
   'dining-table': 'table', 'round-table': 'roundTable', 'coffee-table': 'table', desk: 'desk', 'dining-table-4': 'table', 'side-table': 'roundTable',
-  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'wall-shelf': 'wallShelf', 'wall-shelves': 'wallShelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'toy-chest': 'toyChest',
+  wardrobe: 'tallStorage', bookshelf: 'bookshelf', 'wall-shelf': 'wallShelf', 'wall-shelves': 'wallShelf', 'chest-of-drawers': 'lowStorage', sideboard: 'lowStorage', 'tv-unit': 'tvUnit', 'shoe-cabinet': 'tallStorage', 'storage-seat': 'storageSeat', 'toy-chest': 'toyChest',
   'kitchen-counter': 'counter', 'base-cabinet-60': 'counter', 'sink-unit': 'sink', cooker: 'cooker', dishwasher: 'appliance', 'kitchen-washing-machine': 'drumAppliance', fridge: 'appliance',
   'american-fridge': 'americanFridge', 'kitchen-island': 'counter', bathtub: 'bathtub', 'shower-tray': 'shower', toilet: 'toilet',
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
@@ -49,8 +49,8 @@ const radii = [0, 0, 0, 0] as [number, number, number, number]
 const EPS = 1e-6
 
 describe('furnitureSolids', () => {
-  it('covers all 109 presets in the expected map', () => {
-    expect(FURNITURE_PRESETS).toHaveLength(109)
+  it('covers all 110 presets in the expected map', () => {
+    expect(FURNITURE_PRESETS).toHaveLength(110)
     expect(Object.keys(EXPECTED).sort()).toEqual(FURNITURE_PRESETS.map((p) => p.id).sort())
   })
 
@@ -785,6 +785,25 @@ describe('cabinets, kitchen units and bathroom models', () => {
       expect(Math.abs(h.cx)).toBeLessThan(p.widthCm / 4) // next to the centre gap
     }
     expect(parts.some((q) => Math.abs(top(q) - H) < EPS && q.sx === p.widthCm && q.sz === p.depthCm)).toBe(true)
+  })
+
+  it('storage seat cube: a cushion top at H, a drawer front and a handle in front of it', () => {
+    const p = FURNITURE_PRESETS.find((x) => x.id === 'storage-seat')!
+    const H = p.heightCm ?? 0
+    const parts = partsOf('storage-seat')
+    // The highest part is the seat cushion, and its top is the item height.
+    const highest = parts.reduce((a, b) => (top(b) > top(a) ? b : a))
+    expect(top(highest)).toBeCloseTo(H, 2)
+    expect(Math.abs(top(highest) - H)).toBeLessThanOrEqual(0.01)
+    // One drawer front on the -z face, and a metal bar handle standing in front of it.
+    const front = parts.find((q) => q.color === shades.light && q.cz < 0 && Math.abs(q.sz - 1.2) < 0.01)!
+    expect(front).toBeDefined()
+    const handles = parts.filter((q) => q.color === shades.metal)
+    expect(handles).toHaveLength(1)
+    expect(handles[0].cz).toBeLessThan(front.cz) // more negative than the front face of the carcass
+    expect(handles[0].sx).toBeGreaterThan(handles[0].sy) // horizontal bar
+    expect(parts.length).toBeGreaterThanOrEqual(6)
+    expect(parts.length).toBeLessThanOrEqual(40)
   })
 
   it('bookshelf: side panels to the top, shelves between them, and books in varied shades', () => {

@@ -96,7 +96,7 @@ export const PRESET_ARCHETYPE: Readonly<Record<string, FurnitureArchetype>> = {
   washbasin: 'basin', 'double-washbasin': 'basin', 'washing-machine': 'drumAppliance', dryer: 'drumAppliance',
   rug: 'rug', 'rug-160': 'rug', 'round-rug': 'rug',
   'bunk-bed': 'bunkBed', 'changing-table': 'changingTable', 'dressing-table': 'dressingTable', 'mirror-wardrobe': 'mirrorWardrobe',
-  recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', bench: 'bench', 'bar-stool': 'barStool',
+  recliner: 'recliner', 'chaise-longue': 'chaiseLongue', ottoman: 'ottoman', 'storage-seat': 'storageSeat', bench: 'bench', 'bar-stool': 'barStool',
   'extending-table': 'table', 'console-table': 'table',
   'wall-pegboard': 'pegboard', 'wall-cabinet': 'wallCabinet', 'tall-unit': 'tallUnit', 'tall-cabinet': 'tallCabinet', 'range-hood': 'rangeHood', 'corner-cabinet': 'counter',
   'kitchen-trolley': 'kitchenTrolley', freezer: 'appliance',
@@ -142,6 +142,7 @@ export function furnitureArchetype(
   if (has('recliner')) return 'recliner'
   if (has('chaise longue', 'chaise')) return 'chaiseLongue'
   if (has('corner sofa')) return 'cornerSofa'
+  if (has('storage seat', 'storage cube', 'shoe bench', 'entry bench', 'entryway bench')) return 'storageSeat'
   if (has('ottoman', 'pouf')) return 'ottoman'
   if (has('sofa', 'armchair', 'couch')) return 'sofa'
   if (has('office chair')) return 'officeChair'
@@ -918,6 +919,34 @@ function lowStorage(c: Ctx, s: Shades) {
 }
 
 /**
+ * Entrance storage seat cube: a recessed plinth, the carcass, one big drawer front with a bar handle near its
+ * top edge, a frame board, and a padded seat cushion whose top is the item height.
+ * The front is -z.
+ */
+function storageSeat(c: Ctx, s: Shades) {
+  const { W, D, H } = c
+  const gap = frontGap(c)
+  const ph = Math.min(H * 0.1, clamp(H * 0.06, 1.5, 6)) // recessed plinth
+  const ct = Math.min(H * 0.2, clamp(H * 0.12, 3, 8)) // seat cushion thickness
+  const bt = Math.min(1, Math.max(MIN_SIZE, H * 0.02)) // frame board under the cushion
+  const carcassTop = Math.max(ph + MIN_SIZE, H - ct - bt) // top of the carcass
+  const zFace = -D / 2 + gap + FR // plain front plane of the carcass
+  // Recessed plinth (inset 2 cm each side) and the carcass from the plinth up to the frame board.
+  box(c, 0, 0, (zFace + D / 2) / 2, Math.max(MIN_SIZE, W - 4), ph, Math.max(MIN_SIZE, D / 2 - zFace), s.dark)
+  span(c, -W / 2, W / 2, ph, carcassTop, zFace, D / 2, s.base)
+  // One large drawer front over the whole carcass front, with a small reveal all round.
+  const rv = clamp(Math.min(W, carcassTop - ph) * 0.02, 0.4, 1) // reveal
+  const fw = Math.max(MIN_SIZE, W - 2 * rv)
+  const y0 = ph + rv, y1 = Math.max(y0 + MIN_SIZE, carcassTop - rv)
+  box(c, 0, y0, zFace - FR / 2, fw, y1 - y0, FR, s.light)
+  barHandle(c, s, 0, y0 + (y1 - y0) * 0.78, zFace - FR, gap, Math.min(fw * 0.5, 18))
+  // Frame board at the top of the carcass, then the padded cushion: full width less 1 cm, its top exactly at H.
+  box(c, 0, carcassTop, 0, W, bt, D, s.base)
+  const cr = Math.min(3, Math.max(2, Math.min(W, D) * 0.06))
+  rbox(c, 0, carcassTop + bt, 0, Math.max(MIN_SIZE, W - 2), Math.max(MIN_SIZE, H - carcassTop - bt), Math.max(MIN_SIZE, D - 2), s.light, [cr, cr, cr, cr])
+}
+
+/**
  * TV unit: 4 short legs, a carcass with an open shelf compartment in the middle (a dark cavity with a shelf
  * board) and a drawer front with a bar handle on each side, a top slab, and a flat-screen TV standing on top.
  * The front is -z.
@@ -1517,7 +1546,7 @@ function single(c: Ctx, shape: 'rect' | 'circle', radii: Radii, color: string) {
 const BUILDERS: Partial<Record<FurnitureArchetype, (c: Ctx, s: Shades) => void>> = {
   ...KITCHEN_LIGHTS_BUILDERS, ...LIVING_BUILDERS, ...ROOMS_BUILDERS, ...OUTDOOR_BUILDERS,
   bed, cot, sofa, cornerSofa, chair, officeChair, table, desk, roundTable, pedestal, tallStorage, bookshelf, wallShelf,
-  lowStorage, tvUnit, counter, sink, cooker, appliance, drumAppliance, americanFridge, bathtub, shower, toilet, basin,
+  lowStorage, storageSeat, tvUnit, counter, sink, cooker, appliance, drumAppliance, americanFridge, bathtub, shower, toilet, basin,
   personStand, personWalk, personSit, personSitFloor,
 }
 

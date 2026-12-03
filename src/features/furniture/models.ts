@@ -64,6 +64,7 @@ export const FURNITURE_MODEL_LABELS: readonly {
   { value: 'toyChest', label: 'Toy chest', category: 'Storage' },
   { value: 'tvUnit', label: 'TV unit', category: 'Storage' },
   { value: 'tallStorage', label: 'Wardrobe / tall cabinet', category: 'Storage' },
+  { value: 'storageSeat', label: 'Storage seat cube (drawer)', category: 'Storage' },
   // Kitchen
   { value: 'americanFridge', label: 'American fridge', category: 'Kitchen' },
   { value: 'cooker', label: 'Cooker', category: 'Kitchen' },
