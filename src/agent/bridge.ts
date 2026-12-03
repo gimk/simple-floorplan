@@ -142,7 +142,7 @@ export function createAgentBridge(): SfpAgentBridge {
     undo: () => stateChanged(() => useDoc.getState().undo()),
     redo: () => stateChanged(() => useDoc.getState().redo()),
     setMode: (mode) => {
-      // Views mode is a read-only 3D surface (same reset as the Mode control in App.tsx): no 2D tool,
+      // View mode is a read-only 3D surface (same reset as the Mode control in App.tsx): no 2D tool,
       // selection, placing, calibration or pinned measurement survives the switch.
       if (mode === 'views') {
         useUi.getState().set({ mode, tool: 'select', selection: { kind: 'none' }, placingOpeningKind: null, calibratingImageId: null, pinnedTape: null })

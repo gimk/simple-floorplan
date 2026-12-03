@@ -1,5 +1,5 @@
 // Phone shell: a strict read-only viewer. Top bar (plan name + Plans sheet), the canvas or the 3D view,
-// and a bottom tab bar (Plan / Design / Views). There is no tool, no inspector, no library and no edit
+// and a bottom tab bar (Plan / Design / View). There is no tool, no inspector, no library and no edit
 // path: the canvas ignores edit input (see Viewport, uiStore.viewerMode) and nothing here writes a document.
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Maximize2 } from 'lucide-react'
@@ -24,7 +24,7 @@ import { PlansList } from './PlansList'
 import { PlansSheet } from './PlansSheet'
 import { artboardsOfPage, isEmptyPlan } from './plans'
 
-// 'three' lives in its own chunk: it loads only when the Views tab opens.
+// 'three' lives in its own chunk: it loads only when the View tab opens.
 const View3D = lazy(() => import('../../features/view3d/View3D'))
 
 const noop = () => {}

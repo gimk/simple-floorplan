@@ -30,7 +30,7 @@ describe('ShortcutsModal markup', () => {
     expect(html.indexOf('aria-label="Search shortcuts"')).toBeGreaterThan(-1)
     expect(html.indexOf('aria-label="Search shortcuts"')).toBeLessThan(html.indexOf('aria-label="Close"'))
     expect(html).toContain('role="radiogroup"')
-    for (const label of ['All', 'Plan', 'Design', 'Views']) expect(html).toContain(`<span class="min-w-0 truncate">${label}</span>`)
+    for (const label of ['All', 'Plan', 'Design', 'View']) expect(html).toContain(`<span class="min-w-0 truncate">${label}</span>`)
   })
 
   it('follows the layout rules: wide card, bounded height, fixed header and footer, two columns', () => {
@@ -116,7 +116,7 @@ describe('ShortcutsModal platform and mode', () => {
     expect(html).toContain(`${expected} shortcuts`)
     expect(html).toContain('data-shortcut="walls"')
     expect(html).not.toContain('data-shortcut="group"')
-    expect(html).toMatch(/aria-checked="true"[^>]*><span class="min-w-0 truncate">Views</)
+    expect(html).toMatch(/aria-checked="true"[^>]*><span class="min-w-0 truncate">View</)
   })
 })
 

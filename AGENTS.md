@@ -3,7 +3,7 @@
 Simple Floorplan is a web app to draw 2D floor plans for apartment renovation. It uses
 Vite, React 19, TypeScript and Tailwind v4. Three modes: **Plan** (key `1`: artboards,
 rooms, walls, openings, reference images), **Design** (key `2`: furniture and the tape
-tool) and **Views** (key `3`: the 3D view). A phone (<768px) gets a read-only viewer in
+tool) and **View** (key `3`: the 3D view). A phone (<768px) gets a read-only viewer in
 `src/shell/mobile/`. The SVG canvas is in `src/canvas/`. The shared command layer is in
 `src/core/`. Cloud sync is optional: a Cloudflare Worker in `functions/worker.ts`, D1 for
 the project documents, R2 for the images. The `sfp` CLI is `cli/sfp.mjs`. The MCP server

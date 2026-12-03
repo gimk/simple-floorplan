@@ -153,7 +153,7 @@ describe('catalog', () => {
     expect(chordText('distribute-h', false)).toEqual(['Shift Alt H'])
   })
 
-  it('lists the Walk shortcuts in the Views group only', () => {
+  it('lists the Walk shortcuts in the View group only', () => {
     expect(chordText('walk-move', false)).toEqual(['W A S D'])
     expect(chordText('walk-run', false)).toEqual(['Shift'])
     expect(chordText('walk-exit', false)).toEqual(['Esc'])

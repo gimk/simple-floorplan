@@ -1,6 +1,7 @@
 // Read-only reference card of Design mode: the usual planning sizes (see ./measurements).
 // It sits at the bottom of the right Inspect panel, under whatever card the selection shows.
-// Collapsible and closed on the first visit, so it never pushes the working card out of the way.
+// Always open, like the other sections (no toggle). The list has a capped height and scrolls on its own,
+// so the card never pushes the working card out of the way.
 // One group at a time: a `ChipGroup` of the short group names picks the group (the same square chips
 // as the preset filters), the chip row is the only heading of the list, and the last choice is kept
 // in localStorage. Each row puts the label on the left (it may wrap) and the value on the right
@@ -8,7 +9,6 @@
 // and the phone bottom sheet without a horizontal scroll.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Every size prints in mono digits.
 import { useState } from 'react'
-import { Ruler } from 'lucide-react'
 import { ChipGroup, PanelSection } from '../../shell/panel'
 import { MEASUREMENT_GROUPS } from './measurements'
 
@@ -47,21 +47,17 @@ export function MeasurementCheatsheet() {
 
   return (
     <PanelSection
-      title="Measurements"
-      icon={<Ruler size={14} strokeWidth={1.25} aria-hidden="true" />}
-      collapsible
-      defaultOpen={false}
-    >
+      title="Guidelines">
       <ChipGroup
-        ariaLabel="Measurement groups"
+        ariaLabel="Guideline groups"
         value={group.short}
         onChange={select}
         options={MEASUREMENT_GROUPS.map((g) => ({ value: g.short, label: g.short }))}
       />
 
-      <dl className="mt-2 divide-y divide-rule-hair">
+      <dl className="max-h-[28dvh] divide-y divide-rule-hair overflow-y-auto overscroll-contain">
         {group.items.map((item) => (
-          <div key={item.label} className="py-2">
+          <div key={item.label} className="py-1.5">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="min-w-0 text-xs text-ink-2">{item.label}</dt>
               <dd className="shrink-0 whitespace-nowrap font-mono text-sm font-medium tabular-nums text-ink">

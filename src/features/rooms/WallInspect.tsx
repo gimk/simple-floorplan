@@ -17,7 +17,6 @@ import {
   FieldRow,
   BTN,
   IconButton,
-  INPUT,
   LABEL,
   MUTED,
   NumberField,
@@ -25,6 +24,7 @@ import {
   RowButton,
   RowList,
   Segmented,
+  SelectField,
   StatGrid,
   formatDecimal,
 } from '../../shell/panel'
@@ -77,6 +77,12 @@ function openingsHint(openings: Opening[]): string {
 
 const OPENING_LABEL = { door: 'Door', window: 'Window', opening: 'Opening' } as const
 
+/** Choices of the Kind dropdown of the add-opening form, in the order of the panel. */
+const OPENING_KIND_CHOICES = (['door', 'window', 'opening'] as const).map((kind) => ({
+  value: kind,
+  label: OPENING_LABEL[kind],
+}))
+
 /** Select another wall of the same room. */
 function selectWall(artboardId: string, roomId: string, edgeIndex: number): void {
   useUi.getState().set({ activeArtboardId: artboardId, selection: { kind: 'wall', artboardId, roomId, edgeIndex } })
@@ -123,17 +129,17 @@ function AddOpeningForm({ artboardId, room, wall }: { artboardId: string; room: 
       <h3 className={`font-medium ${MUTED}`}>Add opening on wall</h3>
       <label className="flex flex-col gap-1" htmlFor={kindId}>
         <span className={LABEL}>Kind</span>
-        <select
+        <SelectField
           id={kindId}
-          data-testid="wall-add-opening-kind"
-          className={INPUT}
+          testId="wall-add-opening-kind"
+          ariaLabel="Opening kind"
           value={kind}
-          onChange={(e) => { setKind(e.target.value as OpeningKind); setWidth(null) }}
-        >
-          <option value="door">Door</option>
-          <option value="window">Window</option>
-          <option value="opening">Opening</option>
-        </select>
+          options={OPENING_KIND_CHOICES}
+          onChange={(value) => {
+            setKind(value as OpeningKind)
+            setWidth(null)
+          }}
+        />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="flex flex-col gap-1">

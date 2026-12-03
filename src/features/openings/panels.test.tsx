@@ -188,12 +188,14 @@ describe('OpeningInspect', () => {
   it('offers the four door styles and starts on standard', () => {
     const html = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o1" />)
     expect(html).toContain('aria-label="Door style"')
+    // The style field is a custom dropdown: the closed trigger prints the chosen style, and the
+    // other styles wait in the listbox, which only exists while the field is open.
+    expect(html).toContain('role="combobox"')
+    expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('>Standard<')
-    expect(html).toContain('>French (double)<')
-    expect(html).toContain('>Pocket sliding<')
-    expect(html).toContain('>Bypass sliding<')
-    // The standard choice is the one shown by a door without a variant.
-    expect(html).toContain('<option value="standard" selected="">')
+    expect(html).not.toContain('>French (double)<')
+    expect(html).not.toContain('>Pocket sliding<')
+    expect(html).not.toContain('>Bypass sliding<')
     // A plain opening has no style picker at all.
     const gap = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o6" />)
     expect(gap).toContain('Delete Opening')
@@ -210,37 +212,33 @@ describe('OpeningInspect', () => {
 
   it('hides the hinge flip on a french door: the pair is symmetric', () => {
     const html = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o3" />)
-    expect(html).toContain('<option value="french" selected="">')
+    expect(html).toContain('>French (double)<')
     expect(html).not.toContain('Hinge left')
     expect(html).toContain('wing in')
   })
 
   it('keeps the hinge flip but hides the swing flip on a pocket door', () => {
     const html = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o4" />)
-    expect(html).toContain('<option value="pocket" selected="">')
+    expect(html).toContain('>Pocket sliding<')
     expect(html).toContain('Hinge left')
     expect(html).not.toContain('wing in')
   })
 
-  it('offers the four window styles in a select and starts on standard', () => {
+  it('offers the four window styles in a dropdown and starts on standard', () => {
     const standard = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o2" />)
     expect(standard).toContain('aria-label="Window style"')
-    expect(standard).toContain('>Standard (fixed)<')
-    expect(standard).toContain('>Sliding<')
-    expect(standard).toContain('>Single casement<')
-    expect(standard).toContain('>Double casement<')
     // A window without a variant shows the standard style, stored as no variant at all.
-    expect(standard).toContain('<option value="standard" selected="">')
+    expect(standard).toContain('>Standard (fixed)<')
 
     const sliding = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o5" />)
-    expect(sliding).toContain('<option value="sliding" selected="">')
+    expect(sliding).toContain('>Sliding<')
     expect(sliding).not.toContain('aria-label="Door style"')
 
     const casement = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o7" />)
-    expect(casement).toContain('<option value="casement" selected="">')
+    expect(casement).toContain('>Single casement<')
 
     const doubleCasement = renderToStaticMarkup(<OpeningInspect artboardId={AB} openingId="o8" />)
-    expect(doubleCasement).toContain('<option value="double-casement" selected="">')
+    expect(doubleCasement).toContain('>Double casement<')
   })
 
   it('shows both flips on a single casement window, and only the swing flip on a double casement', () => {

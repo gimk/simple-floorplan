@@ -191,7 +191,7 @@ export function FurniturePanel() {
   const place = (item: NewItem, position?: 'top' | 'bottom') => {
     if (!artboard) return
     const world = canvasCenterWorld()
-    if (!world) return // no 2D canvas on screen (Views mode): nothing to place onto
+    if (!world) return // no 2D canvas on screen (View mode): nothing to place onto
     const key = `${Math.round(world.x)},${Math.round(world.y)}`
     if (key !== lastCenter.current) addCount.current = 0
     lastCenter.current = key
@@ -309,6 +309,7 @@ export function FurniturePanel() {
           <SelectField
             id={modelId}
             ariaLabel="Custom shape model"
+            searchable
             value={model}
             options={FURNITURE_MODEL_GROUPS}
             onChange={(value) => setModel(modelFromSelect(value) ?? 'box')}

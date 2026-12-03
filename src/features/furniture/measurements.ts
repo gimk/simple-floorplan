@@ -1,4 +1,4 @@
-// Reference dimensions shown by the "Measurements" cheatsheet at the bottom of the Design mode
+// Reference dimensions shown by the "Guidelines" cheatsheet at the bottom of the Design mode
 // Inspect panel (read-only). Values are the usual European (metric) planning sizes, in cm.
 // One group is shown at a time: a chip row selects the group, the rows of that group follow.
 // The order of the groups and of the rows is the reading order of the card.

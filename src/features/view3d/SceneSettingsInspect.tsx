@@ -1,11 +1,10 @@
-// Right Inspect panel of Views mode: scene settings of the 3D view (walls, projection, backdrop,
+// Right Inspect panel of View mode: scene settings of the 3D view (walls, projection, backdrop,
 // shadows) and the walk mode (eye height, field of view).
 // Beton & Verre: square cells, 1 px rules and ink tokens; the legacy dark backdrop is not offered.
-import { Box, Footprints } from 'lucide-react'
 import { useDoc } from '../../model/store'
 import { DEFAULT_CEILING_HEIGHT_CM } from '../../model/defaults'
 import type { ViewProjection, WallViewMode } from '../../model/types'
-import { BTN, HINT, LABEL, PanelSection, Segmented, StatGrid, SwitchRow, RangeField, formatDecimal } from '../../shell/panel'
+import { ActionBar, HINT, LABEL, PanelSection, Segmented, StatGrid, SwitchRow, RangeField, formatDecimal } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
 import { wallThicknessOf } from '../rooms/walls'
@@ -32,9 +31,6 @@ const BACKDROP_OPTIONS: { value: ViewBackdrop; label: string; title: string }[] 
   { value: 'city', label: 'City', title: 'City skyline' },
 ]
 
-/** One eye-height preset button under the Eye height slider. */
-const PRESET_BTN = `${BTN} flex-1 font-mono tabular-nums`
-
 export function SceneSettingsInspect() {
   const wallViewMode = useUi((s) => s.wallViewMode)
   const viewProjection = useUi((s) => s.viewProjection)
@@ -57,7 +53,7 @@ export function SceneSettingsInspect() {
 
   return (
     <>
-      <PanelSection title="Scene" icon={<Box size={14} strokeWidth={1.25} aria-hidden="true" />} description="3D settings">
+      <PanelSection title="Scene" description="3D settings">
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Walls (W)</span>
@@ -106,7 +102,9 @@ export function SceneSettingsInspect() {
             onChange={(c) => setUi({ viewLamps: c })}
           />
           <SwitchRow label="Simple furniture" checked={viewSimpleFurniture} onChange={(c) => setUi({ viewSimpleFurniture: c })} />
+          {/* Full-bleed schedule at the very bottom of the section, like the Room and Artboard cards. */}
           <StatGrid
+            className="-mb-3"
             items={[
               { label: 'Ceiling height', value: `${formatDecimal(ceiling, 0)} cm` },
               { label: 'Wall thickness', value: thickness > 0 ? `${formatDecimal(thickness, 0)} cm` : 'Thin' },
@@ -114,7 +112,7 @@ export function SceneSettingsInspect() {
           />
         </div>
       </PanelSection>
-      <PanelSection title="Walk" icon={<Footprints size={14} strokeWidth={1.25} aria-hidden="true" />} description="First person">
+      <PanelSection title="Walk" description="First person">
         <div className="flex flex-col gap-3">
           <SwitchRow
             label="Walk mode"
@@ -132,15 +130,16 @@ export function SceneSettingsInspect() {
               testId="walk-eye-height"
               onChange={(v) => setUi({ walkEyeHeightCm: clampEyeHeight(v, ceiling) })}
             />
-            {/* Presets only clamp to the ceiling limit: the seat and the standing eye of a person. */}
-            <div className="flex items-center gap-1">
-              <button type="button" className={PRESET_BTN} onClick={() => setUi({ walkEyeHeightCm: Math.min(120, maxEyeHeight) })}>
-                Seated
-              </button>
-              <button type="button" className={PRESET_BTN} onClick={() => setUi({ walkEyeHeightCm: Math.min(165, maxEyeHeight) })}>
-                Standing
-              </button>
-            </div>
+            {/* Presets only clamp to the ceiling limit: the seat and the standing eye of a person.
+                One sharp 2-cell bar, the same cells as the camera presets. */}
+            <ActionBar
+              columns={2}
+              ariaLabel="Eye height presets"
+              items={[
+                { key: 'seated', label: 'Seated', title: 'Seated eye height (120 cm)', onClick: () => setUi({ walkEyeHeightCm: Math.min(120, maxEyeHeight) }) },
+                { key: 'standing', label: 'Standing', title: 'Standing eye height (165 cm)', onClick: () => setUi({ walkEyeHeightCm: Math.min(165, maxEyeHeight) }) },
+              ]}
+            />
           </div>
           <RangeField
             label="Vertical FOV"

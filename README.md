@@ -2,7 +2,7 @@
 
 A 2D floor plan editor for apartment renovation, in the browser. It has a **Plan** mode
 (structure: artboards, rooms, walls, openings), a **Design** mode (furniture and tape),
-and a **Views** mode (3D). A phone gets a read-only viewer. Cloud sync is optional, with a
+and a **View** mode (3D). A phone gets a read-only viewer. Cloud sync is optional, with a
 Cloudflare Worker, D1 and R2.
 
 ## Quick start

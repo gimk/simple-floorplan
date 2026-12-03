@@ -295,6 +295,7 @@ export function FurnitureInspect({ artboardId, furnitureId }: FurnitureInspectPr
           <SelectField
             id={modelId}
             ariaLabel="Furniture 3D model"
+            searchable
             value={item.model ?? autoModel}
             options={FURNITURE_MODEL_GROUPS}
             onChange={(value) => {

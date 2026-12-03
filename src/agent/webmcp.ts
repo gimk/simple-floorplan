@@ -104,7 +104,7 @@ export function createWebMcpTools(bridge: SfpAgentBridge): WebMcpTool[] {
       }),
       execute: (input) => {
         if (input.mode === 'plan' || input.mode === 'design' || input.mode === 'views') bridge.setMode(input.mode)
-        // Views mode has no 2D tool: a tool sent with mode 'views' must not stay armed.
+        // View mode has no 2D tool: a tool sent with mode 'views' must not stay armed.
         if (typeof input.tool === 'string' && input.mode !== 'views') bridge.setTool(input.tool as Parameters<SfpAgentBridge['setTool']>[0])
         if (typeof input.activeArtboardId === 'string' && !bridge.setActiveArtboard(input.activeArtboardId)) {
           return json({ ok: false, error: `Artboard "${input.activeArtboardId}" not found.` }, true)

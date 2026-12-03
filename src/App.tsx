@@ -1,7 +1,7 @@
 // v2 shell: top bar (title, mode, undo/redo, JSON export/import, add image), left panel,
 // SVG canvas (grid, reference images, artboard frames), right Inspect panel.
 import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react'
-import { Download, ClipboardCopy, ClipboardPaste, Ellipsis, ImagePlus, Keyboard, PanelLeft, PanelRight, Pencil, PenTool, Redo2, Square, Undo2, Upload, X } from 'lucide-react'
+import { Download, ClipboardCopy, ClipboardPaste, Ellipsis, ImagePlus, Keyboard, Pencil, PenTool, Redo2, Square, Undo2, Upload, X } from 'lucide-react'
 import { useStore } from 'zustand'
 import { Viewport } from './canvas/Viewport'
 import { ArtboardContent, ArtboardInspect, ArtboardsLayer } from './features/artboards'
@@ -90,7 +90,7 @@ initTheme()
 const MODES: { value: Mode; label: string; title: string; shortcut: string }[] = [
   { value: 'plan', label: 'Plan', title: 'Plan (1)', shortcut: '1' },
   { value: 'design', label: 'Design', title: 'Design (2)', shortcut: '2' },
-  { value: 'views', label: 'Views', title: 'Views (3)', shortcut: '3' },
+  { value: 'views', label: 'View', title: 'View (3)', shortcut: '3' },
 ]
 
 /** Text button of the inverted black top bar (Add image). 36 px high, 44 px on a coarse pointer. */
@@ -106,7 +106,13 @@ const REDO_KEYS = isMac ? '⌘⇧Z' : 'Ctrl+Y'
 const isEditable = (t: EventTarget | null) => {
   const el = t as HTMLElement | null
   return (
-    !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
+    !!el &&
+    (el.tagName === 'INPUT' ||
+      el.tagName === 'TEXTAREA' ||
+      el.tagName === 'SELECT' ||
+      el.isContentEditable ||
+      // The trigger of a custom dropdown (SelectField) owns its keys, open or closed.
+      !!el.closest?.('[data-select-field]'))
   )
 }
 
@@ -156,7 +162,7 @@ const ALIGN_CODES: Record<string, AlignOp> = {
   KeyV: 'center-v',
 }
 
-// 'three' lives in its own chunk: it loads only when Views mode opens.
+// 'three' lives in its own chunk: it loads only when View mode opens.
 const View3D = lazy(() => import('./features/view3d/View3D'))
 
 /** Modal to paste project JSON text (no file picker). Same parsing as the file import, incl. v1 conversion. */
@@ -205,7 +211,7 @@ function PasteJsonModal({ onClose, onImported }: { onClose: () => void; onImport
 }
 
 /** Name of a mode in a sentence, for the hints of the actions that need Plan mode. */
-const modeName = (mode: Mode): string => (mode === 'views' ? 'Views' : mode === 'design' ? 'Design' : 'Plan')
+const modeName = (mode: Mode): string => (mode === 'views' ? 'View' : mode === 'design' ? 'Design' : 'Plan')
 
 const key0 = (e: KeyboardEvent) => e.key.toLowerCase()
 
@@ -314,7 +320,7 @@ function DesktopApp() {
       // Nothing below may fire behind an open cheat sheet, More menu or dialog.
       if (shortcutsBlocked({ shortcutsOpen: useUi.getState().shortcutsOpen, moreOpen: moreOpenRef.current }, document)) return
       // Plain '1' / '2' / '3' switch the mode (same state reset as the Mode control). They come
-      // first so that they keep working in Views mode, where every other shortcut is off.
+      // first so that they keep working in View mode, where every other shortcut is off.
       // Shift is excluded: on AZERTY, Shift+1 / Shift+2 report key '1' / '2' and are the fit shortcuts.
       if (plain && !e.shiftKey && (key === '1' || key === '2' || key === '3')) {
         e.preventDefault()
@@ -369,7 +375,7 @@ function DesktopApp() {
           return
         }
       }
-      // Views mode is a read-only 3D surface: no 2D tool, edit or selection shortcut runs there.
+      // View mode is a read-only 3D surface: no 2D tool, edit or selection shortcut runs there.
       // Undo / redo, the zoom keys and the panel-hiding toggle above stay live.
       if (useUi.getState().mode === 'views') return
       // Cmd/Ctrl+' shows or hides the canvas grid. Matched on the key character and on the
@@ -776,7 +782,7 @@ function DesktopApp() {
   const addRefImages = async (files: FileList | null) => {
     const list = files ? [...files] : []
     if (list.length === 0) return
-    // No 2D canvas mounted (Views mode): the image still loads, on the world origin.
+    // No 2D canvas mounted (View mode): the image still loads, on the world origin.
     const center = canvasCenterWorld() ?? { x: 0, y: 0 }
     for (const file of list) {
       try {
@@ -885,13 +891,7 @@ function DesktopApp() {
   const leftSheet = !isMd && drawer === 'left' && !uiHidden
   const inspectSheet = !isLg && drawer === 'inspect' && !uiHidden
   const closeDrawer = () => setUi({ drawer: null })
-  const hasSelection = selection.kind !== 'none' && selectionExists
-  const leftName = mode === 'plan' ? 'Objects panel' : mode === 'views' ? 'Views panel' : 'Furniture panel'
-  const leftShown = isMd ? !leftCollapsed : drawer === 'left'
-  const inspectShown = isLg ? !inspectCollapsed : drawer === 'inspect'
-  const toggleLeft = () => (isMd ? setUi({ leftCollapsed: !leftCollapsed }) : setUi({ drawer: drawer === 'left' ? null : 'left' }))
-  const toggleInspect = () =>
-    isLg ? setUi({ inspectCollapsed: !inspectCollapsed }) : setUi({ drawer: drawer === 'inspect' ? null : 'inspect' })
+  const leftName = mode === 'plan' ? 'Objects panel' : mode === 'views' ? 'View panel' : 'Furniture panel'
 
   /** Phone: bottom sheet. Tablet: Inspect slides over from the right. */
   const sheetClass = () =>
@@ -919,14 +919,6 @@ function DesktopApp() {
         data-masthead="true"
         className={uiHidden ? 'hidden' : 'flex h-12 shrink-0 items-center gap-3 border-b-2 border-accent bg-ink px-3 text-paper'}
       >
-        {/* Left panel toggle, docked at the far left of the masthead (the canvas stays clean). */}
-        <IconButton
-          label={`${leftShown ? 'Hide' : 'Show'} ${leftName.toLowerCase()}`}
-          variant="masthead"
-          icon={<PanelLeft size={18} strokeWidth={1.25} />}
-          pressed={leftShown}
-          onClick={toggleLeft}
-        />
         <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center border border-accent bg-ink font-mono text-xs font-bold tracking-tight text-accent">SF</span>
         <div className="group relative flex w-44 shrink-0 flex-col justify-center lg:w-56">
           <div className="relative flex min-w-0 items-center">
@@ -1047,22 +1039,6 @@ function DesktopApp() {
               </div>
             )}
           </div>
-          {/* Right panel toggle, docked at the far right of the masthead. The orange dot marks a
-              live selection that the hidden Inspect panel would show. */}
-          <IconButton
-            label={`${inspectShown ? 'Hide' : 'Show'} inspect panel`}
-            variant="masthead"
-            icon={
-              <span className="relative flex">
-                <PanelRight size={18} strokeWidth={1.25} />
-                {hasSelection && !inspectShown && (
-                  <span data-testid="inspect-badge" className="absolute -right-1 -top-1 h-2 w-2 bg-accent" aria-hidden="true" />
-                )}
-              </span>
-            }
-            pressed={inspectShown}
-            onClick={toggleInspect}
-          />
           <input
             ref={imageRef}
             type="file"

@@ -1,14 +1,14 @@
 // Zoom and fit actions shared by the zoom pill, the keyboard shortcuts and the menus.
 // Kept out of ZoomControls.tsx so that file only exports components (fast refresh).
 //
-// Every action reads the 2D canvas element. In Views mode (or while the shell is hidden) that
+// Every action reads the 2D canvas element. In View mode (or while the shell is hidden) that
 // element is not mounted: the actions then do nothing instead of moving a view nobody sees.
 import { getActivePageId } from '../features/pages/activePage'
 import { docBounds, useDoc } from '../model/store'
 import { useUi } from './uiStore'
 import { clampZoom, fitView } from './viewMath'
 
-/** The 2D SVG canvas, or null when it is not mounted (Views mode, hidden UI, tests). */
+/** The 2D SVG canvas, or null when it is not mounted (View mode, hidden UI, tests). */
 function canvasEl(): SVGSVGElement | null {
   if (typeof document === 'undefined') return null
   return document.querySelector<SVGSVGElement>('svg[data-testid="floorplan-canvas"]')

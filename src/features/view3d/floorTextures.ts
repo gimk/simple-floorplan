@@ -1,4 +1,4 @@
-// Procedural floor textures for the 3D Views mode. One canvas per (pattern, fill), drawn in cm units so the
+// Procedural floor textures for the 3D View mode. One canvas per (pattern, fill), drawn in cm units so the
 // tile sizes match src/features/rooms/floorPatterns.ts. The caller builds floor UVs as (cm / tile size), so
 // one UV unit is one tile and the texture repeats with RepeatWrapping.
 import * as THREE from 'three'

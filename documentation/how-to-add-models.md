@@ -1,7 +1,7 @@
 # How to add a furniture model
 
 This guide shows how to add one new furniture or object model to Simple Floorplan.
-The model must show in 2D Design mode and in the 3D Views mode.
+The model must show in 2D Design mode and in the 3D View mode.
 This guide gives the exact files, the exact code shape and the checks.
 
 For the general rules of the repository, read `documentation/agent-guide.md`.
@@ -185,7 +185,7 @@ The corner radii come from `furnitureCornerRadiiCm(item)` (`src/features/furnitu
 
 ---
 
-## 4. 3D Views configuration
+## 4. 3D View configuration
 
 ### Units and axes
 
@@ -363,7 +363,7 @@ The PWA service worker can serve an old build. Clear it first.
 4. Press `2` for Design mode.
 5. Pick the category chip, then click the preset in the left panel. The item lands at the centre of the screen.
 6. Look at the plan symbol. Zoom in: the parts must appear from `SYMBOL_MIN_PX` (16 px).
-7. Press `3` for Views mode. Turn the camera around the item.
+7. Press `3` for View mode. Turn the camera around the item.
 8. Select the item in Design mode and change "Model" in the Inspect card. Both modes must follow.
 9. Press `Shift+H` and `Shift+V` to flip. Check that the 2D symbol and the 3D mesh both mirror.
 
@@ -386,4 +386,4 @@ The PWA service worker can serve an old build. Clear it first.
 - [ ] `npm test` passes.
 - [ ] `npx tsc -b` passes.
 - [ ] `npm run lint` passes.
-- [ ] The symbol shows in Design mode and the mesh shows in Views mode, after a service worker clear.
+- [ ] The symbol shows in Design mode and the mesh shows in View mode, after a service worker clear.

@@ -121,7 +121,19 @@ html, body, #root { height: 100%; margin: 0; overflow: hidden; }
 /* No visible scroll bars anywhere: the panels still scroll with the wheel, the trackpad and touch. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
+/* Opt-in visible scroll bar (the dropdown list): thin, square, ink thumb on a slab track. A custom
+   webkit scroll bar stays visible on macOS, where the system one only shows while scrolling. */
+.scroll-visible { scrollbar-width: auto; }
+.scroll-visible::-webkit-scrollbar { display: block; width: 8px; }
+.scroll-visible::-webkit-scrollbar-track { background: var(--color-slab); }
+.scroll-visible::-webkit-scrollbar-thumb { background: var(--color-ink-3); }
+.scroll-visible::-webkit-scrollbar-thumb:hover { background: var(--color-ink); }
 html, body { overscroll-behavior: none; }
+
+/* App, not a document: no text selection by drag or double click anywhere in the UI.
+   Fields stay selectable, so a title, a name or a number can still be selected and edited. */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable]:not([contenteditable='false']) { -webkit-user-select: text; user-select: text; }
 body {
   font-family: var(--font-sans);
   background: var(--color-ground);

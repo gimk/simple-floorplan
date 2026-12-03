@@ -1,6 +1,6 @@
-// Bottom tab bar of the phone viewer: Plan / Design / Views. Fixed to the bottom of the screen,
+// Bottom tab bar of the phone viewer: Plan / Design / View. Fixed to the bottom of the screen,
 // full width, 56 px high (plus the safe area), every tab 56 px tall. It reuses the existing mode state.
-// Design and Views read the drawn rooms, so until the plan has one room both tabs stay dimmed
+// Design and View read the drawn rooms, so until the plan has one room both tabs stay dimmed
 // (`opacity-40`): the bar says at a glance that there is nothing to furnish or to visit yet.
 import { Armchair, Box, Ruler } from 'lucide-react'
 import { useDoc } from '../../model/store'
@@ -13,12 +13,12 @@ export const MOBILE_TAB_BAR_PX = 56
 const TABS: { mode: Mode; label: string; Icon: typeof Ruler }[] = [
   { mode: 'plan', label: 'Plan', Icon: Ruler },
   { mode: 'design', label: 'Design', Icon: Armchair },
-  { mode: 'views', label: 'Views', Icon: Box },
+  { mode: 'views', label: 'View', Icon: Box },
 ]
 
 export function MobileTabBar() {
   const mode = useUi((s) => s.mode)
-  /** False until the plan has one drawn room: Design and Views then have nothing to show. */
+  /** False until the plan has one drawn room: Design and View then have nothing to show. */
   const hasRooms = useDoc((s) => s.doc.artboards.some((a) => a.rooms.length > 0))
   return (
     <nav

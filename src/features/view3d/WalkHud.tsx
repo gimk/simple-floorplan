@@ -25,7 +25,7 @@ function KeyHint({ keys, label }: { keys: string; label: string }) {
   )
 }
 
-/** First-person HUD of Views mode. Renders nothing when walk mode is off. */
+/** First-person HUD of View mode. Renders nothing when walk mode is off. */
 export function WalkHud() {
   const walkMode = useUi((s) => s.walkMode)
   const walkEyeHeightCm = useUi((s) => s.walkEyeHeightCm)

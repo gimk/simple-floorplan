@@ -1,4 +1,4 @@
-// 3D Views mode renderer (documentation/agent-guide.md). Draws the SceneData of buildScene with Three.js.
+// 3D View mode renderer (documentation/agent-guide.md). Draws the SceneData of buildScene with Three.js.
 // Loaded lazily from App.tsx so that 'three' stays out of the 2D entry bundle.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -1157,7 +1157,16 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       if (!walkActive) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const t = e.target as HTMLElement | null
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (
+        t &&
+        (t.tagName === 'INPUT' ||
+          t.tagName === 'TEXTAREA' ||
+          t.tagName === 'SELECT' ||
+          t.isContentEditable ||
+          // The trigger of a custom dropdown (SelectField) owns its keys, open or closed.
+          !!t.closest?.('[data-select-field]'))
+      )
+        return
       if (document.querySelector('[role="dialog"]')) return
       if (!WALK_CODES.has(e.code)) return
       pressedCodes.add(e.code)

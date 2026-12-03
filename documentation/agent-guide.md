@@ -23,7 +23,7 @@ Facts:
 - All units are centimetres (cm) and degrees. The x axis points right. The y axis points down.
 - The browser saves projects in IndexedDB. Cloud sync is optional.
 - The cloud is a Cloudflare Worker with D1 (documents) and R2 (images).
-- There are three modes: Plan (key `1`), Design (key `2`), Views (key `3`).
+- There are three modes: Plan (key `1`), Design (key `2`), View (key `3`).
 - A phone gets a read-only viewer. See section 6.5.
 - Scripts and agents drive the same documents: in the page (`window.sfp`), over HTTP, or with the CLI.
 
@@ -247,7 +247,7 @@ The feature UI does not call `src/core`. Only `src/agent/bridge.ts`, `functions/
 - Layers draw inside the world group: `src/features/background/RefImagesLayer.tsx`, `src/features/artboards/ArtboardsLayer.tsx`, `src/features/rooms/RoomsLayer.tsx`, `src/features/openings/OpeningsLayer.tsx`, `src/features/furniture/FurnitureLayer.tsx`.
 - `src/features/artboards/index.ts` exports `ArtboardContent`. It wraps the room, opening and furniture layers of one artboard.
 - Tool overlays draw in the viewport overlay slot: `src/features/rooms/RoomToolsOverlay.tsx`, `src/features/openings/PlaceOpeningOverlay.tsx`, `src/features/background/CalibrateOverlay.tsx`, `src/features/tape/TapeOverlay.tsx`, `src/features/artboards/ArtboardToolOverlay.tsx`.
-- `src/features/view3d/View3D.tsx` is lazy loaded. `three` loads only when Views mode opens. Keep it that way.
+- `src/features/view3d/View3D.tsx` is lazy loaded. `three` loads only when View mode opens. Keep it that way.
 - `src/App.tsx` renders the desktop shell. `src/shell/mobile/MobileApp.tsx` renders the phone shell. The `viewerMode` read at the end of `src/App.tsx` selects one.
 
 ### 4.6 Sync
@@ -470,7 +470,7 @@ The app never writes a v1 file. v1 is import only.
 - **Align and distribute.** `src/features/furniture/alignSelection.ts`. Keys: Alt+A, Alt+D, Alt+W, Alt+S, Alt+H, Alt+V, Shift+Alt+H, Shift+Alt+V. A group moves as one block.
 - **Other edits.** Flip (`src/features/furniture/flip.ts`), nudge by 1 cm or 10 cm (`src/features/furniture/nudge.ts`), layer order (`src/features/furniture/layerOrder.ts`), duplicate, clipboard (`src/features/furniture/clipboard.ts`).
 
-### 6.3 Views mode (3D)
+### 6.3 View mode (3D)
 
 - **Renderer.** `src/features/view3d/View3D.tsx` draws with Three.js. It is lazy loaded from `src/App.tsx` and from `src/shell/mobile/MobileApp.tsx`.
 - **Scene data.** `src/features/view3d/buildScene.ts` is pure. It turns one artboard into plain data: floors, walls outward, unified shared walls, openings, furniture solids. No React and no Three.js.
@@ -487,7 +487,7 @@ The app never writes a v1 file. v1 is import only.
 ### 6.4 Export
 
 - `src/features/export/artboardSvg.ts` is a pure SVG 1.1 renderer for one artboard. It produces the SVG file and the source of the PNG.
-- `src/features/export/download.ts` downloads the SVG, and the PNG through a canvas. It also holds `copyArtboardPng()` and `isCopyPngShortcut()`, which copy a PNG to the clipboard. Key: Cmd/Ctrl+Shift+C. In 2D it copies the artboard. In Views it copies the 3D view.
+- `src/features/export/download.ts` downloads the SVG, and the PNG through a canvas. It also holds `copyArtboardPng()` and `isCopyPngShortcut()`, which copy a PNG to the clipboard. Key: Cmd/Ctrl+Shift+C. In 2D it copies the artboard. In View it copies the 3D view.
 - `src/sync/jsonFile.ts` writes the project JSON and reads it back.
 - The Artboard Inspect card also has Copy SVG. The top bar has Copy JSON and Paste JSON.
 
@@ -508,7 +508,7 @@ The catalog is `src/shell/shortcuts.ts` (`SHORTCUT_GROUPS`). The sheet is `src/s
 |---|---|---|
 | `Cmd/Ctrl+Z` | Undo | All |
 | `Ctrl+Y` or `Ctrl+Shift+Z` (`Cmd+Shift+Z` on Mac) | Redo | All |
-| `1` `2` `3` | Plan, Design, Views | All |
+| `1` `2` `3` | Plan, Design, View | All |
 | `Cmd/Ctrl+\` | Hide or show all panels | All |
 | `Esc` | Close, back out, clear selection | All |
 | `?` | Shortcuts sheet | All |
@@ -521,10 +521,10 @@ The catalog is `src/shell/shortcuts.ts` (`SHORTCUT_GROUPS`). The sheet is `src/s
 | `+` `-` `0` | Zoom in, zoom out, 100% | All |
 | `F` or `Shift+1` | Fit all | All |
 | `Shift+2` | Zoom to selection | All |
-| `W` | Walls: off, back only, on | Views |
-| `R` | Fit the 3D camera | Views |
-| `Cmd/Ctrl+Shift+C` | Copy artboard PNG (2D) or 3D view PNG | Plan, Design, Views |
-| `W` `A` `S` `D` | Walk: move | Views |
+| `W` | Walls: off, back only, on | View |
+| `R` | Fit the 3D camera | View |
+| `Cmd/Ctrl+Shift+C` | Copy artboard PNG (2D) or 3D view PNG | Plan, Design, View |
+| `W` `A` `S` `D` | Walk: move | View |
 | `Delete` or `Backspace` | Delete the selection | Plan, Design |
 | `Cmd/Ctrl+D` | Duplicate | Plan, Design |
 | `Cmd/Ctrl+C` `X` `V` | Copy, cut, paste furniture | Design |

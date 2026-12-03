@@ -1,4 +1,4 @@
-// Phone viewer overlay of the Views tab: a scrolling strip of saved camera views and a Walk button.
+// Phone viewer overlay of the View tab: a scrolling strip of saved camera views and a Walk button.
 // Read-only: no scene settings, no save/rename/delete of views, no export.
 // While walking, the strip is hidden and only "Exit walk" shows, at the top: the bottom 160 px of the
 // 3D area stay free for the touch joystick.

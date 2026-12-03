@@ -1,4 +1,4 @@
-// Pure 3D scene geometry for the Views mode (documentation/agent-guide.md). No React, no Three.js, no DOM.
+// Pure 3D scene geometry for the View mode (documentation/agent-guide.md). No React, no Three.js, no DOM.
 // It turns one artboard into plain data that a renderer can draw without any geometry maths.
 //
 // Space: artboard-local cm (artboard.xCm/yCm are NOT added). 2D (xCm, yCm) -> 3D (X = xCm, Y = height, Z = yCm).

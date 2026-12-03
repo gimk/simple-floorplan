@@ -1,4 +1,4 @@
-// Backdrops of the 3D Views mode. Imported ONLY by View3D.tsx so that 'three' stays in the lazy 3D chunk.
+// Backdrops of the 3D View mode. Imported ONLY by View3D.tsx so that 'three' stays in the lazy 3D chunk.
 // 'light' (default) is the Béton & Verre concrete studio: one seamless vertical cyclorama
 // (#F3F4F4 -> #E2E4E5 at the horizon, floor plane #ECEDEE) under one warm key light.
 // 'dark' is kept for older saves and stays a flat dark room with its original studio lights.

@@ -39,7 +39,7 @@ export function parseUrlParams(search: string): ParsedUrlParams {
 export function applyInitialUiParams(params: ParsedUrlParams): void {
   const patch: { mode?: Mode; tool?: Tool; activeArtboardId?: string } = {}
   if (params.mode) patch.mode = params.mode
-  // Views mode has no 2D tool: ?mode=views&tool=rect must not leave a tool armed.
+  // View mode has no 2D tool: ?mode=views&tool=rect must not leave a tool armed.
   if (params.tool && params.mode !== 'views') patch.tool = params.tool
   const id = params.artboard
   if (id && useDoc.getState().doc.artboards.some((a) => a.id === id)) patch.activeArtboardId = id

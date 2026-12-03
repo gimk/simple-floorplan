@@ -8,14 +8,20 @@ import { getActivePageId, setActivePage } from './activePage'
 import { nextPageId, previousPageId } from './pageNav'
 
 /**
- * True when the focused element owns the keyboard: an input, a textarea, a select or a
- * contenteditable element. Same rule as `isEditable` in src/App.tsx, so a key typed in a field
- * never reaches a shortcut.
+ * True when the focused element owns the keyboard: an input, a textarea, a select, a
+ * contenteditable element, or the trigger of a custom dropdown (SelectField, `data-select-field`).
+ * Same rule as `isEditable` in src/App.tsx, so a key typed in a field never reaches a shortcut.
  */
 export function isFieldTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null
   if (!el) return false
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable === true
+  return (
+    el.tagName === 'INPUT' ||
+    el.tagName === 'TEXTAREA' ||
+    el.tagName === 'SELECT' ||
+    el.isContentEditable === true ||
+    !!el.closest?.('[data-select-field]')
+  )
 }
 
 /** Show the page after the active one. Nothing on the last page. */

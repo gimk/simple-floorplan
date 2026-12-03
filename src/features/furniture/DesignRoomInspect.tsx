@@ -223,7 +223,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
       </PanelSection>
 
       <PanelSection title="Wall paint" icon={<Paintbrush size={14} strokeWidth={1.25} aria-hidden="true" />}>
-        <RowList ariaLabel="Walls of this room">
+        <RowList bleed ariaLabel="Walls of this room" className="-my-3 border-y-0">
           {roomWalls(room).map((w) => {
             const paint = room.wallColors?.[String(w.index)]
             const open = wallIndex === w.index
@@ -285,7 +285,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
             </button>
           </>
         ) : (
-          <RowList ariaLabel="Furniture in this room">
+          <RowList bleed ariaLabel="Furniture in this room" className="-my-3 border-y-0">
             {listed.map((item) => {
               const index = artboard.furniture.findIndex((f) => f.id === item.id)
               return (

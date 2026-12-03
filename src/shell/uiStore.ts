@@ -6,7 +6,7 @@ import type { TapeSnap } from '../features/tape/geometry'
 import { isMobileViewerNow, subscribeMobileViewer } from './useDesktop'
 
 export type View = { x: number; y: number; zoom: number }
-/** 3D Views mode backdrop: two studio colours, a procedural daylight sky and a city skyline. */
+/** 3D View mode backdrop: two studio colours, a procedural daylight sky and a city skyline. */
 export type ViewBackdrop = 'dark' | 'light' | 'daylight' | 'city'
 export type Mode = 'plan' | 'design' | 'views'
 export type Tool = 'select' | 'rect' | 'pen' | 'cutout' | 'place-opening' | 'calibrate-image' | 'tape' | 'artboard'
@@ -51,23 +51,23 @@ type UiData = {
    * UI state only: never saved in the document, never in the undo history.
    */
   pinnedTape: { a: TapeSnap; b: TapeSnap } | null
-  /** 3D Views mode: how the walls are drawn ('cutaway' by default, a doll-house look). */
+  /** 3D View mode: how the walls are drawn ('cutaway' by default, a doll-house look). */
   wallViewMode: WallViewMode
-  /** 3D Views mode: perspective or orthographic camera. */
+  /** 3D View mode: perspective or orthographic camera. */
   viewProjection: ViewProjection
-  /** 3D Views mode: backdrop of the 3D scene. */
+  /** 3D View mode: backdrop of the 3D scene. */
   viewBackdrop: ViewBackdrop
-  /** 3D Views mode: draw shadows in the 3D scene. */
+  /** 3D View mode: draw shadows in the 3D scene. */
   viewShadows: boolean
-  /** 3D Views mode: the ceiling casts its shadow, in the orbit view and in walk mode. */
+  /** 3D View mode: the ceiling casts its shadow, in the orbit view and in walk mode. */
   viewCeilingShadow: boolean
-  /** 3D Views mode: the lamps (floor, table, pendant, ceiling, wall lights...) light the scene. */
+  /** 3D View mode: the lamps (floor, table, pendant, ceiling, wall lights...) light the scene. */
   viewLamps: boolean
-  /** 3D Views mode: hour of the sun (6 to 23, local time; night after 21:30). UI state only. */
+  /** 3D View mode: hour of the sun (6 to 23, local time; night after 21:30). UI state only. */
   viewSunHour: number
-  /** 3D Views mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
+  /** 3D View mode: render furniture as simple boxes/cylinders instead of detailed 3D models. */
   viewSimpleFurniture: boolean
-  /** 3D Views mode: walk through the scene in first person (WASD + mouse look) instead of orbiting. */
+  /** 3D View mode: walk through the scene in first person (WASD + mouse look) instead of orbiting. */
   walkMode: boolean
   /** Walk mode: eye height of the camera above the floor, in cm. */
   walkEyeHeightCm: number

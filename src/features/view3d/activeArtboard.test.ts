@@ -1,4 +1,4 @@
-// The 3D view draws the artboards of the active page only (Views mode of the desktop app and the
+// The 3D view draws the artboards of the active page only (View mode of the desktop app and the
 // phone viewer). Pure helpers, so they run in Node.
 import { expect, it } from 'vitest'
 import { artboardsOnPage } from '../../model/pages'

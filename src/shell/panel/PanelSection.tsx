@@ -59,7 +59,8 @@ const HEADER_TONE: Record<PanelTone, { bar: string; heading: string; chevron: st
     bar: 'bg-ink text-paper',
     heading: 'text-paper',
     chevron: 'text-ink-inv-muted',
-    actions: '[&_button]:text-paper [&_button:hover]:bg-ink-inv-hover',
+    // `[&_button:hover]:text-paper` beats the `hover:text-ink` of an IconButton (no black glyph on the black bar).
+    actions: '[&_button]:text-paper [&_button:hover]:text-paper [&_button:hover]:bg-ink-inv-hover',
   },
   slab: {
     bar: 'bg-slab text-ink border-b border-rule',
@@ -142,7 +143,8 @@ export function PanelSection({
           </h2>
         )}
         {actions && (
-          <div className={`flex shrink-0 items-center gap-1 ${look.actions}`}>
+          // `-my-1` cancels the bar padding, so a 32 / 44 px button keeps the bar at its 32 / 44 px height.
+          <div className={`-my-1 flex shrink-0 items-center gap-1 ${look.actions}`}>
             {actions}
           </div>
         )}

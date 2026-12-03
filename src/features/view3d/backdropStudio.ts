@@ -1,4 +1,4 @@
-// Backdrop values of the 3D Views mode, with no Three.js import: the Views panel and the tests read
+// Backdrop values of the 3D View mode, with no Three.js import: the View panel and the tests read
 // them without pulling 'three' out of the lazy 3D chunk. backdrops.ts paints the actual scene from
 // these values (documentation/agent-guide.md).
 import type { ViewBackdrop } from '../../shell/uiStore'

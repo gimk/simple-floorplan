@@ -417,7 +417,7 @@ export function PagesPanel() {
   return (
     <PanelSection
       title="Pages"
-      actions={<IconButton label="Add page" icon={<Plus size={14} strokeWidth={1.25} />} onClick={() => addPageWithArtboard()} />}
+      actions={<IconButton label="Add page" className="-mr-3" icon={<Plus size={16} strokeWidth={1.5} aria-hidden="true" />} onClick={() => addPageWithArtboard()} />}
     >
       {/* The list scrolls on its own and never takes more than about 30% of the panel height. */}
       {/* Full-bleed rows: the list spans the panel edge to edge, one hairline between pages. */}

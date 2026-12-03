@@ -73,7 +73,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       s('redo', 'Redo', ALL, [['Ctrl', 'Y'], ['Ctrl', 'Shift', 'Z']], { macKeys: [['Mod', 'Shift', 'Z']] }),
       s('mode-plan', 'Plan mode', ALL, [['1']]),
       s('mode-design', 'Design mode', ALL, [['2']]),
-      s('mode-views', 'Views mode', ALL, [['3']]),
+      s('mode-views', 'View mode', ALL, [['3']]),
       s('toggle-panels', 'Hide or show all panels', ALL, [['Mod', '\\']]),
       s('back-out', 'Close, back out or clear selection', ALL, [['Esc']], {
         note: 'In order: this sheet, an open panel, hidden panels, one group level, the selection',
@@ -190,13 +190,13 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   },
 ]
 
-const MODE_NAME: Record<ShortcutMode, string> = { plan: 'Plan', design: 'Design', views: 'Views' }
+const MODE_NAME: Record<ShortcutMode, string> = { plan: 'Plan', design: 'Design', views: 'View' }
 
 export const MODE_FILTERS: readonly { value: ShortcutFilter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'plan', label: 'Plan' },
   { value: 'design', label: 'Design' },
-  { value: 'views', label: 'Views' },
+  { value: 'views', label: 'View' },
 ]
 
 /** True on macOS, iOS and iPadOS. */
