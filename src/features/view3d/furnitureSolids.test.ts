@@ -1005,3 +1005,81 @@ describe('cabinets, kitchen units and bathroom models', () => {
     expect(parts.some((q) => q.cy + q.sy / 2 > 50 && q.cz < 0)).toBe(false)
   })
 })
+
+describe('rounded kitchen counter', () => {
+  const shades = deriveShades('#6b8fb5')
+  const top = (q: FurniturePartData) => q.cy + q.sy / 2
+  const H = 90
+  /** A hand-made counter item: the preset width and depth, at counter height. */
+  const counterItem = (extra: Partial<FurnitureItem> = {}): FurnitureItem => ({
+    id: 'c', name: 'Kitchen counter', shape: 'rect', xCm: 0, yCm: 0, widthCm: 240, depthCm: 60,
+    rotationDeg: 0, color: '#6b8fb5', heightCm: H, model: 'counter', ...extra,
+  })
+  /** The door or drawer fronts: light panels, thin in z, on the front face, below the worktop. */
+  const fronts = (parts: FurniturePartData[]) =>
+    parts.filter((q) => q.color === shades.light && q.sz < 1 && q.cz < 0 && top(q) < H - 4)
+
+  it('keeps the plain boxes when every radius is 0', () => {
+    const parts = furnitureParts(counterItem(), H, [0, 0, 0, 0])
+    expect(parts.some((q) => q.kind === 'roundedBox')).toBe(false)
+    expect(parts.every((q) => q.kind === 'box')).toBe(true)
+    // The counterBody parts are unchanged: a full worktop slab, one carcass, one plinth.
+    expect(parts.some((q) => Math.abs(top(q) - H) < EPS && q.sx === 240 && q.sz === 60 && q.cx === 0)).toBe(true)
+    expect(fronts(parts)).toHaveLength(4)
+    expect(parts.filter((q) => q.color === shades.metal)).toHaveLength(4)
+  })
+
+  it('rounds the worktop, the carcass and the plinth', () => {
+    const parts = furnitureParts(counterItem(), H, [20, 20, 0, 0])
+    const worktop = parts.find((q) => Math.abs(top(q) - H) < EPS && q.sx === 240)
+    expect(worktop).toBeDefined()
+    expect(worktop!.kind).toBe('roundedBox')
+    expect(worktop!.cornerRadiiCm).toEqual([20, 20, 0, 0])
+    // The carcass and the plinth are rounded too, the plinth with a 2 cm smaller radius.
+    const carcass = parts.filter((q) => q.color === shades.base && q.kind === 'roundedBox')
+    expect(carcass).toHaveLength(1)
+    const plinth = parts.filter((q) => q.color === shades.dark && q.kind === 'roundedBox')
+    expect(plinth).toHaveLength(1)
+    expect(plinth[0].cornerRadiiCm).toEqual([18, 18, 0, 0])
+  })
+
+  it('keeps the fronts on the straight part of the front', () => {
+    const parts = furnitureParts(counterItem(), H, [20, 20, 0, 0])
+    const f = fronts(parts)
+    expect(f.length).toBeGreaterThanOrEqual(1)
+    for (const q of f) {
+      expect(q.cx - q.sx / 2).toBeGreaterThanOrEqual(-120 + 20 - 0.01)
+      expect(q.cx + q.sx / 2).toBeLessThanOrEqual(120 - 20 + 0.01)
+    }
+  })
+
+  it('reads the radii in the frame of the item when x is flipped', () => {
+    // Radii arrive in the part frame: [0, 30, 0, 0] with flipX is the front-left corner of the item.
+    const parts = furnitureParts(counterItem({ flipX: true }), H, [0, 30, 0, 0])
+    const f = fronts(parts)
+    expect(f.length).toBeGreaterThanOrEqual(1)
+    // After the mirror, the straight span leaves the corner at the +x end free.
+    for (const q of f) {
+      expect(q.cx - q.sx / 2).toBeGreaterThanOrEqual(-120 - 0.01)
+      expect(q.cx + q.sx / 2).toBeLessThanOrEqual(120 - 30 + 0.01)
+    }
+  })
+
+  it('gives the narrow unit fronts only where the front is straight', () => {
+    // 80 cm wide, 30 cm radii: a 20 cm straight front left, so 3 drawers still fit.
+    const parts = furnitureParts(counterItem({ widthCm: 80 }), H, [30, 30, 0, 0])
+    const f = fronts(parts)
+    expect(f).toHaveLength(3)
+    for (const q of f) {
+      expect(q.cx - q.sx / 2).toBeGreaterThanOrEqual(-10 - 0.01)
+      expect(q.cx + q.sx / 2).toBeLessThanOrEqual(10 + 0.01)
+    }
+    expect(parts.filter((q) => q.color === shades.metal)).toHaveLength(3)
+    // 70 cm wide: a 10 cm straight front only, so no front and no handle at all.
+    const none = furnitureParts(counterItem({ widthCm: 70 }), H, [30, 30, 0, 0])
+    expect(fronts(none)).toHaveLength(0)
+    expect(none.filter((q) => q.color === shades.metal)).toHaveLength(0)
+    // The carcass is still built: plinth, carcass and worktop, all rounded.
+    expect(none.filter((q) => q.kind === 'roundedBox')).toHaveLength(3)
+  })
+})

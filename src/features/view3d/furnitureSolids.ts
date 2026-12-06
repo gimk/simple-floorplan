@@ -1008,13 +1008,47 @@ function tvUnit(c: Ctx, s: Shades) {
   box(c, 0, y0 + 1, -2.2, tw - 2, ph - 2, 0.4, screen)
 }
 
-/** Kitchen carcass: toe-kick plinth, cabinet, worktop. `hc` is the total height of the counter. */
+/**
+ * Corner radii of the item in the UNFLIPPED item-local frame. `c.radii` is in the final part frame
+ * (buildScene swaps it for flipX and flipY), so undo both swaps: each swap is its own inverse.
+ */
+function localRadii(c: Ctx): Radii {
+  let r = c.radii.map(pos) as Radii
+  if (c.flipY) r = [r[3], r[2], r[1], r[0]]
+  if (c.flipX) r = [r[1], r[0], r[3], r[2]]
+  return r
+}
+
+/** Go from radii in the unflipped item-local frame to the radii of a part in the flipped frame. */
+function partRadii(c: Ctx, r: Radii): Radii {
+  let out = r
+  if (c.flipX) out = [out[1], out[0], out[3], out[2]]
+  if (c.flipY) out = [out[3], out[2], out[1], out[0]]
+  return out
+}
+
+/**
+ * Kitchen carcass: toe-kick plinth, cabinet, worktop. `hc` is the total height of the counter.
+ * The item corner radii round the worktop, the carcass and the plinth; with no radii the three
+ * plain boxes are unchanged.
+ */
 function counterBody(c: Ctx, s: Shades, hc: number) {
   const { W, D } = c
   const ph = Math.min(8, hc * 0.1), wt = 4
-  box(c, 0, 0, (FR + 1) / 2, W - 4, ph, D - FR - 5, s.dark)
-  span(c, -W / 2, W / 2, ph, hc - wt, -D / 2 + FR, D / 2, s.base)
-  box(c, 0, hc - wt, 0, W, wt, D, s.light)
+  const r = localRadii(c)
+  if (r[0] === 0 && r[1] === 0 && r[2] === 0 && r[3] === 0) {
+    box(c, 0, 0, (FR + 1) / 2, W - 4, ph, D - FR - 5, s.dark)
+    span(c, -W / 2, W / 2, ph, hc - wt, -D / 2 + FR, D / 2, s.base)
+    box(c, 0, hc - wt, 0, W, wt, D, s.light)
+    return
+  }
+  // The part frame radii: same values, flipped like the part centres.
+  const rp = partRadii(c, r)
+  // Plinth: a 2 cm smaller radius keeps its curve inside the carcass curve.
+  rbox(c, 0, 0, (FR + 1) / 2, W - 4, ph, D - FR - 5, s.dark, partRadii(c, r.map((v) => Math.max(0, v - 2)) as Radii))
+  // Carcass: same radii as the worktop (its sides are flush, its front is set back, so its curve stays inside).
+  rbox(c, 0, ph, FR / 2, W, hc - wt - ph, D - FR, s.base, rp)
+  rbox(c, 0, hc - wt, 0, W, wt, D, s.light, rp)
 }
 
 /**
@@ -1031,24 +1065,33 @@ function counter(c: Ctx, s: Shades) {
   const wt = 4, ph = Math.min(8, H * 0.1)
   const y0 = ph + 0.5, y1 = Math.max(y0, H - wt - 0.5)
   if (y1 - y0 <= MIN_SIZE) return
-  const fw = Math.max(MIN_SIZE, W - 3)
+  // Fronts sit only on the straight part of the front: the corner radii cut the two front corners away.
+  // The radii are in the unflipped frame here (index 0 and 1 are the front-left and front-right corners).
+  const r = localRadii(c)
+  const anyFront = r[0] > 0 || r[1] > 0
+  const xL = -W / 2 + r[0], xR = W / 2 - r[1]
+  const spanW = xR - xL
+  if (anyFront && spanW < 20) return
+  const fw = Math.max(MIN_SIZE, spanW - 3)
   if (W < 100) {
     // Narrow unit: 3 stacked drawer fronts, each with a bar handle near its top edge.
     const dh = (y1 - y0) / 3
+    const cx = (xL + xR) / 2
     for (let i = 0; i < 3; i++) {
       const a = y0 + i * dh + 0.3, b = y0 + (i + 1) * dh - 0.3
       if (b - a <= MIN_SIZE) continue
-      box(c, 0, a, zPanel + pT / 2, fw, b - a, pT, s.light)
-      barHandle(c, s, 0, a + (b - a) * 0.62, zPanel, gap, Math.min(fw * 0.5, 18))
+      box(c, cx, a, zPanel + pT / 2, fw, b - a, pT, s.light)
+      barHandle(c, s, cx, a + (b - a) * 0.62, zPanel, gap, Math.min(fw * 0.5, 18))
     }
     return
   }
   // Wide unit: one door front per 60 cm module, each with a horizontal bar handle near its top edge.
-  const n = clamp(Math.round(W / 60), 2, 5)
-  const dw = Math.max(MIN_SIZE, W / n)
+  // A rounded front corner gives fewer modules (down to 1) so a door still fits the straight span.
+  const n = anyFront ? clamp(Math.round(spanW / 60), 1, 5) : clamp(Math.round(spanW / 60), 2, 5)
+  const dw = Math.max(MIN_SIZE, spanW / n)
   const dh = Math.max(MIN_SIZE, y1 - y0)
   for (let i = 0; i < n; i++) {
-    const x0 = -W / 2 + i * dw
+    const x0 = xL + i * dw
     box(c, x0 + dw / 2, y0, zPanel + pT / 2, Math.max(MIN_SIZE, dw - 1.2), dh, pT, s.light)
     barHandle(c, s, x0 + dw / 2, y1 - 5.5, zPanel, gap, Math.min(dw * 0.5, 20))
   }
