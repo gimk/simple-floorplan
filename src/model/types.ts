@@ -22,10 +22,20 @@ export type Page = {
 /** Floor texture drawn over the room fill. 'solid' (or unset) means no texture. */
 export type FloorPattern = 'solid' | 'wood' | 'parquet' | 'tile' | 'stone' | 'carpet' | 'grass'
 
+/**
+ * Kind of a room polygon. 'room' (or unset) is a normal room. 'solid' is a filled space that is not
+ * a room: a column, a duct, a shaft, a boxed-in pipe. A solid draws in the wall fill, has no name
+ * label, no area and no outward walls, and is a block from floor to ceiling in 3D. Its area is
+ * subtracted from the area of the rooms it overlaps.
+ */
+export type RoomKind = 'room' | 'solid'
+
 export type RoomShape = {
   id: string
   name: string
   vertices: Vec[]
+  /** Omitted = 'room'. */
+  kind?: RoomKind
   fill?: string
   floorPattern?: FloorPattern
   /** Rotation of the floor pattern in degrees. Omitted when 0. */

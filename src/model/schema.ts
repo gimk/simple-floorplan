@@ -21,6 +21,7 @@ export const roomSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
   vertices: z.array(vec),
+  kind: z.enum(['room', 'solid']).optional(),
   fill: z.string().optional(),
   floorPattern: z.enum(['solid', 'wood', 'parquet', 'tile', 'stone', 'carpet', 'grass']).optional(),
   floorPatternAngleDeg: num.optional(),
