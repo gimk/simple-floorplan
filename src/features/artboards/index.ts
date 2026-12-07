@@ -16,5 +16,6 @@ export {
   artboardAreaM2,
   artboardFrame,
   roomAreaM2,
+  roomNetAreaM2,
 } from './frame'
 export type { ArtboardFrame } from './frame'

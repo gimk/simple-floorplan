@@ -6,7 +6,8 @@
 //  - `announce` returns the text for an aria-live region that describes the selection.
 import { useCallback, type KeyboardEvent } from 'react'
 import type { Artboard, MultiTarget, ProjectDoc, Selection } from '../model/types'
-import { area } from '../model/geometry'
+import { isSolid } from '../model/solids'
+import { roomNetAreaM2 } from '../features/artboards/frame'
 import { useDoc } from '../model/store'
 import { getPageArtboards } from '../features/pages/activePage'
 import { useUi } from '../shell/uiStore'
@@ -172,7 +173,9 @@ export function describeSelection(doc: ProjectDoc, sel: Selection): string {
     if (rooms.length === 0) return ''
     if (rooms.length > 1) return `${rooms.length} rooms selected`
     const r = rooms[0]
-    return `Room ${r.name}, ${(area(r.vertices) / 10000).toFixed(2)} square meters`
+    // A solid has no area of its own: it is not a room (see src/model/solids.ts).
+    if (isSolid(r)) return `Solid ${r.name}`
+    return `Room ${r.name}, ${roomNetAreaM2(r, ab.rooms).toFixed(2)} square meters`
   }
   if (sel.kind === 'wall') {
     const r = ab.rooms.find((x) => x.id === sel.roomId)

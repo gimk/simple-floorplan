@@ -5,12 +5,15 @@
 //   - opening:   color (optional)
 //   - wall:      color (optional, stored in room.wallColors[String(edgeIndex)])
 //   - room:      fill, floorPattern, floorPatternAngleDeg (the floor colour and material)
+// A solid (a column, a duct, a shaft) has no floor: it is never a room style target, so a paste
+// of a floor style never writes to it.
 // Nothing else travels: no variant, width, height, sill, hinge or swing of an opening; no wallKinds;
 // no wallColors of a room; no showDirection, corner radii, size, rotation or height of furniture.
 // A copy lives in a module-level variable, never in the document, so it is not an undo step and is
 // not saved. One paste = one useDoc update = one undo step. Units: cm and degrees.
 import { useDoc } from '../../model/store'
 import type { Artboard, FloorPattern, MultiTarget, Selection } from '../../model/types'
+import { isSolid } from '../../model/solids'
 import { useUi } from '../../shell/uiStore'
 import { expandToGroups } from '../furniture/groups'
 import { selectionArtboardId } from '../furniture/selectionActions'
@@ -116,7 +119,8 @@ export function styleOfTarget(artboard: Artboard, target: StyleTarget): CopiedSt
     }
     case 'room': {
       const room = artboard.rooms.find((r) => r.id === target.roomId)
-      if (!room) return null
+      // A solid is not a room: its floor style is never copied nor pasted.
+      if (!room || isSolid(room)) return null
       const style: CopiedStyle = { kind: 'room' }
       if (room.fill !== undefined) style.fill = room.fill
       if (room.floorPattern !== undefined) style.floorPattern = room.floorPattern

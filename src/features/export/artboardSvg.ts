@@ -2,11 +2,14 @@
 // the PNG download). No React, no store, no DOM, so the unit tests run in Node/Vitest.
 // Units: cm and degrees; y points down (same as the canvas). Screen sizes (strokes, fonts, ticks) are
 // given in px and divided by the chosen scale, so the exported picture looks the same at any size.
+// A solid (a column, a duct, a shaft) exports like it draws on the canvas: the wall body fill with a
+// wall outline, no label, no area, no thick wall and no floor.
 import { fmtCm, labelPoint, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
+import { isSolid, realRooms } from '../../model/solids'
 import type { Artboard, FurnitureItem, Opening, Room } from '../../model/types'
 import { DEFAULT_PATTERN_FILL, isPatterned, patternId, patternSvg } from '../rooms/floorPatterns'
-import { ARTBOARD_PAD_CM, artboardFrame, roomAreaM2 } from '../artboards/frame'
+import { ARTBOARD_PAD_CM, artboardAreaM2, artboardFrame, roomNetAreaM2 } from '../artboards/frame'
 import { compassGeometry, floorLabel, northDegOf } from '../artboards/compass'
 import { directionArrowGeometry, furnitureCornerRadiiCm, roundedRectPath } from '../furniture/geometry'
 import { MIRROR_GRADIENT_ID, mirrorGradientSvg, planSymbolParts } from '../furniture/planSymbol'
@@ -246,11 +249,19 @@ function fenceSvg(room: Room, ctx: Ctx, indent: string): string[] {
 }
 
 /** Rooms: filled polygon, 1.5px outline, name + area in the middle, wall lengths on the outside. */
-function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
+function roomSvg(room: Room, ctx: Ctx, rooms: Room[], thresholds: Vec[][] = []): string[] {
   const v = room.vertices
   if (v.length < 3) return []
   const out: string[] = []
   const pts = v.map((p) => `${num(p.x)},${num(p.y)}`).join(' ')
+  // A solid is a filled space, not a room: the wall body fill, a wall outline, and nothing else.
+  if (isSolid(room)) {
+    return [
+      `    <polygon data-solid="${esc(room.id)}" data-room="${esc(room.id)}" points="${pts}" ` +
+        `fill="${WALL_COLOR}" stroke="${ROOM_OUTLINE}" stroke-opacity="${ROOM_OUTLINE_OPACITY}" ` +
+        `stroke-width="${num(ctx.u(1))}" stroke-linejoin="round" />`,
+    ]
+  }
   const pattern = isPatterned(room.floorPattern) ? room.floorPattern : null
   const pid = patternId(room.id, 'floor')
   if (pattern) {
@@ -317,7 +328,7 @@ function roomSvg(room: Room, ctx: Ctx, thresholds: Vec[][] = []): string[] {
       `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(room.name)}</text>`,
     `    <text x="${num(c.x)}" y="${num(c.y + ctx.u(13))}" text-anchor="middle" font-family="${FONT_MONO}" ` +
       `font-size="${num(ctx.u(11))}" fill="${TEXT_DIM}" stroke="${HALO}" ` +
-      `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(fmtCm(round(roomAreaM2(room), 2)))} m²</text>`,
+      `stroke-width="${num(ctx.u(2.5))}" paint-order="stroke" stroke-linejoin="round">${esc(fmtCm(round(roomNetAreaM2(room, rooms), 2)))} m²</text>`,
   )
   if (!ctx.includeWallLabels) return out
   const s = signedArea(v) >= 0 ? 1 : -1
@@ -367,7 +378,8 @@ function wallLayerSvg(artboard: Artboard, ctx: Ctx): string[] {
     `    </defs>`,
     `    <g data-walls="${id}" mask="url(#${id})">`,
   ]
-  for (const room of artboard.rooms) {
+  // Only real rooms: a solid is drawn in its own pass, not as a thick wall.
+  for (const room of realRooms(artboard.rooms)) {
     if (room.vertices.length < 3) continue
     const points = room.vertices.map((p) => `${num(p.x)},${num(p.y)}`).join(' ')
     const body =
@@ -554,7 +566,7 @@ function headerSvg(a: Artboard, sheetX: number, sheetW: number, sheetY: number, 
     `    <text x="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" y="${num(sheetY + HEADER_BAND_CM * 0.68)}" ` +
       `text-anchor="end" font-family="${FONT_MONO}" font-size="${num(smallSize)}" fill="${TEXT_DIM}">` +
       `${a.floor === undefined ? '' : `${esc(floorLabel(a.floor))} · `}` +
-      `${esc(fmtCm(round(a.rooms.reduce((sum, r) => sum + roomAreaM2(r), 0), 2)))} m²</text>`,
+      `${esc(fmtCm(round(artboardAreaM2(a), 2)))} m²</text>`,
     `    <line x1="${num(left)}" y1="${num(sheetY + HEADER_BAND_CM)}" x2="${num(sheetX + sheetW - ARTBOARD_PAD_CM)}" ` +
       `y2="${num(sheetY + HEADER_BAND_CM)}" stroke="${LINE}" stroke-width="${num(u(1))}" />`,
   )
@@ -650,7 +662,7 @@ export function renderArtboardSvg(artboard: Artboard, opts: ExportOptions = {}):
   body.push(...strokeMaskSvg(artboard, ctx))
   body.push('    <defs>', mirrorGradientSvg('      '), '    </defs>')
   const doorThresholds = roomDoorThresholds(artboard.rooms, artboard.openings, ctx.wallThicknessCm)
-  for (const room of artboard.rooms) body.push(...roomSvg(room, ctx, doorThresholds.get(room.id)))
+  for (const room of artboard.rooms) body.push(...roomSvg(room, ctx, artboard.rooms, doorThresholds.get(room.id)))
   if (includeFurniture) for (const f of artboard.furniture) body.push(...furnitureSvg(f, ctx))
   for (const op of artboard.openings) body.push(...openingSvg(op, ctx, openingWall(artboard.rooms, op, ctx.wallThicknessCm)))
   body.push(...compassSvg(opts.northDeg, sheetX, sheetW, sheetY, ctx.u))

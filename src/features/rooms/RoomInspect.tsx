@@ -1,13 +1,17 @@
 // Right-panel Inspect card for the selected room(s) (documentation/agent-guide.md):
-//   - one room: breadcrumb back to the artboard, editable name, area + perimeter, the wall list
-//     with one exact-length field per wall, and Delete Room.
-//   - two or more rooms: room count, combined area, Merge Rooms and Delete Selected.
+//   - one room: breadcrumb back to the artboard, editable name, the Type row (Room / Solid), the
+//     area + perimeter, the wall list with one exact-length field per wall, and Delete.
+//     A solid (a column, a duct, a shaft) has no area and no wall kind: only its perimeter and the
+//     wall lengths are shown.
+//   - two or more rooms: room count, combined area, Merge Rooms and Delete Selected. Merge is off
+//     when the selection mixes solids and rooms, and the merged room keeps the kind of the first.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
 // sidebar primitives in src/shell/panel. Units: cm, m, m².
 import { useId } from 'react'
 import { Layers, Merge, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
-import type { Artboard, Room } from '../../model/types'
+import type { Artboard, Room, RoomKind } from '../../model/types'
+import { isSolid } from '../../model/solids'
 import {
   ActionBar,
   BackLink,
@@ -21,17 +25,18 @@ import {
   PanelSection,
   ROW,
   ROW_OFF,
+  Segmented,
   StatGrid,
   TextField,
   formatDecimal,
   formatM2,
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
-import { roomAreaM2 } from '../artboards/frame'
+import { roomNetAreaM2 } from '../artboards/frame'
 import { selectArtboard, selectRoom } from '../artboards/selection'
 import { toast } from '../toast'
 import { syncOpeningsForRoomChange } from '../openings/sync'
-import { deleteRooms, mergeArtboardRooms, renameRoom, setRoomWallLength } from './actions'
+import { deleteRooms, mergeArtboardRooms, renameRoom, setRoomKind, setRoomWallLength } from './actions'
 import { mergeRooms, roomWalls } from './ops'
 import { wallThicknessOf, isFenceWall } from './walls'
 
@@ -83,6 +88,12 @@ function deletedToast(message: string): void {
   toast(message, { kind: 'info', actionLabel: 'Undo', onAction: () => useDoc.getState().undo() })
 }
 
+/** Choices of the room Type control: a room, or a solid that is not a room. */
+const KIND_OPTIONS = [
+  { value: 'room', label: 'Room' },
+  { value: 'solid', label: 'Solid' },
+] as const
+
 /** Subtle tag that marks a wall row as a fence (low railing) instead of a normal wall. */
 function FenceBadge() {
   return (
@@ -99,6 +110,7 @@ function FenceBadge() {
 function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; room: Room; className?: string }) {
   const nameId = useId()
   const selection = useUi((s) => s.selection)
+  const solid = isSolid(room)
   const walls = roomWalls(room)
   const minX = Math.min(...room.vertices.map((v) => v.x))
   const minY = Math.min(...room.vertices.map((v) => v.y))
@@ -118,12 +130,20 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
   const remove = () => {
     deleteRooms(artboard.id, [room.id])
     clearSelection()
-    deletedToast(`Deleted ${room.name.trim() === '' ? 'room' : room.name}`)
+    deletedToast(`Deleted ${room.name.trim() === '' ? (solid ? 'solid' : 'room') : room.name}`)
+  }
+
+  /** One undo step: the kind of the polygon, and the openings the room loses when it becomes a solid. */
+  const changeKind = (kind: RoomKind) => {
+    const removed = setRoomKind(artboard.id, room.id, kind)
+    if (removed > 0) {
+      toast(`${removed} opening${removed === 1 ? '' : 's'} removed · a solid hosts no opening`, { kind: 'info' })
+    }
   }
 
   return (
     <PanelSection
-      title="Room"
+      title={solid ? 'Solid' : 'Room'}
       icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}
       className={className}
     >
@@ -136,6 +156,18 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
           value={room.name}
           onCommit={commitName}
           invalidMessage="Type a name for the room."
+        />
+      </FieldRow>
+
+      <FieldRow label="Type">
+        <Segmented
+          options={KIND_OPTIONS}
+          value={solid ? 'solid' : 'room'}
+          ariaLabel="Room type"
+          onChange={(kind) => {
+            if ((kind === 'solid') === solid) return
+            changeKind(kind as RoomKind)
+          }}
         />
       </FieldRow>
 
@@ -169,16 +201,21 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
       </div>
 
       <StatGrid
-        items={[
-          { label: 'Area', value: `${formatM2(roomAreaM2(room))} m²` },
-          { label: 'Perimeter', value: `${formatDecimal(perimeterM, 2)} m` },
-        ]}
+        items={
+          // A solid has no area of its own: it only cuts the area of the rooms it overlaps.
+          solid
+            ? [{ label: 'Perimeter', value: `${formatDecimal(perimeterM, 2)} m` }]
+            : [
+                { label: 'Area', value: `${formatM2(roomNetAreaM2(room, artboard.rooms))} m²` },
+                { label: 'Perimeter', value: `${formatDecimal(perimeterM, 2)} m` },
+              ]
+        }
       />
 
       <div className="flex flex-col gap-1">
         <h3 className={`font-medium ${MUTED}`}>Walls</h3>
         {walls.length === 0 ? (
-          <EmptyHint>This room has no wall yet.</EmptyHint>
+          <EmptyHint>{solid ? 'This solid has no side yet.' : 'This room has no wall yet.'}</EmptyHint>
         ) : (
           <>
             <ul
@@ -206,7 +243,7 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
                     >
                       W{String(wall.index + 1).padStart(2, '0')}
                     </button>
-                    {isFenceWall(room, wall.index) && <FenceBadge />}
+                    {!solid && isFenceWall(room, wall.index) && <FenceBadge />}
                     <NumberField
                       ariaLabel={`Length of wall ${wall.index + 1}`}
                       unit="cm"
@@ -231,7 +268,7 @@ function SingleRoomCard({ artboard, room, className }: { artboard: Artboard; roo
       </div>
 
       <DangerButton onClick={remove} shortcut="Del">
-        Delete Room
+        {solid ? 'Delete Solid' : 'Delete Room'}
       </DangerButton>
     </PanelSection>
   )
@@ -247,12 +284,16 @@ function MultiRoomCard({
   rooms: Room[]
   className?: string
 }) {
-  const totalM2 = rooms.reduce((sum, r) => sum + roomAreaM2(r), 0)
+  const totalM2 = rooms.reduce((sum, r) => sum + roomNetAreaM2(r, artboard.rooms), 0)
   const ids = rooms.map((r) => r.id)
+  // A solid is not a room: solids and rooms cannot be merged into one polygon.
+  const mixedKinds = rooms.some((r) => isSolid(r)) && rooms.some((r) => !isSolid(r))
 
   // Rooms can be merged only when their union is one outline (they touch or overlap).
-  const canMerge = mergeRooms(rooms, wallThicknessOf(artboard)) !== null
-  const mergeHint = 'Rooms must touch, overlap or share a wall to be merged. Move them next to each other first.'
+  const canMerge = !mixedKinds && mergeRooms(rooms, wallThicknessOf(artboard)) !== null
+  const mergeHint = mixedKinds
+    ? 'A solid and a room cannot be merged. Set the Type of one of them to the other kind first.'
+    : 'Rooms must touch, overlap or share a wall to be merged. Move them next to each other first.'
 
   const merge = () => {
     const merged = mergeArtboardRooms(artboard.id, ids)
@@ -294,10 +335,11 @@ function MultiRoomCard({
               className={`${ROW} ${ROW_OFF} flex min-h-8 w-full items-center justify-between gap-2 text-left pointer-coarse:min-h-11`}
             >
               <span className="truncate text-sm text-ink">
-                {room.name.trim() === '' ? 'Untitled room' : room.name}
+                {room.name.trim() === '' ? (isSolid(room) ? 'Untitled solid' : 'Untitled room') : room.name}
               </span>
               <span className={`shrink-0 font-mono text-xs tabular-nums ${MUTED}`}>
-                {formatM2(roomAreaM2(room))} m²
+                {/* A solid has no area of its own. */}
+                {isSolid(room) ? 'Solid' : `${formatM2(roomNetAreaM2(room, artboard.rooms))} m²`}
               </span>
             </button>
           </li>

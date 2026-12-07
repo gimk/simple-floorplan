@@ -362,6 +362,7 @@ The artboard frame is not stored. `src/features/artboards/frame.ts` computes it 
 | `id` | string | Not empty |
 | `name` | string | |
 | `vertices` | `{x, y}[]` | Interior polygon, cm. Walls grow outward from each edge |
+| `kind` | `'room' \| 'solid'` | Optional. Omitted means `'room'`. A `'solid'` is a filled space, not a room (see 5.5.1) |
 | `fill` | string | Optional room colour |
 | `floorPattern` | `'solid' \| 'wood' \| 'parquet' \| 'tile' \| 'stone' \| 'carpet' \| 'grass'` | Optional |
 | `floorPatternAngleDeg` | number | Optional, degrees |
@@ -371,6 +372,32 @@ The artboard frame is not stored. `src/features/artboards/frame.ts` computes it 
 A wall is an edge of a room. It has no id of its own. A wall is identified by `roomId` + `edgeIndex`.
 
 A `fence` is a low railing, for example a balcony parapet. `src/model/defaults.ts` holds its height and thickness.
+
+#### 5.5.1 Solids (columns and filled spaces)
+
+A **solid** is a `Room` whose `kind` is `'solid'`: a column, a duct, a shaft, a boxed-in pipe, or any
+other filled space that is not a room. There is no separate entity: helpers are in
+`src/model/solids.ts` (`isSolid`, `realRooms`, `solidsOf`). A solid has the same rectangle or polygon
+shapes as a room, and the same id, name and `vertices`.
+
+| Aspect | Behaviour of a solid |
+|---|---|
+| 2D | the wall body fill (`WALL_COLOR`) with the wall outline stroke, drawn above the room floors and above the walls, so a column on a wall face stays visible. No name, no area, no floor pattern, no thick wall, no fence railing |
+| Selection | same as a room: click, hover, move, resize and vertex handles work |
+| Openings | hosts none: `hostWallIn`, `syncOpeningsForRoomChange`, `snapToWall`, the wall masks and `snapToWall` use `realRooms` only |
+| Walls | `wallMaskModel`, `wallStrokeMaskModel`, `effectiveWallThickness`, `roomDoorThresholds` and `openingWall` ignore solids |
+| Area | a room loses the part of the solids that overlap it: `roomNetAreaM2(room, rooms)` in `src/features/artboards/frame.ts` unites the solids with `polygon-clipping` and subtracts the intersection. `artboardAreaM2` sums the net area of the real rooms. A solid has no area in the UI |
+| 3D | a prism from the floor to the ceiling, in the wall material (see `src/features/view3d/**`) |
+| Snapping | solid edges and vertices snap like room edges and vertices |
+| Style | a floor style is never pasted onto a solid (`src/features/style/styleClipboard.ts`) |
+
+The tool is **Solid** (`K`) in Plan mode (`src/features/rooms/PlanToolbar.tsx`): it draws a rectangle
+like the Room tool and names the new polygon `Solid 1`, `Solid 2`, ... (`nextSolidName` in
+`src/features/rooms/ops.ts`). The Inspect card has a **Type** row (`Room` / `Solid`) that calls
+`setRoomKind` in `src/features/rooms/actions.ts`: one undo step, and the openings on the walls of the
+room are removed (with a toast) when it becomes a solid. Merge is disabled when the selection mixes
+solids and rooms. In the API, `add_room_rect` and `add_room_polygon` take `kind`, `set_room_kind`
+changes an existing polygon, and the room query returns `kind` and the net `areaM2`.
 
 ### 5.6 `Opening`
 
@@ -446,7 +473,7 @@ The app never writes a v1 file. v1 is import only.
 
 ### 6.1 Plan mode
 
-- **Tools.** `src/features/rooms/PlanToolbar.tsx` holds Select (V), Rectangle (R), Pen (P), Cutout (X), Artboard (A) and Tape (M). The `Tool` type in `src/shell/uiStore.ts` also has `place-opening` and `calibrate-image`. Those two come from panels, not from the toolbar.
+- **Tools.** `src/features/rooms/PlanToolbar.tsx` holds Select (V), Rectangle (R), Solid (K), Pen (P), Cutout (X), Artboard (A) and Tape (M). The `Tool` type in `src/shell/uiStore.ts` also has `place-opening` and `calibrate-image`. Those two come from panels, not from the toolbar.
 - **Rooms.** Draw with Rectangle (`src/features/rooms/RoomToolsOverlay.tsx`) or Pen. Rooms are interior polygons. All edit maths is in `src/features/rooms/ops.ts`: `createRectRoom`, `insertVertexOnEdge`, `deleteVertex`, `moveVertex`, `moveRoom`, `setWallLength`, `cutoutRoom`, `mergeRooms`. Minimum side is `MIN_ROOM_SIDE_CM` = 10 cm.
 - **Walls.** `src/features/rooms/walls.ts` builds the thick wall outward from each room edge. Default thickness 10 cm, range 0 to 50, `0` gives 1 px walls. Two rooms that touch share one unified wall. A `fence` edge is a low railing.
 - **Wall length.** Click a wall to select it. `src/features/rooms/WallInspect.tsx` shows the exact length and the openings on the wall. Double-click a wall to type a new length in `src/features/rooms/WallLengthEditor.tsx`. `src/features/rooms/RoomInspect.tsx` has one length field per wall.
@@ -455,6 +482,7 @@ The app never writes a v1 file. v1 is import only.
 - **Compass and floor.** Each frame shows a compass in its top-right corner (`ArtboardCompass` in `src/features/artboards/ArtboardsLayer.tsx`, maths in `src/features/artboards/compass.ts`). North is one value for the whole project (`ProjectDoc.northDeg`); the floor is per artboard (`Artboard.floor`). In Plan mode, drag a compass to set north (5 degree steps, `Mod` = free). The Artboard Inspect card has the North and Floor fields. The SVG export draws the compass when `northDeg` is set (pass it in `ExportOptions`), and the floor in the header when `floor` is set. `liftArtboardNorth` in `src/model/schema.ts` moves an older per-artboard north to the project on load. In the 3D view (`src/features/view3d/site.ts`), north and the Sun time slider (`useUi.viewSunHour`, 6:00 to 20:00, a simple summer-day model) place the sun; a low sun is weaker and warmer; no north = north up. The ceiling, the walls and the corner posts cast a full-height shadow in every mode through shadow-only copies (so a cutaway wall does not let the sun in) (Scene switch "Ceiling shadow", `useUi.viewCeilingShadow`, on by default), so the sun reaches the rooms only through the windows. The floor (3 m per floor) drops the painted Daylight and City landscape under the horizon, near layers more than far ones. Both update live through `setSite`, with no renderer rebuild.
 - **Artboards.** `src/features/artboards/ArtboardsLayer.tsx` draws the frames. Rename by double-click, duplicate from the header, resize from the frame edges. `src/features/artboards/ArtboardInspect.tsx` edits the name, the ceiling height, the wall thickness and the precision, and holds the Duplicate / Add / Delete actions.
 - **Reference images.** `src/features/background/upload.ts` accepts PNG, JPG, WebP, SVG and PDF. A PDF goes through `src/features/background/pdf.ts` (page 1, lazy loaded). `src/features/background/calibrate.ts` and `CalibrateOverlay.tsx` set `cmPerPx` from a known distance. `src/features/background/RefImagesLayer.tsx` moves and resizes the image.
+- **Solids.** A column or any filled space is a room with `kind: 'solid'` (see 5.5.1). The Solid tool (K) draws one, the Type row of the Inspect card changes the kind of a polygon.
 - **Cutout and merge.** Cutout cuts one polygon out of the selected rooms. Merge joins two or more rooms into the first one. UI: `src/features/rooms/RoomToolsOverlay.tsx` and `src/features/rooms/RoomInspect.tsx`. Maths: `cutoutRoom` and `mergeRooms` in `src/features/rooms/ops.ts`, with `polygon-clipping`.
 - **Snapping.** `src/features/rooms/snap.ts` snaps to walls, vertices and the precision step. Hold the no-snap key (`Mod`) to turn snapping off. The 90 degree lock is the `ortho` flag in `useUi`, key O.
 - **Dimensions.** Wall lengths are drawn as labels on each wall (`src/features/rooms/RoomsLayer.tsx`), with zoom level of detail in `src/features/rooms/textLod.ts`. Room labels show the name and the area. The Tape tool measures any distance. The Measurement cheatsheet in Design mode shows reference sizes.
@@ -516,7 +544,7 @@ The catalog is `src/shell/shortcuts.ts` (`SHORTCUT_GROUPS`). The sheet is `src/s
 | `Esc` | Close, back out, clear selection | All |
 | `?` | Shortcuts sheet | All |
 | `V` | Select | Plan, Design |
-| `R` `P` `X` `A` | Rectangle, Pen, Cutout, Artboard | Plan |
+| `R` `K` `P` `X` `A` | Rectangle, Solid, Pen, Cutout, Artboard | Plan |
 | `M` | Tape (press again to leave) | Plan, Design |
 | `O` | 90 degree angle lock | Plan |
 | `Backspace`, `Enter` | Pen: undo last point, close polygon | Plan |

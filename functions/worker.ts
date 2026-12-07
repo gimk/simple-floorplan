@@ -500,6 +500,15 @@ const PROJECT_DOC_DEFS = {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string' },
       vertices: { type: 'array', items: { $ref: '#/$defs/Vec' } },
+      kind: {
+        type: 'string',
+        enum: ['room', 'solid'],
+        description:
+          '"solid" for a filled space that is not a room: a column, a duct, a shaft, a boxed-in pipe. ' +
+          'A solid draws in the wall fill, has no name label, no area and no outward walls, hosts no ' +
+          'opening, and is a block from floor to ceiling in 3D; its area is subtracted from the area of ' +
+          'the rooms it overlaps. Omitted means "room".',
+      },
       fill: { type: 'string', description: 'Fill colour (CSS colour string).' },
       floorPattern: { type: 'string', enum: ['solid', 'wood', 'parquet', 'tile', 'stone', 'carpet', 'grass'] },
       wallColors: {
@@ -790,7 +799,7 @@ const OPENAPI_SCHEMAS = toComponentRefs({
       'One command, for example {"type":"add_room_rect","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}. ' +
       'Types: set_title, set_north, add_page, rename_page, move_page, duplicate_page, delete_page, move_artboard_to_page, ' +
       'add_artboard, update_artboard, duplicate_artboard, delete_artboard, add_room_rect, add_room_polygon, rename_room, ' +
-      'move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_style, ' +
+      'move_room, set_wall_length, move_vertex, insert_vertex, delete_vertex, delete_rooms, cutout_rooms, merge_rooms, set_room_kind, set_room_style, ' +
       'add_opening_on_wall, update_opening, delete_opening, add_furniture, update_furniture, reorder_furniture, duplicate_furniture, delete_furniture, group_furniture, ungroup_furniture. ' +
       'Most commands take an optional artboardId (default: the first artboard). add_artboard takes an optional ' +
       'pageId (default: the first page). Page commands: add_page {name?}, rename_page {pageId, name}, ' +

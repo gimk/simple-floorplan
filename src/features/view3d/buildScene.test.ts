@@ -7,7 +7,7 @@ import { shade } from './furnitureSolids'
 import { FENCE_COLOR, FENCE_THICKNESS_CM } from '../rooms/walls'
 import {
   DEFAULT_OPENING_COLOR, DEFAULT_WALL_INNER_COLOR, DEFAULT_WALL_OUTER_COLOR, DOOR_AJAR_DEG, buildScene, clipSpanToHeight,
-  computeWallTargetHeights, splitWallPieces, wallPieceFootprint,
+  computeWallTargetHeights, solidTargetHeight, splitWallPieces, wallPieceFootprint,
   ARCH_SLICES,
 } from './buildScene'
 import type { Pt, WallSegmentData } from './buildScene'
@@ -1512,5 +1512,63 @@ describe('lamps', () => {
     const a = one({ furniture: [lamp('a', 50), lamp('b', 350)] })
     expect(buildScene(a, { simplifiedFurniture: true }).lamps[0].y).toBeCloseTo(buildScene(a).lamps[0].y)
     expect(buildScene(a).lamps).toHaveLength(2)
+  })
+})
+
+describe('solids', () => {
+  const solid = (id: string, vertices: P[]): Room => room(id, vertices, { kind: 'solid' })
+
+  it('gives a room with a solid inside the same walls, floors, cornerPosts and thresholds as without it, plus one solid entry', () => {
+    const base = buildScene(one({ ceilingHeightCm: 270 }))
+    const withSolid = buildScene(board({
+      ceilingHeightCm: 270,
+      rooms: [room('r', box(0, 0, 400, 300)), solid('col', box(150, 100, 200, 150))],
+    }))
+    expect(withSolid.floors).toEqual(base.floors)
+    expect(withSolid.thresholds).toEqual(base.thresholds)
+    expect(withSolid.walls).toEqual(base.walls)
+    expect(withSolid.cornerPosts).toEqual(base.cornerPosts)
+    expect(withSolid.solids).toEqual([{
+      roomId: 'col',
+      vertices: [
+        { x: 150, z: 100 }, { x: 200, z: 100 }, { x: 200, z: 150 }, { x: 150, z: 150 },
+      ],
+      heightCm: 270,
+    }])
+  })
+
+  it('produces no wall, no floor, no corner post and no threshold for a solid alone', () => {
+    const ccw = [...box(100, 50, 160, 110)].reverse()
+    const s = buildScene(board({ ceilingHeightCm: 250, rooms: [solid('shaft', ccw)] }))
+    expect(s.floors).toEqual([])
+    expect(s.thresholds).toEqual([])
+    expect(s.walls).toEqual([])
+    expect(s.cornerPosts).toEqual([])
+    expect(s.solids).toHaveLength(1)
+    expect(s.solids[0].roomId).toBe('shaft')
+    expect(s.solids[0].heightCm).toBe(250)
+    expect(s.solids[0].vertices).toHaveLength(4)
+    expect(s.bounds.minX).toBe(100)
+    expect(s.bounds.maxX).toBe(160)
+    expect(s.bounds.minZ).toBe(50)
+    expect(s.bounds.maxZ).toBe(110)
+  })
+
+  it('does not alter shared-wall logic between two real rooms', () => {
+    const base = buildScene(twoRooms())
+    const withSolid = buildScene(board({
+      rooms: [room('A', box(0, 0, 400, 300)), room('B', box(400, 0, 800, 300)), solid('c', box(380, 120, 420, 160))],
+    }))
+    expect(withSolid.walls).toEqual(base.walls)
+    expect(withSolid.floors).toEqual(base.floors)
+    expect(withSolid.solids).toHaveLength(1)
+  })
+
+  it('computes solid target height for on, off and cutaway modes', () => {
+    expect(solidTargetHeight(250, 'on')).toBe(250)
+    expect(solidTargetHeight(250, 'off')).toBe(10)
+    expect(solidTargetHeight(250, 'cutaway')).toBe(30)
+    expect(solidTargetHeight(5, 'off')).toBe(5)
+    expect(solidTargetHeight(20, 'cutaway')).toBe(20)
   })
 })

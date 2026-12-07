@@ -1,15 +1,19 @@
 // Rooms of one artboard on the canvas (artboard-local cm). Render inside <ArtboardContent>.
 // Plan mode + select tool: select, move, edit walls and vertices. Design mode: geometry is locked,
 // a room click only selects it (the Inspect panel then edits its floor colour).
+// A solid (`kind: 'solid'`: a column, a duct, a shaft) draws in the wall body colour with a wall
+// outline, above the room floors and the walls: no label, no area, no thick wall, no floor.
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useViewport } from '../../canvas/Viewport'
-import { area, fmtCm, labelPoint, projectOnSegment, signedArea } from '../../model/geometry'
+import { fmtCm, labelPoint, projectOnSegment, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import { newId } from '../../model/schema'
+import { isSolid } from '../../model/solids'
 import { useDoc } from '../../model/store'
 import type { Artboard, Opening, Room, Selection } from '../../model/types'
 import { syncOpeningsForRoomChange } from '../openings/sync'
+import { roomNetAreaM2 } from '../artboards/frame'
 import { furnitureIdsInRooms, translateFurnitureByIds } from '../furniture/roomSync'
 import { subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import type { Modifiers } from '../../shell/modifiers'
@@ -147,9 +151,11 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
   // Per-room polygon data: only changes when the rooms change, not on zoom.
   const roomGeo = useMemo(() => artboard.rooms.map((room) => ({
     room,
+    solid: isSolid(room),
     pts: room.vertices.map((v) => `${v.x},${v.y}`).join(' '),
     label: room.vertices.length >= 3 ? labelPoint([room.vertices]) : null,
-    areaText: fmtCm(Math.round((area(room.vertices) / 10000) * 100) / 100),
+    // Net area: the part of the room that the solids of the artboard do not fill.
+    areaText: fmtCm(Math.round(roomNetAreaM2(room, artboard.rooms) * 100) / 100),
     walls: roomWalls(room),
     s: signedArea(room.vertices) >= 0 ? 1 : -1,
   })), [artboard.rooms])
@@ -572,7 +578,9 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
           </mask>
         </defs>
       )}
-      {roomGeo.map(({ room, pts, label, areaText }) => {
+      {roomGeo.map(({ room, solid, pts, label, areaText }) => {
+        // A solid has no floor, no pattern, no threshold and no label: it draws in its own pass below.
+        if (solid) return null
         const selected = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
         const pattern = isPatterned(room.floorPattern) ? room.floorPattern : null
         const pid = patternId(room.id)
@@ -658,7 +666,8 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         // Border strokes and wall paint of ALL rooms in ONE masked group (one offscreen mask pass,
         // not one per room), hidden inside every opening of a thick wall. Selected rooms draw last.
         <g mask={`url(#${strokeMaskId})`} pointerEvents="none" data-testid={`room-strokes-${artboard.id}`}>
-          {[false, true].map((pass) => roomGeo.map(({ room, pts }) => {
+          {[false, true].map((pass) => roomGeo.map(({ room, solid, pts }) => {
+            if (solid) return null
             const sel = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
             if (sel !== pass) return null
             return roomStrokes(room, pts, sel, `${room.id}-${pass}`)
@@ -670,15 +679,17 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         // Thin walls: no stroke mask, so the fence rooms alone draw their border and railings in a
         // group of their own (an unmasked one: nothing has to be cut away here).
         <g pointerEvents="none" data-testid={`room-strokes-${artboard.id}`}>
-          {roomGeo.map(({ room, pts }) => {
-            if (!roomHasFence(room)) return null
+          {roomGeo.map(({ room, solid, pts }) => {
+            if (solid || !roomHasFence(room)) return null
             const sel = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
             return roomStrokes(room, pts, sel, room.id)
           })}
         </g>
       )}
 
-      {roomGeo.map(({ room, walls }) => {
+      {roomGeo.map(({ room, solid, walls }) => {
+        // A solid has no wall: no length label, no wall drag, no wall selection.
+        if (solid) return null
         return walls.map((w) => {
           const isSel = isWallSelected(room.id, w.index)
           // Design mode shows no wall length on the canvas (the aria-label stays).
@@ -728,6 +739,29 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
             </g>
           )
         })
+      })}
+
+      {roomGeo.map(({ room, solid, pts }) => {
+        // Solids (columns, ducts, shafts): the wall body fill with a wall outline, drawn above the
+        // room floors and the walls so a column on a wall face stays visible. No label, no area.
+        if (!solid) return null
+        const selected = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
+        return (
+          <g key={`solid-${room.id}`} data-solid={room.id} data-room-id={room.id} data-entity="room" data-id={room.id} aria-label={room.name}>
+            <polygon
+              points={pts}
+              fill={WALL_COLOR}
+              stroke={selected ? ORANGE : STROKE}
+              strokeWidth={px(design && selected ? 1.5 : 1)}
+              strokeLinejoin="round"
+              pointerEvents={selectable ? 'all' : 'none'}
+              style={{ cursor: interactive ? 'move' : design ? 'pointer' : undefined }}
+              onPointerDown={(e) => onRoomDown(e, room)}
+              onClick={(e) => onRoomClick(e, room)}
+              {...gestureProps}
+            />
+          </g>
+        )
       })}
 
       {interactive && handleRooms.map((room) =>

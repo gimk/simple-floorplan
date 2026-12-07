@@ -2,12 +2,14 @@
 // the name, the measured area, the floor colour of the room, and the furniture that sits in it
 // (front-most first, with the two stack steps). The geometry of the room is read-only here: walls
 // and dimensions belong to Plan mode.
+// A solid (a column, a duct, a shaft) gets no area and no floor or wall paint: it has no floor.
 // Beton & Verre: light mode, 0 px radius, no shadow, no `dark:` pair. Built from the shared
 // sidebar primitives in src/shell/panel. Units: cm, m².
 import { useId, useState } from 'react'
 import { Armchair, ChevronDown, ChevronUp, PaintBucket, Paintbrush, Plus, Square } from 'lucide-react'
 import { pointInPolygon } from '../../model/geometry'
 import { useDoc } from '../../model/store'
+import { isSolid } from '../../model/solids'
 import type { FloorPattern, FurnitureItem, Room } from '../../model/types'
 import {
   BTN,
@@ -25,7 +27,7 @@ import {
 } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import { isPatterned } from '../rooms/floorPatterns'
-import { roomAreaM2 } from '../artboards/frame'
+import { roomNetAreaM2 } from '../artboards/frame'
 import { selectArtboard } from '../artboards/selection'
 import { renameRoom } from '../rooms/actions'
 import { roomWalls, formatLengthCm } from '../rooms/ops'
@@ -86,6 +88,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
   const [wallIndex, setWallIndex] = useState<number | null>(null)
   if (!artboard || !room) return null
 
+  const solid = isSolid(room)
   const fill = room.fill
   const currentLabel =
     fill === undefined
@@ -143,7 +146,10 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
 
   return (
     <>
-      <PanelSection title="Room" icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}>
+      <PanelSection
+        title={solid ? 'Solid' : 'Room'}
+        icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}
+      >
         <BackLink
           name={artboard.name.trim() === '' ? 'Untitled artboard' : artboard.name}
           onClick={() => selectArtboard(artboard.id)}
@@ -159,11 +165,13 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
           />
         </FieldRow>
 
-        <FieldRow label="Area">
-          <span className="font-mono text-sm tabular-nums text-ink">
-            {`${formatM2(roomAreaM2(room))} m²`}
-          </span>
-        </FieldRow>
+        {!solid && (
+          <FieldRow label="Area">
+            <span className="font-mono text-sm tabular-nums text-ink">
+              {`${formatM2(roomNetAreaM2(room, artboard.rooms))} m²`}
+            </span>
+          </FieldRow>
+        )}
 
         <button
           type="button"
@@ -175,6 +183,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
         </button>
       </PanelSection>
 
+      {!solid && (
       <PanelSection title="Floor color" icon={<PaintBucket size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-5 gap-2" role="group" aria-label="Floor color">
           {FLOOR_SWATCHES.map((swatch) => {
@@ -221,7 +230,9 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
           </>
         )}
       </PanelSection>
+      )}
 
+      {!solid && (
       <PanelSection title="Wall paint" icon={<Paintbrush size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <RowList bleed ariaLabel="Walls of this room" className="-my-3 border-y-0">
           {roomWalls(room).map((w) => {
@@ -274,6 +285,7 @@ export function DesignRoomInspect({ artboardId, roomId }: DesignRoomInspectProps
           })}
         </RowList>
       </PanelSection>
+      )}
 
       <PanelSection title="Furniture" icon={<Armchair size={14} strokeWidth={1.25} aria-hidden="true" />}>
         {listed.length === 0 ? (

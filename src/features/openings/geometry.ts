@@ -5,6 +5,7 @@
 import { add, dist, dot, mul, projectOnSegment, sub } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import { newId } from '../../model/schema'
+import { realRooms } from '../../model/solids'
 import type { Opening, OpeningKind, OpeningVariant, Room } from '../../model/types'
 
 export const DEFAULT_OPENING_WIDTH_CM: Record<OpeningKind, number> = { door: 85, window: 120, opening: 100 }
@@ -33,13 +34,13 @@ const normal = (angleDeg: number): Vec => ({ x: -Math.sin(angleDeg * RAD), y: Ma
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /**
- * Nearest wall (all rooms) within thresholdCm of pt. The centre is kept so the opening of widthCm
- * stays inside the wall; a wall shorter than widthCm gets the opening at its middle.
- * Null when no wall is near enough.
+ * Nearest wall (all real rooms: a solid hosts no opening) within thresholdCm of pt. The centre is
+ * kept so the opening of widthCm stays inside the wall; a wall shorter than widthCm gets the
+ * opening at its middle. Null when no wall is near enough.
  */
 export function snapToWall(pt: Vec, rooms: Room[], widthCm: number = DEFAULT_OPENING_WIDTH_CM.door, thresholdCm = 35): WallSnap | null {
   let best: { d: number; roomId: string; edgeIndex: number; a: Vec; b: Vec; t: number; length: number } | null = null
-  for (const room of rooms) {
+  for (const room of realRooms(rooms)) {
     const v = room.vertices
     for (let i = 0; i < v.length; i++) {
       const a = v[i], b = v[(i + 1) % v.length]

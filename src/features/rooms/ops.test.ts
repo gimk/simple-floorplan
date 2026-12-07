@@ -8,7 +8,7 @@ import {
   moveEdge, moveRoom, moveVertex, moveVertexOrtho, nextRoomName, roomWalls, roundToPrecision, scaleRoomFromVertex, setWallLength, wallResizeCursor,
 } from './ops'
 import {
-  addRoom, cutoutArtboardRooms, deleteRoomVertex, deleteRoomWall, deleteRooms, mergeArtboardRooms, renameRoom, setRoomWallLength,
+  addRoom, cutoutArtboardRooms, deleteRoomVertex, deleteRoomWall, deleteRooms, mergeArtboardRooms, renameRoom, setRoomKind, setRoomWallLength,
 } from './actions'
 
 const rect = (id: string, x0: number, y0: number, x1: number, y1: number): Room => ({
@@ -171,6 +171,17 @@ describe('mergeRooms', () => {
   it('returns null for disjoint rooms or fewer than 2', () => {
     expect(mergeRooms([rect('a', 0, 0, 100, 100), rect('b', 500, 500, 600, 600)])).toBeNull()
     expect(mergeRooms([rect('a', 0, 0, 100, 100)])).toBeNull()
+  })
+  it('keeps the kind of the first room', () => {
+    // Two solids: the merged polygon stays a solid.
+    const solids = mergeRooms([
+      { ...rect('a', 0, 0, 200, 200), kind: 'solid' },
+      { ...rect('b', 200, 0, 400, 200), kind: 'solid' },
+    ])!
+    expect(solids.kind).toBe('solid')
+    // Two rooms: no kind field at all.
+    const rooms = mergeRooms([rect('a', 0, 0, 200, 200), rect('b', 200, 0, 400, 200)])!
+    expect('kind' in rooms).toBe(false)
   })
   it('returns null when the union has a hole', () => {
     const ring = [rect('a', 0, 0, 300, 100), rect('b', 200, 0, 300, 300), rect('c', 0, 200, 300, 300), rect('d', 0, 0, 100, 300)]
@@ -621,5 +632,39 @@ describe('wallKinds remapping', () => {
     expect(mergeRooms([a, b])!.wallKinds).toBeUndefined()
     // The shared-wall path (wall thickness > 0) drops it as well.
     expect(mergeRooms([a, { ...b, vertices: [{ x: 210, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 200 }, { x: 210, y: 200 }] }], 10)!.wallKinds).toBeUndefined()
+  })
+})
+
+describe('setRoomKind: room <-> solid (store action)', () => {
+  beforeEach(() => { useDoc.getState().hydrate(createDefaultProject()) })
+  const ab = () => useDoc.getState().doc.artboards[0]
+
+  it("writes kind 'solid', and deletes the field when it goes back to a room", () => {
+    const id = ab().id
+    addRoom(id, rect('a', 0, 0, 400, 300))
+    expect(setRoomKind(id, 'a', 'solid')).toBe(0)
+    expect(ab().rooms[0].kind).toBe('solid')
+    setRoomKind(id, 'a', 'room')
+    expect(ab().rooms[0].kind).toBeUndefined()
+    expect('kind' in ab().rooms[0]).toBe(false)
+  })
+
+  it('removes the openings hosted by the room and keeps the ones of another room', () => {
+    const id = ab().id
+    addRoom(id, rect('a', 0, 0, 400, 300))
+    addRoom(id, rect('b', 0, 1000, 400, 1300))
+    useDoc.getState().update((d) => {
+      const base = { kind: 'window' as const, widthCm: 90, heightCm: 120, angleDeg: 0 }
+      d.artboards[0].openings.push(
+        { ...base, id: 'on-a', roomId: 'a', xCm: 200, yCm: 0 },
+        { ...base, id: 'on-b', roomId: 'b', xCm: 200, yCm: 1000 },
+        { ...base, id: 'loose', xCm: 900, yCm: 900 },
+      )
+    })
+    expect(setRoomKind(id, 'a', 'solid')).toBe(1)
+    expect(ab().openings.map((o) => o.id).sort()).toEqual(['loose', 'on-b'])
+    expect(ab().rooms[0].kind).toBe('solid')
+    // Already a solid: nothing changes and nothing is removed.
+    expect(setRoomKind(id, 'a', 'solid')).toBe(0)
   })
 })

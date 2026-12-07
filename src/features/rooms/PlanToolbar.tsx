@@ -1,5 +1,5 @@
 // The Plan tool bar: one horizontal architectural strip, not a floating island.
-// Plan mode has Select V, Rectangle R, Pen P, Cutout X, Artboard A, Tape M.
+// Plan mode has Select V, Rectangle R, Solid K, Pen P, Cutout X, Artboard A, Tape M.
 // Design mode has no drawing tools, so it shows a tiny strip with only Select V and Tape M.
 // Keyboard: the bar is one tab stop (roving tabindex); Left / Right move between tools.
 //
@@ -12,7 +12,7 @@
 // places it inside the bottom HUD row, so it can never overlap the zoom strip.
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { Frame, MousePointer2, PenTool, Ruler, Scissors, Square } from 'lucide-react'
+import { Frame, MousePointer2, PenTool, Ruler, Scissors, Square, SquareDashed } from 'lucide-react'
 import { Keycap, ON_ARMED } from '../../shell/panel'
 import { useUi } from '../../shell/uiStore'
 import type { Tool } from '../../shell/uiStore'
@@ -33,6 +33,7 @@ const TOOLS: ToolButton[] = [
   { tool: 'rect', label: 'Room', short: 'ROOM', key: 'R', icon: <Square size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
   { tool: 'pen', label: 'Pen', short: 'PEN', key: 'P', icon: <PenTool size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
   { tool: 'cutout', label: 'Cutout', short: 'CUTOUT', key: 'X', icon: <Scissors size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
+  { tool: 'solid', label: 'Solid', short: 'SOLID', key: 'K', icon: <SquareDashed size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
   { tool: 'artboard', label: 'Artboard', short: 'ARTBOARD', key: 'A', icon: <Frame size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'draw' },
   { tool: 'tape', label: 'Tape', short: 'TAPE', key: 'M', icon: <Ruler size={ICON} strokeWidth={1.25} aria-hidden="true" />, group: 'measure' },
 ]

@@ -9,7 +9,7 @@ export type View = { x: number; y: number; zoom: number }
 /** 3D View mode backdrop: two studio colours, a procedural daylight sky and a city skyline. */
 export type ViewBackdrop = 'dark' | 'light' | 'daylight' | 'city'
 export type Mode = 'plan' | 'design' | 'views'
-export type Tool = 'select' | 'rect' | 'pen' | 'cutout' | 'place-opening' | 'calibrate-image' | 'tape' | 'artboard'
+export type Tool = 'select' | 'rect' | 'solid' | 'pen' | 'cutout' | 'place-opening' | 'calibrate-image' | 'tape' | 'artboard'
 
 type UiData = {
   /** World point at the screen origin (cm) + screen px per cm. */

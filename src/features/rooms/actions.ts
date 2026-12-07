@@ -2,8 +2,8 @@
 import { useDoc } from '../../model/store'
 import type { Vec } from '../../model/geometry'
 import { area } from '../../model/geometry'
-import type { Room, WallKind } from '../../model/types'
-import { syncOpeningsForMerge, syncOpeningsForRoomChange } from '../openings/sync'
+import type { Opening, Room, RoomKind, WallKind } from '../../model/types'
+import { hostWall, hostWallIn, syncOpeningsForMerge, syncOpeningsForRoomChange } from '../openings/sync'
 import { wallThicknessOf } from './walls'
 import { cutoutRoom, deleteVertex, deleteWall, mergeRooms, setWallLength } from './ops'
 
@@ -112,6 +112,51 @@ export function deleteRoomVertex(artboardId: string, roomId: string, vertexIndex
 /** Remove one wall and reconnect its neighbours (one undo step). Returns false when not possible. */
 export function deleteRoomWall(artboardId: string, roomId: string, edgeIndex: number): boolean {
   return applyRoomEdit(artboardId, roomId, (r) => deleteWall(r, edgeIndex))
+}
+
+/**
+ * Turn a room into a solid (`kind: 'solid'`: a column, a duct, a shaft) or back into a room
+ * (`'room'`, the field is then omitted), in one undo step, with the openings of its walls.
+ *
+ * A solid hosts no opening, so the openings placed on the walls of the room are removed when it
+ * becomes a solid. An opening of another room stays when that room still hosts it on its own wall.
+ * Returns how many openings were removed (0 when the kind did not change or no opening was lost).
+ */
+export function setRoomKind(artboardId: string, roomId: string, kind: RoomKind): number {
+  const room = findArtboard(artboardId)?.rooms.find((r) => r.id === roomId)
+  if (!room || (room.kind ?? 'room') === kind) return 0
+  let removed = 0
+  useDoc.getState().update((d) => {
+    const a = d.artboards.find((x) => x.id === artboardId)!
+    a.rooms = a.rooms.map((r) => {
+      if (r.id !== roomId) return r
+      const next: Room = { ...r }
+      if (kind === 'solid') next.kind = 'solid'
+      else delete next.kind
+      return next
+    })
+    if (kind !== 'solid') return
+    const solid = a.rooms.find((r) => r.id === roomId)!
+    const others = a.rooms.filter((r) => r.id !== roomId)
+    const kept: Opening[] = []
+    for (const o of a.openings) {
+      // An opening of another room is not on this room.
+      if (o.roomId && o.roomId !== roomId) { kept.push(o); continue }
+      // Another real room may host it on its own wall (a flush shared wall): the opening stays and
+      // belongs to that room from now on.
+      const other = hostWallIn(others, o)
+      if (other) {
+        kept.push(o.roomId === roomId ? { ...o, roomId: other.room.id } : o)
+        continue
+      }
+      // On a wall of the new solid: a solid hosts no opening, so it goes.
+      if (hostWall(solid, o)) { removed++; continue }
+      // Off every wall: it never belonged to this room.
+      kept.push(o)
+    }
+    a.openings = kept
+  })
+  return removed
 }
 
 /**

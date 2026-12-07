@@ -87,6 +87,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     shortcuts: [
       s('tool-select', 'Select', TWO_D, [['V']]),
       s('tool-rect', 'Rectangle', PLAN, [['R']]),
+      s('tool-solid', 'Solid', PLAN, [['K']]),
       s('tool-pen', 'Pen', PLAN, [['P']]),
       s('tool-cutout', 'Cutout', PLAN, [['X']]),
       s('tool-artboard', 'Artboard', PLAN, [['A']]),

@@ -11,7 +11,7 @@ export type ParsedUrlParams = {
 }
 
 const MODES: readonly Mode[] = ['plan', 'design', 'views']
-const TOOLS: readonly Tool[] = ['select', 'rect', 'pen', 'cutout', 'artboard', 'tape']
+const TOOLS: readonly Tool[] = ['select', 'rect', 'solid', 'pen', 'cutout', 'artboard', 'tape']
 
 const clean = (v: string | null): string | undefined => {
   const t = v?.trim()

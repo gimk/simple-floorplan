@@ -1,6 +1,10 @@
 // Pure artboard geometry: the Figma-style frame rectangle in world cm and the areas.
 // No React here, so the unit tests can import it in the node environment.
+import polygonClipping from 'polygon-clipping'
+import type { Ring } from 'polygon-clipping'
 import { area } from '../../model/geometry'
+import type { Vec } from '../../model/geometry'
+import { isSolid, realRooms } from '../../model/solids'
 import type { Artboard, Room } from '../../model/types'
 
 /** Empty space kept around the rooms, doors and furniture of an artboard. */
@@ -62,9 +66,47 @@ export function pickArtboard(artboards: Artboard[], world: { x: number; y: numbe
   return hit ?? artboards.find((a) => a.id === activeId) ?? artboards[0]
 }
 
-/** Area of one room in m² (cm² / 10 000). */
+/** Area of one room in m² (cm² / 10 000), without the solids that cut it. */
 export const roomAreaM2 = (r: Room): number => area(r.vertices) / 10_000
 
-/** Total floor area of an artboard in m²: the sum of its rooms. */
+/** Closed polygon-clipping ring of a vertex list. */
+const toRing = (vs: Vec[]): Ring => {
+  const r: Ring = vs.map((p) => [p.x, p.y] as [number, number])
+  if (r.length) r.push([r[0][0], r[0][1]])
+  return r
+}
+
+/** Area of a polygon-clipping result, in cm²: every outer ring minus its holes. */
+function multiPolygonAreaCm2(polys: Ring[][]): number {
+  let sum = 0
+  for (const poly of polys) {
+    poly.forEach((ring, i) => {
+      const pts = ring.slice(0, -1).map(([x, y]) => ({ x, y }))
+      sum += i === 0 ? area(pts) : -area(pts)
+    })
+  }
+  return sum
+}
+
+/**
+ * Net area of one room in m²: the polygon area minus the part of every solid of `rooms` that
+ * overlaps it (a column, a duct, a shaft). The solids are united first, so two solids that overlap
+ * each other are subtracted once. A solid itself has no area: 0.
+ */
+export function roomNetAreaM2(room: Room, rooms: Room[]): number {
+  if (isSolid(room)) return 0
+  if (room.vertices.length < 3) return 0
+  const grossCm2 = area(room.vertices)
+  const solids = rooms.filter((r) => isSolid(r) && r.vertices.length >= 3)
+  if (solids.length === 0) return grossCm2 / 10_000
+  const [first, ...rest]: Ring[][] = solids.map((s) => [toRing(s.vertices)])
+  // `polygon-clipping` needs one geometry argument plus at least one more: a single solid is used
+  // as it is.
+  const union = rest.length === 0 ? first : polygonClipping.union(first, ...rest)
+  const overlapCm2 = multiPolygonAreaCm2(polygonClipping.intersection([toRing(room.vertices)], union))
+  return Math.max(0, grossCm2 - overlapCm2) / 10_000
+}
+
+/** Total floor area of an artboard in m²: the sum of the net area of its real rooms. */
 export const artboardAreaM2 = (a: Artboard): number =>
-  a.rooms.reduce((sum, r) => sum + roomAreaM2(r), 0)
+  realRooms(a.rooms).reduce((sum, r) => sum + roomNetAreaM2(r, a.rooms), 0)

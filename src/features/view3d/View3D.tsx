@@ -9,7 +9,7 @@ import { DEFAULT_CEILING_HEIGHT_CM } from '../../model/defaults'
 import type { Selection, ViewProjection } from '../../model/types'
 import { useUi } from '../../shell/uiStore'
 import type { ViewBackdrop } from '../../shell/uiStore'
-import { DEFAULT_WALL_OUTER_COLOR, buildScene, clipSpanToHeight, computeWallTargetHeights, wallPieceFootprint, wallSideOffsets } from './buildScene'
+import { DEFAULT_WALL_OUTER_COLOR, buildScene, clipSpanToHeight, computeWallTargetHeights, solidTargetHeight, wallPieceFootprint, wallSideOffsets } from './buildScene'
 import type { FloorMeshData, Pt, SceneData, WallPieceData, WallSegmentData } from './buildScene'
 import { MIRROR_COLOR } from './furnitureSolids'
 import type { FurniturePartData } from './furnitureSolids'
@@ -293,6 +293,7 @@ function applyWallHeight(part: ClipPart, height: number) {
   }
 }
 type PostEntry = { group: THREE.Group; wallIds: [string, string] }
+type SolidEntry = { group: THREE.Group; heightCm: number; ratio: number }
 
 /** Depth rank of a furniture part: its index in the part list, clamped, used for the polygon offset. */
 function furniturePartRank(index: number): number {
@@ -386,6 +387,7 @@ type Built = {
   shadowCaster: THREE.Group
   walls: WallEntry[]
   posts: PostEntry[]
+  solids: SolidEntry[]
   furniture: THREE.Group[]
   /** Same items as `furniture`, with the data the selection needs. */
   furnitureEntries: FurnitureEntry[]
@@ -574,6 +576,11 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
   scene.add(ceilingGroup, shadowCaster)
 
+  // Push wall faces back a little so the edge lines never z-fight with them.
+  const pushBack = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }
+  // Matte concrete (roughness 0.95): the studio has no reflection, only a soft diffuse falloff.
+  const concrete = { ...pushBack, roughness: 0.95 }
+
   // Walls: a pivot group at the wall start, on the floor. Scaling its y animates the height.
   const walls: WallEntry[] = []
   for (const w of data.walls) {
@@ -591,9 +598,6 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     const [o0, o1] = wallSideOffsets(w)
     const zc = (s * (o0 + o1)) / 2
     // Push wall faces back a little so the edge lines never z-fight with them.
-    const pushBack = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }
-    // Matte concrete (roughness 0.95): the studio has no reflection, only a soft diffuse falloff.
-    const concrete = { ...pushBack, roughness: 0.95 }
     const inner = std(w.innerColor, concrete), outer = std(w.outerColor, concrete)
     // Face away from the room: the paint of the room on the other side of a shared wall, else the outer paint.
     const opposite = w.oppositeColor ? std(w.oppositeColor, concrete) : outer
@@ -738,6 +742,30 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
     posts.push({ group, wallIds: p.wallIds })
   }
 
+  // Solids (columns, ducts, shafts): extruded prisms from the floor to the ceiling, in the wall material.
+  const solids: SolidEntry[] = []
+  for (const s of data.solids) {
+    const shape = new THREE.Shape(s.vertices.map((v) => new THREE.Vector2(v.x, -v.z)))
+    const g = geo(new THREE.ExtrudeGeometry(shape, { depth: s.heightCm, bevelEnabled: false }))
+    g.rotateX(-Math.PI / 2)
+    const mesh = new THREE.Mesh(g, std(DEFAULT_WALL_OUTER_COLOR, concrete))
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    const caster = new THREE.Mesh(g, casterMat)
+    caster.castShadow = true
+    caster.layers.set(LAYER_CASTER)
+    shadowCaster.add(caster)
+    const group = new THREE.Group()
+    group.add(mesh)
+    const lines = new THREE.LineSegments(geo(new THREE.EdgesGeometry(g)), edgeMat)
+    group.add(lines)
+    const topGeo = topEdgeGeometry(g)
+    if (topGeo) group.add(new THREE.LineSegments(geo(topGeo), inkMat))
+    group.scale.y = MIN_SCALE
+    scene.add(group)
+    solids.push({ group, heightCm: s.heightCm, ratio: MIN_SCALE })
+  }
+
   // Furniture: a pivot group on the floor; each part mesh sits at its item-local position.
   const furniture: THREE.Group[] = []
   const furnitureEntries: FurnitureEntry[] = []
@@ -774,7 +802,7 @@ function buildThreeScene(data: SceneData, shadows: boolean, ceilingHeightCm: num
   }
 
   return {
-    scene, sun, hemi, fill, aimSun, ceilingMat, lamps, lampLumens, ceilingGroup, shadowCaster, walls, posts, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
+    scene, sun, hemi, fill, aimSun, ceilingMat, lamps, lampLumens, ceilingGroup, shadowCaster, walls, posts, solids, furniture, furnitureEntries, selWallMats, selFurnMat, selFurnMatFor,
     dispose: () => {
       scene.traverse((o) => { if ((o as THREE.Light).isLight) (o as THREE.DirectionalLight).shadow?.dispose() })
       for (const g of geometries) g.dispose()
@@ -1277,6 +1305,13 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         p.group.scale.y = Math.max(MIN_SCALE, Math.min(a, c))
       }
     }
+    /** Set the height of every solid from a ratio per solid. */
+    const setSolids = (ratioOf: (s: SolidEntry) => number) => {
+      for (const s of built.solids) {
+        s.ratio = ratioOf(s)
+        s.group.scale.y = s.ratio
+      }
+    }
 
     // ----- Handle: snapshot, fly-to, presets, PNG capture -----
     const getSnapshot = (): CameraSnapshot => {
@@ -1368,6 +1403,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       const savedQuat = cam.quaternion.clone()
       const savedZoom = ortho.zoom
       const savedRatios = new Map(built.walls.map((w) => [w, w.ratio] as const))
+      const savedSolidRatios = new Map(built.solids.map((s) => [s, s.ratio] as const))
       const savedFurn = built.furniture.map((g) => g.scale.y)
       const prevPixelRatio = renderer.getPixelRatio()
       const setOrthoExtents = (halfH: number) => {
@@ -1389,6 +1425,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
           // Snap walls to the heights of that view (no partial lerp) and show every furniture item in full.
           const targets = computeWallTargetHeights(scene.walls, pos, tgt, view.wallMode)
           setWalls((w) => Math.max(MIN_SCALE, (targets.get(w.data.id) ?? w.data.heightCm) / w.data.heightCm))
+          setSolids((s) => Math.max(MIN_SCALE, solidTargetHeight(s.heightCm, view.wallMode) / s.heightCm))
           for (const g of built.furniture) g.scale.y = 1
         }
         built.scene.updateMatrixWorld()
@@ -1400,6 +1437,7 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
         cam.quaternion.copy(savedQuat)
         ortho.zoom = savedZoom
         setWalls((w) => savedRatios.get(w) ?? w.ratio)
+        setSolids((s) => savedSolidRatios.get(s) ?? s.ratio)
         built.furniture.forEach((g, i) => { g.scale.y = savedFurn[i] })
         renderer.setPixelRatio(prevPixelRatio)
         renderer.setSize(width, height, false)
@@ -1492,6 +1530,11 @@ export default function View3D({ handleRef }: { handleRef?: RefObject<View3DHand
       setWalls((w) => {
         const want = Math.max(MIN_SCALE, ((targets.get(w.data.id) ?? w.data.heightCm) / w.data.heightCm) * wallK)
         const cur = w.ratio
+        return k >= 1 ? want : Math.abs(want - cur) < 1e-4 ? want : cur + (want - cur) * k
+      })
+      setSolids((s) => {
+        const want = Math.max(MIN_SCALE, (solidTargetHeight(s.heightCm, wallMode) / s.heightCm) * wallK)
+        const cur = s.ratio
         return k >= 1 ? want : Math.abs(want - cur) < 1e-4 ? want : cur + (want - cur) * k
       })
       // Furniture grows with the intro, then eases to full height (no pop when the user cancels the intro).

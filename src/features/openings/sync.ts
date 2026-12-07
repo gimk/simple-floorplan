@@ -9,6 +9,7 @@
 //      which runs the other way, does not flip the hinge side and the swing side of the opening.
 import { lerp, projectOnSegment } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
+import { realRooms } from '../../model/solids'
 import type { Opening, Room } from '../../model/types'
 import { keepOpeningOrientation } from './geometry'
 
@@ -74,10 +75,11 @@ export function hostWall(room: Room, o: Opening): Host | null {
  * Wall that hosts `o` over all `rooms`, or null. With two rooms flush (`o` at distance 0 from an edge
  * of each), the room of `o.roomId` wins, then the edge that runs along the opening axis, then the
  * nearest edge. Falls back to the nearest edge when `o.roomId` is unknown or does not host `o`.
+ * A solid (see src/model/solids.ts) hosts no opening: it is never the host.
  */
 export function hostWallIn(rooms: Room[], o: Opening): Host | null {
   let best: Host | null = null
-  for (const room of rooms) {
+  for (const room of realRooms(rooms)) {
     const h = hostWall(room, o)
     if (h && betterHost(h, best, o, o.roomId)) best = h
   }
@@ -87,7 +89,7 @@ export function hostWallIn(rooms: Room[], o: Opening): Host | null {
 /** Every host edge of `o` in `rooms`, best first (see `betterHost`). */
 function rankedHosts(rooms: Room[], o: Opening): Host[] {
   const hosts: Host[] = []
-  for (const room of rooms) {
+  for (const room of realRooms(rooms)) {
     const h = hostWall(room, o)
     if (h) hosts.push(h)
   }
@@ -136,7 +138,9 @@ export function syncOpeningsForRoomMove(openings: Opening[], prevRoom: Room, nex
  * room is gone but the opening stays on a wall of another room.
  */
 export function syncOpeningsForRoomChange(openings: Opening[], prevRooms: Room[], nextRooms: Room[]): Opening[] {
-  const nextById = new Map(nextRooms.map((r) => [r.id, r] as const))
+  // A solid hosts no opening: only the real rooms are considered, before and after the change.
+  const prevReal = realRooms(prevRooms), nextReal = realRooms(nextRooms)
+  const nextById = new Map(nextReal.map((r) => [r.id, r] as const))
   const out: Opening[] = []
   /** Keep the opening in place, re-pointing `roomId` at a host room that still exists. */
   const keep = (o: Opening, hosts: Host[]): Opening => {
@@ -147,7 +151,7 @@ export function syncOpeningsForRoomChange(openings: Opening[], prevRooms: Room[]
     return host ? { ...o, roomId: host.room.id } : o
   }
   for (const o of openings) {
-    const hosts = rankedHosts(prevRooms, o)
+    const hosts = rankedHosts(prevReal, o)
     if (hosts.length === 0) { out.push(o); continue }
     // The room the opening belongs to comes first: a flush wall of another room must not take it over.
     const own = o.roomId ? hosts.find((h) => h.room.id === o.roomId) : undefined
@@ -166,7 +170,7 @@ export function syncOpeningsForRoomChange(openings: Opening[], prevRooms: Room[]
     }
     if (moved) { out.push(moved); continue }
     const hostSurvives = hosts.some((h) => nextById.has(h.room.id))
-    if (hostSurvives || nextRooms.some((r) => hostWall(r, o))) out.push(keep(o, hosts))
+    if (hostSurvives || nextReal.some((r) => hostWall(r, o))) out.push(keep(o, hosts))
   }
   return out
 }
@@ -192,8 +196,8 @@ function edgeParallelToOpening(room: Room, edgeIndex: number, o: Opening): boole
  */
 export function syncOpeningsForMerge(openings: Opening[], mergedIds: string[], prevRooms: Room[], merged: Room, nextRooms: Room[]): Opening[] {
   const ids = new Set(mergedIds)
-  const prevMerged = prevRooms.filter((r) => ids.has(r.id))
-  const others = nextRooms.filter((r) => r.id !== merged.id)
+  const prevMerged = realRooms(prevRooms).filter((r) => ids.has(r.id))
+  const others = realRooms(nextRooms).filter((r) => r.id !== merged.id)
   const out: Opening[] = []
   for (const o of openings) {
     const hosted = o.roomId ? ids.has(o.roomId) : prevMerged.some((r) => hostWall(r, o))

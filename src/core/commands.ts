@@ -4,7 +4,7 @@ import { area, signedArea } from '../model/geometry'
 import type { Vec } from '../model/geometry'
 import { createArtboard, newId } from '../model/schema'
 import { addPage, artboardsOnPage, deletePage, duplicatePage, firstPageId, moveArtboardToPage, movePage, pageIdOf, renamePage } from '../model/pages'
-import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, Page, ProjectDoc, Room, WallKind } from '../model/types'
+import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, Page, ProjectDoc, Room, RoomKind, WallKind } from '../model/types'
 import { artboardFrame } from '../features/artboards/frame'
 import { MAX_FLOOR, MIN_FLOOR, normalizeDeg } from '../features/artboards/compass'
 import { cornerRadiiPatch, MAX_FURNITURE_CM, MIN_FURNITURE_CM } from '../features/furniture/geometry'
@@ -15,7 +15,7 @@ import {
 } from '../features/furniture/groups'
 import { FURNITURE_PRESETS } from '../features/furniture/presets'
 import { DEFAULT_OPENING_WIDTH_CM, MAX_OPENING_WIDTH_CM, MIN_OPENING_WIDTH_CM } from '../features/openings/geometry'
-import { syncOpeningsForMerge, syncOpeningsForRoomChange } from '../features/openings/sync'
+import { hostWall, hostWallIn, syncOpeningsForMerge, syncOpeningsForRoomChange } from '../features/openings/sync'
 import { wallThicknessOf } from '../features/rooms/walls'
 import { MIN_ROOM_SIDE_CM, createRectRoom, cutoutRoom, deleteVertex, insertVertexOnEdge, mergeRooms, moveRoom, moveVertex, nextRoomName, setWallLength } from '../features/rooms/ops'
 import { clampOpeningOffset, computeOpeningOnWall } from './query'
@@ -52,8 +52,19 @@ export type AgentCommand =
   | ({ type: 'update_artboard'; patch: ArtboardPatch } & OnArtboard)
   | ({ type: 'duplicate_artboard'; name?: string } & OnArtboard)
   | { type: 'delete_artboard'; artboardId: string }
-  | ({ type: 'add_room_rect'; name?: string; xCm: number; yCm: number; widthCm: number; heightCm: number; fill?: string } & OnArtboard)
-  | ({ type: 'add_room_polygon'; name?: string; vertices: Vec[]; fill?: string } & OnArtboard)
+  | ({
+      type: 'add_room_rect'
+      name?: string
+      xCm: number
+      yCm: number
+      widthCm: number
+      heightCm: number
+      fill?: string
+      /** 'solid' for a column, a duct or a shaft: no area, no walls, no openings. Omitted = 'room'. */
+      kind?: RoomKind
+    } & OnArtboard)
+  | ({ type: 'add_room_polygon'; name?: string; vertices: Vec[]; fill?: string; kind?: RoomKind } & OnArtboard)
+  | ({ type: 'set_room_kind'; roomId: string; kind: RoomKind } & OnArtboard)
   | ({ type: 'rename_room'; roomId: string; name: string } & OnArtboard)
   | ({ type: 'move_room'; roomId: string; dxCm?: number; dyCm?: number; xCm?: number; yCm?: number } & OnArtboard)
   | ({ type: 'set_wall_length'; roomId: string; edgeIndex: number; lengthCm: number } & OnArtboard)
@@ -185,6 +196,13 @@ const pageOrFirst = (doc: ProjectDoc, pageId: unknown): Page => {
     return doc.pages!.find((p) => p.id === id)!
   }
   return getPage(doc, pageId)
+}
+
+/** Kind of a room polygon: 'room' or 'solid', an omitted value meaning 'room'. */
+const needRoomKind = (v: unknown): RoomKind => {
+  if (v === undefined || v === null || v === 'room') return 'room'
+  if (v === 'solid') return 'solid'
+  return fail(`kind must be 'room' or 'solid'.`)
 }
 
 const getRoom = (ab: Artboard, roomId: string): Room => ab.rooms.find((r) => r.id === roomId) ?? fail(`Room "${roomId}" not found in artboard "${ab.id}".`)
@@ -356,6 +374,7 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       if (w < MIN_ROOM_SIDE_CM || h < MIN_ROOM_SIDE_CM) return fail(`A room side must be at least ${MIN_ROOM_SIDE_CM} cm.`)
       const room = createRectRoom({ x, y }, { x: x + w, y: y + h }, cmd.name ?? nextRoomName(ab.rooms))
       if (cmd.fill !== undefined) room.fill = needStr(cmd.fill, 'fill')
+      if (needRoomKind(cmd.kind) === 'solid') room.kind = 'solid'
       ab.rooms.push(room)
       return { artboardId: ab.id, roomId: room.id, name: room.name }
     }
@@ -367,6 +386,7 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       if (signedArea(vertices) < 0) vertices = vertices.reverse()
       const room: Room = { id: newId(), name: cmd.name ?? nextRoomName(ab.rooms), vertices }
       if (cmd.fill !== undefined) room.fill = needStr(cmd.fill, 'fill')
+      if (needRoomKind(cmd.kind) === 'solid') room.kind = 'solid'
       ab.rooms.push(room)
       return { artboardId: ab.id, roomId: room.id, name: room.name }
     }
@@ -374,6 +394,36 @@ function run(d: ProjectDoc, cmd: AgentCommand): Result {
       const ab = getArtboard(d, cmd.artboardId)
       getRoom(ab, cmd.roomId).name = needStr(cmd.name, 'name')
       return { artboardId: ab.id, roomId: cmd.roomId, name: cmd.name }
+    }
+    case 'set_room_kind': {
+      const ab = getArtboard(d, cmd.artboardId)
+      const room = getRoom(ab, cmd.roomId)
+      const kind = needRoomKind(cmd.kind)
+      if ((room.kind ?? 'room') === kind) return { artboardId: ab.id, roomId: room.id, kind, removedOpeningIds: [] }
+      if (kind === 'solid') room.kind = 'solid'
+      else delete room.kind
+      // A solid hosts no opening: the openings of its walls go with the change, as in the app.
+      const removedOpeningIds: string[] = []
+      if (kind === 'solid') {
+        const others = ab.rooms.filter((r) => r.id !== room.id)
+        const kept: Opening[] = []
+        for (const o of ab.openings) {
+          // An opening of another room is not on this room.
+          if (o.roomId && o.roomId !== room.id) { kept.push(o); continue }
+          // Another real room may host it on its own wall (a flush shared wall).
+          const other = hostWallIn(others, o)
+          if (other) {
+            kept.push(o.roomId === room.id ? { ...o, roomId: other.room.id } : o)
+            continue
+          }
+          // On a wall of the new solid: a solid hosts no opening, so it goes.
+          if (hostWall(room, o)) { removedOpeningIds.push(o.id); continue }
+          // Off every wall: it never belonged to this room.
+          kept.push(o)
+        }
+        ab.openings = kept
+      }
+      return { artboardId: ab.id, roomId: room.id, kind, removedOpeningIds }
     }
     case 'move_room': {
       const ab = getArtboard(d, cmd.artboardId)

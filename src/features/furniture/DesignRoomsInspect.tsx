@@ -3,13 +3,15 @@
 // click and one undo step. No name, no walls and no furniture list: those are per-room things.
 // Styling, class names and the swatch button come from DesignRoomInspect.tsx (single room card):
 // Beton & Verre, light mode, 0 px radius, no shadow, no `dark:` pair.
-// Units: cm, m².
+// A solid (a column, a duct, a shaft) has no floor: the floor card is hidden when every selected
+// polygon is a solid. Units: cm, m².
 import { PaintBucket, Square } from 'lucide-react'
 import { useDoc } from '../../model/store'
+import { isSolid } from '../../model/solids'
 import type { Room } from '../../model/types'
 import { FieldRow, MUTED, NumberField, PanelSection, formatM2 } from '../../shell/panel'
 import { isPatterned } from '../rooms/floorPatterns'
-import { roomAreaM2 } from '../artboards/frame'
+import { roomNetAreaM2 } from '../artboards/frame'
 import { setRoomsFill, setRoomsFloorPattern, setRoomsFloorPatternAngle } from './actions'
 import { FloorSwatch } from './DesignRoomInspect'
 import { FLOOR_PATTERNS, FLOOR_SWATCHES } from './presets'
@@ -35,7 +37,9 @@ export function DesignRoomsInspect({ artboardId, roomIds }: DesignRoomsInspectPr
   if (!artboard || rooms.length === 0) return null
 
   const first = rooms[0]
-  const totalAreaM2 = rooms.reduce((sum, r) => sum + roomAreaM2(r), 0)
+  const totalAreaM2 = rooms.reduce((sum, r) => sum + roomNetAreaM2(r, artboard.rooms), 0)
+  // A solid has no floor colour and no floor pattern: the card is only for real rooms.
+  const withFloor = rooms.some((r) => !isSolid(r))
 
   // Floor colour: a swatch is active only when all the rooms share that fill.
   const fill = first.fill
@@ -57,7 +61,7 @@ export function DesignRoomsInspect({ artboardId, roomIds }: DesignRoomsInspectPr
 
   return (
     <>
-      <PanelSection title="Rooms" icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}>
+      <PanelSection title={withFloor ? 'Rooms' : 'Solids'} icon={<Square size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <p className="text-sm font-semibold text-ink">
           <span className="font-mono tabular-nums">{`${rooms.length} rooms selected`}</span>
         </p>
@@ -68,6 +72,7 @@ export function DesignRoomsInspect({ artboardId, roomIds }: DesignRoomsInspectPr
         </FieldRow>
       </PanelSection>
 
+      {withFloor && (
       <PanelSection title="Floor color" icon={<PaintBucket size={14} strokeWidth={1.25} aria-hidden="true" />}>
         <div className="grid grid-cols-5 gap-2" role="group" aria-label="Floor color">
           {FLOOR_SWATCHES.map((swatch) => {
@@ -144,6 +149,7 @@ export function DesignRoomsInspect({ artboardId, roomIds }: DesignRoomsInspectPr
           </>
         )}
       </PanelSection>
+      )}
     </>
   )
 }

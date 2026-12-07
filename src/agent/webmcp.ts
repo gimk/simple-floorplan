@@ -95,7 +95,7 @@ export function createWebMcpTools(bridge: SfpAgentBridge): WebMcpTool[] {
       description: 'Set UI state: mode, tool, active page, active artboard, selection and view. All fields are optional. "fit" fits the view to an artboard (or all when true).',
       inputSchema: obj({
         mode: { type: 'string', enum: ['plan', 'design', 'views'] },
-        tool: { type: 'string', enum: ['select', 'rect', 'pen', 'cutout', 'place-opening', 'calibrate-image', 'tape', 'artboard'] },
+        tool: { type: 'string', enum: ['select', 'rect', 'solid', 'pen', 'cutout', 'place-opening', 'calibrate-image', 'tape', 'artboard'] },
         activeArtboardId: { type: 'string' },
         activePageId: { type: 'string', description: 'Show that page of the project.' },
         selection: SELECTION_SCHEMA,

@@ -2,6 +2,7 @@
 // every room edge. Units: cm, y down (same as the canvas).
 import { pointInPolygon, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
+import { realRooms } from '../../model/solids'
 import { DEFAULT_WALL_THICKNESS_CM, MAX_WALL_THICKNESS_CM } from '../../model/types'
 import type { Artboard, Opening, Room, WallKind } from '../../model/types'
 import { CANVAS_FENCE, CANVAS_WALL } from '../../shell/canvasTokens'
@@ -48,9 +49,10 @@ export function edgeOutwardNormal(room: Room, i: number): Vec | null {
 /**
  * Outward unit normal of the wall that hosts `op`, or null. The host follows `op.roomId` and the
  * opening direction (see `hostWallIn`), so a flush wall of another room does not flip the frame.
+ * A solid hosts no opening (see src/model/solids.ts).
  */
 export function openingOutward(rooms: Room[], op: Opening): Vec | null {
-  const host = hostWallIn(rooms, op)
+  const host = hostWallIn(realRooms(rooms), op)
   return host ? edgeOutwardNormal(host.room, host.edgeIndex) : null
 }
 
@@ -91,7 +93,7 @@ function rayHitDistance(p: Vec, d: Vec, vertices: Vec[], maxCm: number): number 
  * - a room right behind the wall (probe `FLUSH_PROBE_CM` outward) gives 0;
  * - a room face `t` cm outward (a 5 cm corridor, say) gives `t`, so the wall body is `t` cm wide;
  * - no room (exterior wall) or a room at `maxThicknessCm` or farther gives `maxThicknessCm`.
- * Result in `[0, maxThicknessCm]`.
+ * Result in `[0, maxThicknessCm]`. A solid is not a room behind the wall: it never masks it.
  */
 export function effectiveWallThickness(
   rooms: Room[],
@@ -103,7 +105,7 @@ export function effectiveWallThickness(
   if (!(maxThicknessCm > 0)) return 0
   const probe = { x: point.x + outNormal.x * FLUSH_PROBE_CM, y: point.y + outNormal.y * FLUSH_PROBE_CM }
   let eff = maxThicknessCm
-  for (const r of rooms) {
+  for (const r of realRooms(rooms)) {
     if (r.id === hostRoomId || r.vertices.length < 3) continue
     // A room interior immediately behind the wall: the wall mask hides the whole wall body.
     if (pointInPolygon(probe, r.vertices)) return 0
@@ -126,7 +128,7 @@ export type OpeningWall = { out: Vec; thicknessCm: number }
  */
 export function openingWall(rooms: Room[], op: Opening, thicknessCm: number): OpeningWall | null {
   if (!(thicknessCm > 0)) return null
-  const host = hostWallIn(rooms, op)
+  const host = hostWallIn(realRooms(rooms), op)
   const out = host ? edgeOutwardNormal(host.room, host.edgeIndex) : null
   if (!host || !out) return null
   const eff = effectiveWallThickness(rooms, host.room.id, { x: op.xCm, y: op.yCm }, out, thicknessCm)
@@ -163,9 +165,10 @@ export const THRESHOLD_INSET_CM = 0.25
 export function roomDoorThresholds(rooms: Room[], openings: Opening[], thicknessCm: number): Map<string, Vec[][]> {
   const byRoom = new Map<string, Vec[][]>()
   if (!(thicknessCm > 0)) return byRoom
+  const real = realRooms(rooms)
   for (const op of openings) {
     if (op.kind !== 'door' && op.kind !== 'opening') continue
-    const host = hostWallIn(rooms, op)
+    const host = hostWallIn(real, op)
     const wall = openingWall(rooms, op, thicknessCm)
     if (!host || !wall || !(wall.thicknessCm > 0)) continue
     const { start, end } = openingEndpoints(op)
@@ -204,7 +207,8 @@ export type WallMaskModel = MaskArea & {
 /** Data for the wall mask of one artboard, or null when there is nothing to draw. */
 export function wallMaskModel(artboard: Pick<Artboard, 'rooms' | 'openings'>, thicknessCm: number): WallMaskModel | null {
   if (!(thicknessCm > 0)) return null
-  const rooms = artboard.rooms.filter((r) => r.vertices.length >= 3)
+  // Only real rooms: a solid draws in the wall fill itself, it is not a room that masks the wall.
+  const rooms = realRooms(artboard.rooms).filter((r) => r.vertices.length >= 3)
   if (rooms.length === 0) return null
   // Miter joins can reach limit * thickness past a corner.
   const area = maskArea(rooms, thicknessCm * 4 + 20)
@@ -248,7 +252,8 @@ export function wallStrokeMaskModel(
   padCm: number,
 ): WallStrokeMaskModel | null {
   if (!(thicknessCm > 0)) return null
-  const rooms = artboard.rooms.filter((r) => r.vertices.length >= 3)
+  // Only real rooms: a solid draws in the wall fill itself, it is not a room that masks the wall.
+  const rooms = realRooms(artboard.rooms).filter((r) => r.vertices.length >= 3)
   if (rooms.length === 0) return null
   const pad = Math.max(padCm, 1.5)
   const cutouts: WallCutout[] = []

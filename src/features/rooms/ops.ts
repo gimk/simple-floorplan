@@ -207,6 +207,19 @@ export function nextRoomName(rooms: Room[]): string {
   return `Room ${n}`
 }
 
+/** "Solid N" with the smallest N >= 1 not used yet: the name of a new column or filled space. */
+export function nextSolidName(rooms: Room[]): string {
+  const used = new Set(rooms.map((r) => r.name))
+  let n = 1
+  while (used.has(`Solid ${n}`)) n++
+  return `Solid ${n}`
+}
+
+/** Rectangle solid (a column, a duct, a shaft) from two opposite corners, same rule as a room. */
+export function createRectSolid(a: Vec, b: Vec, name: string): Room {
+  return { ...createRectRoom(a, b, name), kind: 'solid' }
+}
+
 // ---------- boolean operations ----------
 
 const toRing = (vs: Vec[]): Ring => {

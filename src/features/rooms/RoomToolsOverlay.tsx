@@ -1,4 +1,6 @@
-// Drawing tools for rooms (Plan mode): rect, pen, cutout. Render in the Viewport `overlay` (world cm).
+// Drawing tools for rooms (Plan mode): rect, solid, pen, cutout. Render in the Viewport `overlay`
+// (world cm). The solid tool draws a rectangle like the rect tool, but the new room is a solid
+// (`kind: 'solid'`: a column, a duct, a shaft): no area, no walls, no openings.
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { CaptureRect, useViewport } from '../../canvas/Viewport'
@@ -6,6 +8,7 @@ import { ToolHint } from '../../canvas/ToolHint'
 import { dist, fmtCm, signedArea } from '../../model/geometry'
 import type { Vec } from '../../model/geometry'
 import { newId } from '../../model/schema'
+import type { Room } from '../../model/types'
 import { getPageArtboards, usePageArtboards } from '../pages/activePage'
 import { FREE_SNAP_LABEL, getModifiers, isFreeSnap, subscribeModifiers, syncModifiersFromEvent } from '../../shell/modifiers'
 import type { Modifiers } from '../../shell/modifiers'
@@ -13,7 +16,7 @@ import { useUi } from '../../shell/uiStore'
 import { toast } from '../toast'
 import { measureSegment } from '../tape/geometry'
 import { cutoutArtboardRooms, addRoom } from './actions'
-import { MIN_ROOM_SIDE_CM, constrainAngle45, constrainAxis, createRectRoom, nextRoomName } from './ops'
+import { MIN_ROOM_SIDE_CM, constrainAngle45, constrainAxis, createRectRoom, createRectSolid, nextRoomName, nextSolidName } from './ops'
 import { pickArtboard } from '../artboards/frame'
 import { snapPoint } from './snap'
 import { wallThicknessOf } from './walls'
@@ -31,7 +34,7 @@ export function RoomToolsOverlay() {
   const tool = useUi((s) => s.tool)
   // No artboard on the active page: nothing to draw a room on.
   const hasArtboard = usePageArtboards().length > 0
-  if (mode !== 'plan' || !hasArtboard || (tool !== 'rect' && tool !== 'pen' && tool !== 'cutout')) return null
+  if (mode !== 'plan' || !hasArtboard || (tool !== 'rect' && tool !== 'solid' && tool !== 'pen' && tool !== 'cutout')) return null
   return <ToolSurface key={tool} tool={tool} />
 }
 
@@ -88,7 +91,7 @@ function Tag({ x, y, text }: { x: number; y: number; text: string }) {
   )
 }
 
-function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
+function ToolSurface({ tool }: { tool: 'rect' | 'solid' | 'pen' | 'cutout' }) {
   const { px, toWorld } = useViewport()
   const activeId = useUi((s) => s.activeArtboardId)
   // Target artboard: locked on the first click of a gesture to the artboard under the cursor.
@@ -209,13 +212,13 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
     const room = { id: newId(), name: nextRoomName(artboardRef.current.rooms), vertices: pts }
     finishRoom(room)
   }
-  /** The rect tool stays armed (draw several rooms in a row); the pen tool returns to Select. */
-  const finishRoom = (room: { id: string; name: string; vertices: Vec[] }) => {
+  /** The rect and solid tools stay armed (draw several in a row); the pen tool returns to Select. */
+  const finishRoom = (room: Room) => {
     addRoom(artboardRef.current.id, room)
     useUi.getState().set({
       activeArtboardId: artboardRef.current.id,
       selection: { kind: 'room', artboardId: artboardRef.current.id, roomIds: [room.id] },
-      ...(tool === 'rect' ? {} : { tool: 'select' as const }),
+      ...(tool === 'rect' || tool === 'solid' ? {} : { tool: 'select' as const }),
     })
   }
 
@@ -288,13 +291,17 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
     const { a, b: end } = rectCorners(start, local(e), syncModifiersFromEvent(e))
     setStart(null); setCursor(null); setBox(null); setGuides([]); setLockedId(null)
     rawRef.current = null
-    if (tool === 'rect') {
+    if (tool === 'rect' || tool === 'solid') {
       if (Math.abs(end.x - a.x) < MIN_ROOM_SIDE_CM || Math.abs(end.y - a.y) < MIN_ROOM_SIDE_CM) {
-        // A plain click (no drag) is not an attempt to draw a room: stay silent for it.
-        if (Math.abs(end.x - a.x) > 2 || Math.abs(end.y - a.y) > 2) toast(`Room too small · minimum side ${MIN_ROOM_SIDE_CM} cm`)
+        // A plain click (no drag) is not an attempt to draw: stay silent for it.
+        const word = tool === 'solid' ? 'Solid' : 'Room'
+        if (Math.abs(end.x - a.x) > 2 || Math.abs(end.y - a.y) > 2) toast(`${word} too small · minimum side ${MIN_ROOM_SIDE_CM} cm`)
         return
       }
-      finishRoom(createRectRoom(a, end, nextRoomName(artboardRef.current.rooms)))
+      const rooms = artboardRef.current.rooms
+      finishRoom(tool === 'solid'
+        ? createRectSolid(a, end, nextSolidName(rooms))
+        : createRectRoom(a, end, nextRoomName(rooms)))
     } else {
       if (Math.abs(end.x - a.x) < 1 || Math.abs(end.y - a.y) < 1) return
       const cutter = [a, { x: end.x, y: a.y }, end, { x: a.x, y: end.y }]
@@ -308,7 +315,8 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
   const rectBox = start && box
     ? { x: Math.min(box.a.x, box.b.x), y: Math.min(box.a.y, box.b.y), w: Math.abs(box.b.x - box.a.x), h: Math.abs(box.b.y - box.a.y) }
     : null
-  const tooSmall = tool === 'rect' && !!rectBox && (rectBox.w < MIN_ROOM_SIDE_CM || rectBox.h < MIN_ROOM_SIDE_CM)
+  const rectLike = tool === 'rect' || tool === 'solid'
+  const tooSmall = rectLike && !!rectBox && (rectBox.w < MIN_ROOM_SIDE_CM || rectBox.h < MIN_ROOM_SIDE_CM)
   const color = tool === 'cutout' || tooSmall ? CANVAS_DANGER : ORANGE
   const last = points[points.length - 1]
   const nearClose = tool === 'pen' && points.length >= 3 && !!cursor && dist(cursor, points[0]) < 0.5
@@ -328,7 +336,9 @@ function ToolSurface({ tool }: { tool: 'rect' | 'pen' | 'cutout' }) {
   const hint =
     tool === 'rect'
       ? `Rect: Drag to draw rooms · Shift square · Alt from centre · ${FREE_SNAP_LABEL} no snap · Esc exit`
-      : tool === 'pen'
+      : tool === 'solid'
+        ? `Solid: Drag to draw a column or a filled space (its area is cut from the room) · Shift square · Alt from centre · ${FREE_SNAP_LABEL} no snap · Esc exit`
+        : tool === 'pen'
         ? `Pen: Click corners · Click first point or Enter to close · Shift 45° · ${FREE_SNAP_LABEL} no snap · Backspace undo point · Esc cancel`
         : `Cutout: Drag a box · Highlighted rooms are cut (select rooms to limit it) · Shift square · Alt from centre · ${FREE_SNAP_LABEL} no snap · Esc exit`
 

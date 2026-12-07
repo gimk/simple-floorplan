@@ -13,7 +13,8 @@ import { useDoc } from '../../model/store'
 import { usePageArtboards, usePageRefImages } from '../pages/activePage'
 import type { OpeningKind } from '../../model/types'
 import { BTN, EmptyHint, IconButton, MUTED, ON_ARMED, PanelSection, ROW, ROW_OFF, ROW_ON, RowButton, RowList, StatGrid, formatM2 } from '../../shell/panel'
-import { artboardAreaM2, roomAreaM2 } from '../artboards/frame'
+import { isSolid } from '../../model/solids'
+import { artboardAreaM2, roomNetAreaM2 } from '../artboards/frame'
 import { selectRoom } from '../artboards/selection'
 import { useUi } from '../../shell/uiStore'
 import { DEFAULT_OPENING_WIDTH_CM } from './geometry'
@@ -136,7 +137,7 @@ function RoomsSection() {
         />
       )}
       {!board || rooms.length === 0 ? (
-        <EmptyHint>No rooms yet. Draw with Room (R) or Pen (P).</EmptyHint>
+        <EmptyHint>No rooms yet. Draw with Room (R), Solid (K) or Pen (P).</EmptyHint>
       ) : (
         <RowList bleed ariaLabel="Rooms" className="-mt-2 -mb-3 border-t-0 border-b-0">
           {rooms.map((room) => {
@@ -156,7 +157,8 @@ function RoomsSection() {
                     className={`h-1.5 w-1.5 shrink-0 ${on ? 'bg-accent' : 'border border-ink-3 bg-transparent'}`}
                   />
                 }
-                trailing={`${formatM2(roomAreaM2(room))} m²`}
+                // A solid has no area of its own: it only cuts the area of the rooms it overlaps.
+                trailing={isSolid(room) ? 'Solid' : `${formatM2(roomNetAreaM2(room, rooms))} m²`}
               >
                 {room.name || 'Untitled room'}
               </RowButton>

@@ -30,6 +30,7 @@ import { furnitureArchetype, furnitureParts, shade } from './furnitureSolids'
 import { lampOfItem, selectLamps, type LampData } from './lamps'
 import type { FurniturePartData } from './furnitureSolids'
 import type { Artboard, FloorPattern, FurnitureItem, Opening, Room, WallKind, WallViewMode } from '../../model/types'
+import { realRooms, solidsOf } from '../../model/solids'
 import { openingEndpoints } from '../openings/geometry'
 import { hostWallIn } from '../openings/sync'
 import {
@@ -185,6 +186,14 @@ export type CornerPostData = {
   wallIds: [string, string]
 }
 
+/** A solid (column, duct, shaft): an extruded prism from the floor to the ceiling, in the wall material. */
+export type SolidMeshData = {
+  roomId: string
+  /** Outline with a consistent winding: signedArea of (x, z) is positive. */
+  vertices: Pt[]
+  heightCm: number
+}
+
 export type FurnitureMeshData = {
   id: string
   name: string
@@ -210,6 +219,7 @@ export type SceneData = {
   thresholds: DoorThresholdData[]
   walls: WallSegmentData[]
   cornerPosts: CornerPostData[]
+  solids: SolidMeshData[]
   furniture: FurnitureMeshData[]
   /** Lights of the lamps, strongest first (lamps.ts). */
   lamps: LampData[]
@@ -1189,7 +1199,13 @@ export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boo
   const ceiling = Number.isFinite(artboard.ceilingHeightCm) && artboard.ceilingHeightCm > 0
     ? artboard.ceilingHeightCm
     : DEFAULT_CEILING_HEIGHT_CM
-  const rooms = artboard.rooms.filter((r) => r.vertices.length >= 3)
+  const allRooms = artboard.rooms.filter((r) => r.vertices.length >= 3)
+  const rooms = realRooms(allRooms)
+  const solids: SolidMeshData[] = solidsOf(allRooms).map((r) => ({
+    roomId: r.id,
+    vertices: floorOutline(r),
+    heightCm: ceiling,
+  }))
 
   const floors: FloorMeshData[] = rooms.map((r) => ({
     roomId: r.id, name: r.name, vertices: floorOutline(r),
@@ -1235,6 +1251,7 @@ export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boo
   const points: Pt[] = []
   for (const f of floors) points.push(...f.vertices)
   for (const t of thresholds) points.push(...t.vertices)
+  for (const s of solids) points.push(...s.vertices)
   for (const w of walls) {
     if (w.footprint.length >= 3) {
       points.push(...w.footprint)
@@ -1258,7 +1275,7 @@ export function buildScene(artboard: Artboard, opts: { simplifiedFurniture?: boo
     maxY = Math.max(maxY, m.y + m.heightCm / 2)
   })
 
-  return { bounds: computeBounds(points, maxY), floors, thresholds, walls, cornerPosts, furniture, lamps }
+  return { bounds: computeBounds(points, maxY), floors, thresholds, walls, cornerPosts, solids, furniture, lamps }
 }
 
 /** Lamp lights of the furniture. Simple furniture still lights the scene from the detailed lamp position. */
@@ -1314,4 +1331,15 @@ export function computeWallTargetHeights(
     out.set(w.id, drop ? Math.min(stub, w.heightCm) : w.heightCm)
   }
   return out
+}
+
+/** Target height of a solid (column or filled space) for a wall view mode, in cm. */
+export function solidTargetHeight(
+  heightCm: number,
+  wallMode: WallViewMode,
+  opts: { curbCm?: number; cutawayStubCm?: number } = {},
+): number {
+  if (wallMode === 'on') return heightCm
+  const cap = wallMode === 'off' ? (opts.curbCm ?? DEFAULT_CURB_CM) : (opts.cutawayStubCm ?? DEFAULT_CUTAWAY_STUB_CM)
+  return Math.min(cap, heightCm)
 }

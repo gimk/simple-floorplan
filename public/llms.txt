@@ -9,6 +9,7 @@
 - A project is one ProjectDoc (schemaVersion 3). It holds `refImages`, one or more `pages` and one or more `artboards`. An artboard holds `rooms`, `openings` and `furniture`.
 - Page: a named group (`pages`, each `{ id, name }`) of artboards and reference images, like a Figma page or a sheet of a drawing set. Every artboard and every reference image has a `pageId`. A missing or unknown `pageId` means the first page. A project always has at least one page.
 - Room: a polygon of `vertices` (interior). Walls are drawn outward from each edge. Each wall has an edge index.
+- Solid: a Room with `kind: "solid"` is a filled space that is not a room (a column, a duct, a shaft, a boxed-in pipe). It draws in the wall fill with a wall outline, has no name label, no area and no outward walls, hosts no opening, and is a block from floor to ceiling in 3D. The area of the rooms it overlaps is reduced by its own area. `kind` is omitted on a normal room.
 - Wall kind: `wallKinds` maps an edge index as a string (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`. A fence is a low railing, for example a balcony parapet, about 100 cm high and 4 cm thick. An edge with no entry is a normal wall.
 - Opening: a door, window or passage (`kind`) placed on a wall, with a centre (`xCm`, `yCm`), an `angleDeg`, a `widthCm` and optional style `variant`. A passage has `kind` `"opening"`: it is the plain gap in a wall (the UI calls it Passage), with style `"standard"` (square) or `"arch"`.
 - Furniture: a `rect` or `circle` item with a position, size, `rotationDeg` and `color`.
@@ -108,9 +109,10 @@ Validation errors return `400 { "error": "invalid_document", "issues": [{ code, 
 - A batch is all or nothing.
 - Success: `{ ok: true, dryRun, version, updatedAt, result }`. `updatedAt` is not set on a dry run, and `version` is the current version.
 - Failure: `400 { ok: false, error, issues? }`. Conflict: `409`.
-- Command types: `set_title`, `set_north`, `add_page`, `rename_page`, `move_page`, `duplicate_page`, `delete_page`, `move_artboard_to_page`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
+- Command types: `set_title`, `set_north`, `add_page`, `rename_page`, `move_page`, `duplicate_page`, `delete_page`, `move_artboard_to_page`, `add_artboard`, `update_artboard`, `duplicate_artboard`, `delete_artboard`, `add_room_rect`, `add_room_polygon`, `rename_room`, `move_room`, `set_wall_length`, `move_vertex`, `insert_vertex`, `delete_vertex`, `delete_rooms`, `cutout_rooms`, `merge_rooms`, `set_room_kind`, `set_room_style`, `add_opening_on_wall`, `update_opening`, `delete_opening`, `add_furniture`, `update_furniture`, `reorder_furniture`, `duplicate_furniture`, `delete_furniture`.
 - Most commands take an optional `artboardId`. The default is the first artboard. An unknown `artboardId` or `pageId` is an error.
 - Example: `{"command":{"type":"add_room_rect","name":"Kitchen","xCm":0,"yCm":0,"widthCm":400,"heightCm":300}}`
+- `add_room_rect` and `add_room_polygon` take an optional `kind` (`"room"` or `"solid"`, omitted means `"room"`). `{"type":"set_room_kind","roomId":"r1","kind":"solid"}` changes a room to a solid or back, and returns `{ artboardId, roomId, kind, removedOpeningIds }`: the openings on the walls of a room that becomes a solid are removed.
 
 Page commands (each returns a `result`):
 
@@ -226,6 +228,7 @@ Notes:
 - `northDeg` on the project (0 to less than 360) is optional: the direction of north for every plan, in degrees clockwise from the top of the plan. Omitted means 0 (north up). Set it with `{"type":"set_north","northDeg":30}`; any finite value is stored in [0, 360).
 - `floor` on an artboard (integer, -10 to 200) is optional: the floor level of that plan. `0` is the ground floor, a negative value is a basement. Omitted means not set. Example: `{"type":"update_artboard","patch":{"floor":3}}`.
 - `wallKinds` is optional. It maps edge indices as strings (`"0"`, `"1"`, ...) to `"wall"` or `"fence"`; an edge with no entry is a normal wall. A fence is a low railing (for example a balcony parapet) about 100 cm high.
+- `kind` on a room is optional: `"room"` or `"solid"`. Omitted means `"room"`. A solid is a filled space that is not a room (a column, a duct, a shaft); its area is subtracted from the area of the rooms it overlaps. The room query (`rooms`) reports `kind` and the net `areaM2`.
 - Lengths are in cm. Angles are in degrees.
 
 ## MCP server (`POST /api/mcp`)

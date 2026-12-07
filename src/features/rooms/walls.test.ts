@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Opening, Room } from '../../model/types'
 import { openingHitEndpoints } from '../openings/hit'
 import {
-  edgeOutwardNormal, effectiveWallThickness, isFenceWall, openingSymbolShift, openingWall, roomDoorThresholds,
+  edgeOutwardNormal, effectiveWallThickness, isFenceWall, openingOutward, openingSymbolShift, openingWall, roomDoorThresholds,
   wallKindOf, wallMaskModel,
   wallStrokeMaskModel,
   wallThicknessOf,
@@ -243,5 +243,56 @@ describe('wallKindOf / isFenceWall', () => {
     expect(wallKindOf(r, 0)).toBe('fence')
     expect(wallKindOf(r, 7)).toBe('wall')
     expect(isFenceWall(r, 7)).toBe(false)
+  })
+})
+
+// A solid (a column, a duct, a shaft) is a Room with kind 'solid': it is not a room, so it gets no
+// outward thick wall, never masks a wall, and never hosts an opening.
+describe('solids are not rooms', () => {
+  /** The 400 x 300 cm room above, as a solid, plus a real room next to it. */
+  const solid = (p: Partial<Room> = {}): Room => ({ ...rect(true), id: 's', name: 's', kind: 'solid', ...p })
+  const board = (rooms: Room[], openings: Opening[] = []) => ({ rooms, openings })
+
+  it('gives no wall body point in the wall mask', () => {
+    const m = wallMaskModel(board([rect(true), solid()]), 10)
+    expect(m).not.toBeNull()
+    // One black polygon: the real room only.
+    expect(m!.roomPoints).toHaveLength(1)
+    // Only solids: nothing to mask at all.
+    expect(wallMaskModel(board([solid()]), 10)).toBeNull()
+  })
+
+  it('gives no cutout in the wall stroke mask', () => {
+    const doors = [door({ yCm: 0 })]
+    const withSolid = wallStrokeMaskModel(board([rect(true), solid()], doors), 10, 2)
+    const withoutSolid = wallStrokeMaskModel(board([rect(true)], doors), 10, 2)
+    expect(withSolid).not.toBeNull()
+    // The solid adds no cutout: the real room alone gives the same list.
+    expect(withSolid!.cutouts).toHaveLength(withoutSolid!.cutouts.length)
+    // Only solids: no room, so no stroke mask at all.
+    expect(wallStrokeMaskModel(board([solid()], doors), 10, 2)).toBeNull()
+  })
+
+  it('never hosts an opening', () => {
+    const s = solid()
+    // The door sits on the top edge of the solid: without a real room there is no host.
+    expect(openingOutward([s], door())).toBeNull()
+    expect(openingWall([s], door(), 10)).toBeNull()
+    // With a flush real room on the same wall, the room hosts the opening, never the solid.
+    const flush = { ...rect(true), id: 'r', name: 'r' }
+    expect(openingOutward([s, flush], door())).toEqual({ x: 0, y: -1 })
+    expect(openingWall([s, flush], door(), 10)?.thicknessCm).toBe(10)
+    // And the solid is never the room of a door threshold.
+    expect(roomDoorThresholds([s, flush], [door()], 10).has('s')).toBe(false)
+    expect(roomDoorThresholds([s, flush], [door()], 10).has('r')).toBe(true)
+  })
+
+  it('does not mask the wall of a neighbouring room', () => {
+    // A solid right behind the top wall of the room must not turn that wall into a 0 cm flush wall.
+    const behind = solid({ vertices: [{ x: 0, y: -100 }, { x: 400, y: -100 }, { x: 400, y: 0 }, { x: 0, y: 0 }] })
+    const point = { x: 200, y: 0 }
+    const out = { x: 0, y: -1 }
+    expect(effectiveWallThickness([behind], 's', point, out, 10)).toBe(10)
+    expect(effectiveWallThickness([rect(true), behind], 'r', point, out, 10)).toBe(10)
   })
 })

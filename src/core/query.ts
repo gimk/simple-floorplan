@@ -2,13 +2,13 @@
 // No React, no store, no DOM. Units: cm, m² and degrees.
 import { area } from '../model/geometry'
 import type { Vec } from '../model/geometry'
-import { artboardAreaM2, roomAreaM2 } from '../features/artboards/frame'
+import { artboardAreaM2, roomNetAreaM2 } from '../features/artboards/frame'
 import { hostWallIn } from '../features/openings/sync'
 import { furnitureCornerRadiiCm } from '../features/furniture/geometry'
 import { roomWalls } from '../features/rooms/ops'
 import { artboardsOnPage, pageIdOf } from '../model/pages'
 import { DEFAULT_WALL_THICKNESS_CM } from '../model/types'
-import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, ProjectDoc, Room, WallKind } from '../model/types'
+import type { Artboard, FloorPattern, FurnitureItem, Opening, OpeningKind, OpeningVariant, ProjectDoc, Room, RoomKind, WallKind } from '../model/types'
 
 export type WallSummary = {
   /** `${roomId}#${edgeIndex}` */
@@ -27,6 +27,9 @@ export type WallSummary = {
 export type RoomSummary = {
   id: string
   name: string
+  /** 'solid' for a column, a duct or a shaft (no area, no walls, no openings), else 'room'. */
+  kind: RoomKind
+  /** Net area in m²: the polygon area minus the solids of the artboard that overlap it. A solid is 0. */
   areaM2: number
   perimeterCm: number
   bounds: { minX: number; minY: number; maxX: number; maxY: number; widthCm: number; heightCm: number }
@@ -130,7 +133,8 @@ function summarizeRoom(room: Room, openings: Opening[], rooms: Room[]): RoomSumm
   return {
     id: room.id,
     name: room.name,
-    areaM2: v.length >= 3 ? roomAreaM2(room) : 0,
+    kind: room.kind ?? 'room',
+    areaM2: v.length >= 3 ? roomNetAreaM2(room, rooms) : 0,
     perimeterCm: walls.reduce((s, w) => s + w.lengthCm, 0),
     bounds: { minX: clean(minX), minY: clean(minY), maxX: clean(maxX), maxY: clean(maxY), widthCm: maxX - minX, heightCm: maxY - minY },
     vertices: v.map(pt),
