@@ -687,9 +687,33 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         </g>
       )}
 
+      {roomGeo.map(({ room, solid, pts }) => {
+        // Solids (columns, ducts, shafts): the wall body fill with a wall outline, drawn above the
+        // room floors and the wall bodies so a column on a wall face stays visible, and below the
+        // edge hit lines of the wall pass so the edges of a solid can be dragged. No label, no area.
+        if (!solid) return null
+        const selected = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
+        return (
+          <g key={`solid-${room.id}`} data-solid={room.id} data-room-id={room.id} data-entity="room" data-id={room.id} aria-label={room.name}>
+            <polygon
+              points={pts}
+              fill={WALL_COLOR}
+              stroke={selected ? ORANGE : STROKE}
+              strokeWidth={px(design && selected ? 1.5 : 1)}
+              strokeLinejoin="round"
+              pointerEvents={selectable ? 'all' : 'none'}
+              style={{ cursor: interactive ? 'move' : design ? 'pointer' : undefined }}
+              onPointerDown={(e) => onRoomDown(e, room)}
+              onClick={(e) => onRoomClick(e, room)}
+              {...gestureProps}
+            />
+          </g>
+        )
+      })}
+
       {roomGeo.map(({ room, solid, walls }) => {
-        // A solid has no wall: no length label, no wall drag, no wall selection.
-        if (solid) return null
+        // A solid has no wall body and no wall paint, but its edges keep the hit line (edge drag,
+        // wall selection) and the length label, drawn above the solid polygon.
         return walls.map((w) => {
           const isSel = isWallSelected(room.id, w.index)
           // Design mode shows no wall length on the canvas (the aria-label stays).
@@ -697,7 +721,7 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
           return (
             <g key={`${room.id}-${w.index}`} data-wall={`${room.id}:${w.index}`} data-entity="wall" data-id={room.id} data-edge={w.index} aria-label={`Wall ${w.index + 1} of ${room.name}, ${Math.round(w.lengthCm)} cm`}>
               {/* Thick walls paint the wall lines inside the room group above, behind the stroke mask. */}
-              {!strokeMaskModel && paintLines(room)?.[w.index]}
+              {!strokeMaskModel && !solid && paintLines(room)?.[w.index]}
               {isSel && <line x1={w.a.x} y1={w.a.y} x2={w.b.x} y2={w.b.y} stroke={ORANGE} strokeWidth={px(2)} strokeLinecap="butt" pointerEvents="none" />}
               {interactive && (
                 <line
@@ -741,28 +765,6 @@ function RoomsLayerImpl({ artboard, onEditWall }: RoomsLayerProps) {
         })
       })}
 
-      {roomGeo.map(({ room, solid, pts }) => {
-        // Solids (columns, ducts, shafts): the wall body fill with a wall outline, drawn above the
-        // room floors and the walls so a column on a wall face stays visible. No label, no area.
-        if (!solid) return null
-        const selected = selectedIds.includes(room.id) || wallRoomIds.has(room.id) || selectedVertex?.roomId === room.id
-        return (
-          <g key={`solid-${room.id}`} data-solid={room.id} data-room-id={room.id} data-entity="room" data-id={room.id} aria-label={room.name}>
-            <polygon
-              points={pts}
-              fill={WALL_COLOR}
-              stroke={selected ? ORANGE : STROKE}
-              strokeWidth={px(design && selected ? 1.5 : 1)}
-              strokeLinejoin="round"
-              pointerEvents={selectable ? 'all' : 'none'}
-              style={{ cursor: interactive ? 'move' : design ? 'pointer' : undefined }}
-              onPointerDown={(e) => onRoomDown(e, room)}
-              onClick={(e) => onRoomClick(e, room)}
-              {...gestureProps}
-            />
-          </g>
-        )
-      })}
 
       {interactive && handleRooms.map((room) =>
         room.vertices.map((v, i) => {

@@ -66,8 +66,8 @@ describe('RoomsLayer with a solid', () => {
     // The wall mask hides the wall body inside the real room only.
     const mask = html.slice(html.indexOf(`wall-mask-${AB}`), html.indexOf('</mask>'))
     expect(count(mask, '<polygon points="0,0 400,0 400,300 0,300" fill="#000"')).toBe(1)
-    // No wall of the solid, so no length label and no wall hit line for it.
-    expect(html).not.toContain('data-wall="s1:')
+    // The edges of the solid keep a wall entry (hit line for the edge drag, length label) but no wall body.
+    expect(html).toContain('data-wall="s1:0"')
     // The solid is not a room border stroke either: its outline comes with the solid polygon.
     expect(html).not.toContain('data-room-stroke="s1"')
   })
@@ -79,12 +79,14 @@ describe('RoomsLayer with a solid', () => {
     expect(html).not.toContain('12 m²')
   })
 
-  it('draws the solid after the room floor and after the walls', () => {
+  it('draws the solid after the room floor and the wall bodies, below the edge hit lines', () => {
     const html = renderToStaticMarkup(<RoomsLayer artboard={board()} />)
     const solidAt = html.indexOf('data-solid="s1"')
     expect(solidAt).toBeGreaterThan(html.indexOf('data-room-id="r1"'))
     expect(solidAt).toBeGreaterThan(html.indexOf(`data-testid="wall-layer-${AB}"`))
-    expect(solidAt).toBeGreaterThan(html.indexOf('data-wall="r1:'))
+    // The edge hit lines of the solid come after its polygon, so a pointer on an edge drags the edge.
+    expect(solidAt).toBeLessThan(html.indexOf('data-wall="s1:0"'))
+    expect(solidAt).toBeLessThan(html.indexOf('data-wall="r1:'))
   })
 
   it('renders a board with only solids without any wall layer', () => {
@@ -92,6 +94,8 @@ describe('RoomsLayer with a solid', () => {
     const html = renderToStaticMarkup(<RoomsLayer artboard={onlySolids} />)
     expect(html).toContain('data-solid="s1"')
     expect(html).not.toContain(`wall-layer-${AB}`)
-    expect(html).not.toContain('<text')
+    // Only the edge length labels: no name label and no area label.
+    expect(html).not.toContain('>Solid 1</tspan>')
+    expect(html).not.toContain('m²')
   })
 })
